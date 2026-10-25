@@ -1,5 +1,20 @@
 # Instrucoes para o Codex - VITTAL Inventaris
 
+## Processo vigente desde 2026-10-22
+
+Ler [processo-desenvolvimento.md](processo-desenvolvimento.md). O chat 01 passou
+a atuar exclusivamente como Tech Lead / Arquiteto; a implementacao sera do chat
+02 - Software Engineer / DEV, ainda a criar. Reviewer e QA sao independentes;
+o responsavel define prioridades/regras e aceita entregas. A antiga atribuicao
+generica de implementar neste chat foi substituida por essa divisao de papeis.
+As regras tecnicas abaixo permanecem vigentes; instrucoes de implementacao
+aplicam-se ao DEV quando houver tarefa autorizada, nao a toda conversa.
+
+O direcionamento reafirmado e inventario util, historico, dashboards e login
+Google institucional, preservando chamados, OSs e todo trabalho em andamento.
+Antes de atuar, conferir a raiz Git, branch, commit e alteracoes locais; a pasta
+pai tambem possui repositorio. `local/` contem memoria/checklists e nao vai ao Git.
+
 ## Contexto
 
 O VITTAL Inventaris e um sistema web de apoio a decisao para gestao de inventario e manutencao de computadores em instituicoes publicas de ensino.
@@ -66,12 +81,15 @@ Tudo que for central para o dominio deve existir primeiro no banco do VITTAL, me
 
 ### GLPI
 
-O GLPI sera utilizado como subsistema auxiliar de apoio para:
+O GLPI foi inicialmente previsto como subsistema auxiliar de apoio para:
 
 - inventario tecnico;
 - chamados.
 
 A integracao deve ser encapsulada por adaptador proprio, com client, mapper e adapter.
+
+A adocao efetiva permanece em avaliacao, conforme o historico dos blocos de ativos.
+Esta previsao nao autoriza iniciar integracao nem condicionar o VITTAL ao GLPI.
 
 ### Regras de dominio importantes
 
@@ -79,7 +97,9 @@ A integracao deve ser encapsulada por adaptador proprio, com client, mapper e ad
 - Estacao de trabalho e fixa dentro do laboratorio.
 - Gabinete e monitor sao ativos separados.
 - Gabinete e monitor podem mudar de estacao e precisam de historico.
-- Chamado e um conceito unico com escopos diferentes: estacao e laboratorio.
+- Chamado e um conceito unico. A previsao inicial de estacao/laboratorio foi
+  ampliada no Bloco 8 para laboratorio, estacao, gabinete e monitor; diagramas
+  ainda precisam de reconciliacao, sem reverter o comportamento automaticamente.
 - O tipo de problema entra na ordem de servico, nao no chamado inicial.
 - Historico e requisito central do projeto.
 - O sistema nao e de monitoramento em tempo real.
@@ -133,7 +153,10 @@ tests/
 run.py
 ```
 
-## Orientacao para bootstrap inicial
+## Registro historico: orientacao para bootstrap inicial
+
+As tarefas abaixo ja possuem implementacao. Preservam o planejamento original e
+nao representam a proxima tarefa nem autorizam recriar o projeto.
 
 As tarefas 3 e 3.1 devem preparar a base da aplicacao sem inventar funcionalidade fora de escopo.
 
@@ -166,9 +189,9 @@ Entregas esperadas:
 - dependencias basicas definidas;
 - documentacao curta de execucao local, se necessario.
 
-## Comportamento esperado do Codex
+## Comportamento esperado do DEV em tarefa autorizada
 
-Ao executar tarefas neste projeto, o Codex deve:
+Ao implementar tarefas neste projeto, o DEV deve:
 
 1. ler primeiro os documentos tecnicos;
 2. explicar rapidamente o plano;

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Edit service order {{ service_order.id }} - VITTAL Inventaris{% endblock %}
+
+{% block content %}
+<h1>Edit service order {{ service_order.id }}</h1>
+
+<form method="post" action="{{ url_for('service_orders.update_service_order', service_order_id=service_order.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div>
+    <label for="diagnosis">Diagnosis</label>
+    <textarea id="diagnosis" name="diagnosis">{{ service_order.diagnosis or "" }}</textarea>
+  </div>
+  <div>
+    <label for="performed_service">Performed service</label>
+    <textarea id="performed_service" name="performed_service">{{ service_order.performed_service or "" }}</textarea>
+  </div>
+  <div>
+    <label for="notes">Notes</label>
+    <textarea id="notes" name="notes">{{ service_order.notes or "" }}</textarea>
+  </div>
+  <button type="submit">Save</button>
+</form>
+
+<p><a href="{{ url_for('service_orders.show_service_order', service_order_id=service_order.id) }}">Back</a></p>
+{% endblock %}

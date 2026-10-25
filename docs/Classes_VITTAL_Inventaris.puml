@@ -26,6 +26,7 @@ package "Enums / Tipos de Apoio" {
   enum AlvoTipo {
     GABINETE
     MONITOR
+    ESTACAO
     LABORATORIO
   }
 
@@ -342,6 +343,7 @@ TipoProblema "1" -- "0..*" OrdemServico : ordensServico
 
 Gabinete "0..1" -- "0..*" OrdemServico : ordensServico
 Monitor "0..1" -- "0..*" OrdemServico : ordensServico
+EstacaoTrabalho "0..1" -- "0..*" OrdemServico : ordensServico
 Laboratorio "0..1" -- "0..*" OrdemServico : ordensServico
 
 ' =========================
@@ -406,4 +408,3 @@ Aluno nao e usuario persistido.
 end note
 
 @enduml
-

@@ -4,6 +4,13 @@ Este documento registra rascunhos iniciais de contratos JSON esperados para futu
 
 Nenhum endpoint será implementado nesta etapa.
 
+Qualificação do contrato (2026-10-22): "nesta etapa" refere-se à documentação inicial.
+Já existem rotas web; importação JSON e API de negócio continuam pendentes.
+O exemplo abaixo é histórico e não deve ser usado como entrada válida atual:
+`EM_FUNCIONAMENTO` exige vínculo com estação, e o inventário rejeita alteração
+manual de status. O contrato executável da futura importação deverá respeitar
+essas regras, após especificação e aprovação próprias.
+
 Os contratos descritos aqui são referências iniciais para orientar implementações futuras e devem sempre ser conferidos com o DER Revisado, o Diagrama de Classes e os Casos de Uso antes da implementação.
 
 ## Regras gerais

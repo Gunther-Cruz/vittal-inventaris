@@ -1,6 +1,12 @@
 # Decisões Sobre GLPI
 
-O GLPI será integrado ao VITTAL Inventaris como subsistema auxiliar.
+O GLPI foi inicialmente previsto como subsistema auxiliar do VITTAL Inventaris.
+
+O histórico local dos blocos de ativos, consultado em 2026-10-22, registra que a
+adoção efetiva permanece em avaliação. Não há integração real implementada.
+As decisões abaixo continuam válidas caso a integração seja adotada; não são
+uma autorização para iniciá-la. Essa qualificação substitui a leitura anterior
+de integração obrigatória, sem apagar o desenho previsto.
 
 O VITTAL é o sistema principal para os fluxos definidos neste projeto. O PostgreSQL do VITTAL é a fonte de verdade.
 

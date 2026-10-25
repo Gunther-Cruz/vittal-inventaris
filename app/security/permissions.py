@@ -108,6 +108,16 @@ def can_change_ticket_status_manually(usuario) -> bool:
     return usuario_tem_perfil(usuario, PerfilUsuario.COORDENADOR)
 
 
+def can_view_service_orders(usuario) -> bool:
+    """Technicians and coordinators can inspect technical service orders."""
+    return usuario_tem_perfil(usuario, PerfilUsuario.TECNICO, PerfilUsuario.COORDENADOR)
+
+
+def can_manage_service_orders(usuario) -> bool:
+    """Only technicians execute service orders in the operational flow."""
+    return usuario_tem_perfil(usuario, PerfilUsuario.TECNICO)
+
+
 def perfis_criaveis_por(usuario) -> tuple[PerfilUsuario, ...]:
     if not pode_criar_usuarios(usuario):
         return ()

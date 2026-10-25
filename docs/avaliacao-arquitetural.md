@@ -5,7 +5,22 @@ Inventaris e os principais cuidados tecnicos para os proximos blocos de
 desenvolvimento.
 
 Ele existe para preservar o raciocinio por tras das decisoes tomadas ate agora e
-servir como referencia futura caso o projeto mude de contexto, branch ou conversa.
+servir como referencia para a evolucao tecnica e a escrita do TCC.
+
+## Qualificacao da avaliacao em 2026-10-22
+
+O texto abaixo preserva uma avaliacao anterior, com exemplos principalmente dos
+primeiros blocos. Sua data original exata nao foi confirmada.
+Afirmacoes de qualidade, seguranca ou performance nao sao resultados de uma nova
+auditoria, teste de carga ou validacao de producao. A revisao independente atual
+sera feita pelo Code Reviewer; o diagnostico macro esta em
+`local/panorama-desenvolvimento.md`.
+
+O [processo vigente](processo-desenvolvimento.md) passa a separar planejamento,
+implementacao, revisao e QA. Google institucional, tratado abaixo como possibilidade,
+e agora objetivo explicito do responsavel, ainda nao implementado. A sequencia
+sera escolhida apos a revisao; a recomendacao antiga de posterga-lo nao define
+sozinha a prioridade atual. GLPI continua em avaliacao, sem integracao real.
 
 ## Estado Geral
 

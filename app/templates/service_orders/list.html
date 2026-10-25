@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}Service orders - VITTAL Inventaris{% endblock %}
+
+{% block content %}
+<h1>Service orders</h1>
+
+<section aria-label="Actions">
+  <a href="{{ url_for('service_orders.new_service_order') }}">Create standalone service order</a>
+</section>
+
+<section aria-label="Filters">
+  <form method="get" action="{{ url_for('service_orders.list_service_orders') }}">
+    <label for="status">Status</label>
+    <select id="status" name="status">
+      <option value="">All</option>
+      {% for status in statuses %}
+        <option value="{{ status.value }}" {% if request.args.get('status') == status.value %}selected{% endif %}>{{ status.value }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Filter</button>
+  </form>
+</section>
+
+{% if service_orders %}
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Ticket</th>
+        <th>Target</th>
+        <th>Problem</th>
+        <th>Status</th>
+        <th>Technician</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for service_order in service_orders %}
+        <tr>
+          <td>{{ service_order.id }}</td>
+          <td>{{ service_order.ticket.protocol if service_order.ticket else "Standalone" }}</td>
+          <td>{{ service_order.target_type.value }}</td>
+          <td>{{ service_order.problem_type.code }} - {{ service_order.problem_type.name }}</td>
+          <td>{{ service_order.status.value }}</td>
+          <td>{{ service_order.technician.email }}</td>
+          <td><a href="{{ url_for('service_orders.show_service_order', service_order_id=service_order.id) }}">Details</a></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p>No service orders found.</p>
+{% endif %}
+{% endblock %}

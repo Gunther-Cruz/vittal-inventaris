@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}Service order - VITTAL Inventaris{% endblock %}
+
+{% block content %}
+<h1>{% if ticket %}Create service order for {{ ticket.protocol }}{% else %}Create standalone service order{% endif %}</h1>
+
+{% if ticket %}
+  <section aria-label="Ticket context">
+    <h2>Ticket context</h2>
+    <p>Protocol: {{ ticket.protocol }}</p>
+    <p>Scope: {{ ticket.scope.value }}</p>
+    {% if ticket.laboratory %}<p>Laboratory: {{ ticket.laboratory.code }}</p>{% endif %}
+    {% if ticket.workstation %}<p>Workstation: {{ ticket.workstation.code }}</p>{% endif %}
+    {% if ticket.computer_case %}<p>Computer case: {{ ticket.computer_case.asset_tag }}</p>{% endif %}
+    {% if ticket.monitor %}<p>Monitor: {{ ticket.monitor.asset_tag }}</p>{% endif %}
+  </section>
+{% endif %}
+
+<form method="post" action="{% if ticket %}{{ url_for('service_orders.create_service_order_for_ticket', ticket_id=ticket.id) }}{% else %}{{ url_for('service_orders.create_service_order') }}{% endif %}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <div>
+    <label for="problem_type_id">Problem type ID</label>
+    <input id="problem_type_id" name="problem_type_id" required value="{{ form_data.problem_type_id if form_data else '' }}">
+  </div>
+
+  <div>
+    <label for="maintenance_type">Maintenance type</label>
+    <select id="maintenance_type" name="maintenance_type" required>
+      <option value="">Select</option>
+      {% for maintenance_type in maintenance_types %}
+        <option value="{{ maintenance_type.value }}" {% if form_data and form_data.maintenance_type == maintenance_type.value %}selected{% endif %}>{{ maintenance_type.value }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  {% if not ticket %}
+    <div>
+      <label for="target_type">Target type</label>
+      <select id="target_type" name="target_type" required>
+        <option value="">Select</option>
+        {% for target_type in target_types %}
+          <option value="{{ target_type.value }}" {% if form_data and form_data.target_type == target_type.value %}selected{% endif %}>{{ target_type.value }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <fieldset>
+      <legend>Target identifiers</legend>
+      <p>Fill only the ID that matches the selected target type.</p>
+      <label for="laboratory_id">Laboratory ID</label>
+      <input id="laboratory_id" name="laboratory_id" value="{{ form_data.laboratory_id if form_data else '' }}">
+      <label for="workstation_id">Workstation ID</label>
+      <input id="workstation_id" name="workstation_id" value="{{ form_data.workstation_id if form_data else '' }}">
+      <label for="computer_case_id">Computer case ID</label>
+      <input id="computer_case_id" name="computer_case_id" value="{{ form_data.computer_case_id if form_data else '' }}">
+      <label for="monitor_id">Monitor ID</label>
+      <input id="monitor_id" name="monitor_id" value="{{ form_data.monitor_id if form_data else '' }}">
+    </fieldset>
+  {% endif %}
+
+  <div>
+    <label for="diagnosis">Diagnosis</label>
+    <textarea id="diagnosis" name="diagnosis">{{ form_data.diagnosis if form_data else '' }}</textarea>
+  </div>
+  <div>
+    <label for="performed_service">Performed service</label>
+    <textarea id="performed_service" name="performed_service">{{ form_data.performed_service if form_data else '' }}</textarea>
+  </div>
+  <div>
+    <label for="notes">Notes</label>
+    <textarea id="notes" name="notes">{{ form_data.notes if form_data else '' }}</textarea>
+  </div>
+
+  <button type="submit">Save service order</button>
+</form>
+
+<p><a href="{% if ticket %}{{ url_for('tickets.show_ticket', ticket_id=ticket.id) }}{% else %}{{ url_for('service_orders.list_service_orders') }}{% endif %}">Back</a></p>
+{% endblock %}

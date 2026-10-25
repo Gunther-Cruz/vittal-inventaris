@@ -2,6 +2,20 @@
 
 O VITTAL Inventaris segue uma arquitetura de monolito modular em camadas.
 
+## Estado da arquitetura em 2026-10-22
+
+Este documento combina principios vigentes e planejamento inicial. Bootstrap,
+persistencia e varios modulos ja existem; as secoes de fases futuras nao devem
+ser lidas como tarefas ainda pendentes. O processo de desenvolvimento e o direcionamento
+atual estao em [processo-desenvolvimento.md](processo-desenvolvimento.md).
+
+GLPI permanece em avaliacao: as regras abaixo valem se a integracao for adotada.
+O monolito observado inclui `commands/` (entrada CLI), `security/` (autorizacao)
+e `extensions.py` (extensoes Flask), alem das camadas originalmente listadas.
+Ha uma divergencia a revisar: o principio de dominio independente de Flask versus
+models vinculados a Flask-SQLAlchemy/Flask-Login e services usando db.session.
+Essa observacao nao altera a arquitetura nem autoriza reescrita do dominio.
+
 O sistema sera implementado como uma aplicacao web Flask, com PostgreSQL como fonte de verdade para os dados do dominio. O GLPI sera tratado apenas como subsistema integrado de apoio, sem assumir o papel de base principal do VITTAL.
 
 ## Objetivo arquitetural

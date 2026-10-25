@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Service order {{ service_order.id }} - VITTAL Inventaris{% endblock %}
+
+{% block content %}
+<h1>Service order {{ service_order.id }}</h1>
+
+<section aria-label="Service order detail">
+  <p>Status: {{ service_order.status.value }}</p>
+  <p>Maintenance type: {{ service_order.maintenance_type.value }}</p>
+  <p>Target type: {{ service_order.target_type.value }}</p>
+  <p>Problem type: {{ service_order.problem_type.code }} - {{ service_order.problem_type.name }}</p>
+  <p>Technician: {{ service_order.technician.email }}</p>
+  {% if service_order.ticket %}<p>Ticket: <a href="{{ url_for('tickets.show_ticket', ticket_id=service_order.ticket.id) }}">{{ service_order.ticket.protocol }}</a></p>{% endif %}
+  {% if service_order.laboratory %}<p>Laboratory: {{ service_order.laboratory.code }} - {{ service_order.laboratory.name }}</p>{% endif %}
+  {% if service_order.workstation %}<p>Workstation: {{ service_order.workstation.code }}</p>{% endif %}
+  {% if service_order.computer_case %}<p>Computer case: {{ service_order.computer_case.asset_tag }}</p>{% endif %}
+  {% if service_order.monitor %}<p>Monitor: {{ service_order.monitor.asset_tag }}</p>{% endif %}
+  <p>Diagnosis: {{ service_order.diagnosis or "-" }}</p>
+  <p>Performed service: {{ service_order.performed_service or "-" }}</p>
+  <p>Notes: {{ service_order.notes or "-" }}</p>
+  <p>Opened at: {{ service_order.opened_at }}</p>
+  <p>Closed at: {{ service_order.closed_at or "-" }}</p>
+</section>
+
+{% if can_manage and service_order.status.value not in ["FINALIZADA", "CANCELADA"] %}
+  <section aria-label="Service order actions">
+    <h2>Actions</h2>
+    <p><a href="{{ url_for('service_orders.edit_service_order', service_order_id=service_order.id) }}">Edit narrative fields</a></p>
+
+    <form method="post" action="{{ url_for('service_orders.change_service_order_status', service_order_id=service_order.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        <option value="EM_EXECUCAO">EM_EXECUCAO</option>
+        <option value="AGUARDANDO_MANUTENCAO">AGUARDANDO_MANUTENCAO</option>
+      </select>
+      <label for="reason">Reason</label>
+      <input id="reason" name="reason" required>
+      <button type="submit">Change status</button>
+    </form>
+
+    <form method="post" action="{{ url_for('service_orders.finish_service_order', service_order_id=service_order.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="finish_diagnosis">Diagnosis</label>
+      <textarea id="finish_diagnosis" name="diagnosis" required>{{ service_order.diagnosis or "" }}</textarea>
+      <label for="finish_performed_service">Performed service</label>
+      <textarea id="finish_performed_service" name="performed_service" required>{{ service_order.performed_service or "" }}</textarea>
+      <label for="finish_notes">Notes</label>
+      <textarea id="finish_notes" name="notes">{{ service_order.notes or "" }}</textarea>
+      <button type="submit">Finish service order</button>
+    </form>
+
+    <form method="post" action="{{ url_for('service_orders.cancel_service_order', service_order_id=service_order.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="cancel_reason">Cancel reason</label>
+      <input id="cancel_reason" name="reason" required>
+      <button type="submit">Cancel service order</button>
+    </form>
+  </section>
+{% endif %}
+
+<p><a href="{{ url_for('service_orders.list_service_orders') }}">Back to service orders</a></p>
+{% endblock %}

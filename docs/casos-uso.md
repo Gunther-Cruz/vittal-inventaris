@@ -4,6 +4,18 @@ Os Casos de Uso orientam os fluxos funcionais do VITTAL Inventaris.
 
 Este documento registra que a ordem de implementacao das funcionalidades deve ser guiada pelos casos de uso definidos nos documentos tecnicos do projeto.
 
+## Evolucao dos casos de uso em 2026-10-22
+
+As secoes de ordem inicial/escopo inicial abaixo preservam o planejamento do
+bootstrap. A continuidade atual segue [processo-desenvolvimento.md](processo-desenvolvimento.md)
+e [backlog.md](backlog.md), com escolha do responsavel apos revisao independente.
+
+Os diagramas de atores precisam de reconciliacao: a heranca Coordenador -> Tecnico
+nos `.puml` conflita com a decisao posterior de coordenador apenas consultar
+inventario tecnico/OS. Ele continua gerenciando usuarios, laboratorios e estacoes.
+O caso "Cadastrar conta" do professor tambem diverge do cadastro atual restrito
+ao coordenador. Nao ampliar permissoes automaticamente para seguir diagramas antigos.
+
 ## Papel dos casos de uso
 
 Os Casos de Uso orientam:
@@ -87,7 +99,13 @@ O projeto nao deve criar dois conceitos totalmente separados para chamado de est
 Existe um unico caso de uso de registrar chamado, com diferenca de contexto:
 
 - chamado de estacao;
-- chamado de laboratorio.
+- chamado de laboratorio;
+- chamado de gabinete;
+- chamado de monitor.
+
+A ampliacao para ativos foi implementada no Bloco 8; diagramas ainda precisam
+de reconciliacao. Prioridade especial para professor, citada a seguir, permanece
+planejada e nao implementada: nao confundir previsao com regra ja aplicada.
 
 ### Professor com relevancia institucional
 

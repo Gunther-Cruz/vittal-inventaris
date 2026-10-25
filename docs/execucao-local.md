@@ -2,6 +2,19 @@
 
 Este documento registra os comandos minimos para executar o VITTAL Inventaris em ambiente local.
 
+## Uso na organizacao atual
+
+Conforme [processo-desenvolvimento.md](processo-desenvolvimento.md), o DEV verifica
+sua entrega e o QA valida os fluxos independentemente. Prefira explicitamente
+`.\.venv\Scripts\python.exe` quando a `.venv` existir, inclusive no lugar de
+`python` nos exemplos abaixo. Existencia de codigo ou de um comando documentado
+nao comprova execucao bem-sucedida.
+
+Na verificacao de ambiente em 2026-10-22, `docker compose ps -a` nao conseguiu acessar o pipe
+`dockerDesktopLinuxEngine`. Estado atual do banco e migrations nao foi verificado.
+O historico local relata aplicacao anterior da migration de OS; nao reaplicar ou
+gerar migration so porque existe uma anotacao antiga de pendencia.
+
 ## Dependencias
 
 Instale as dependencias em um ambiente Python:
@@ -100,6 +113,13 @@ Perfis persistidos validos:
 Aluno nao deve ser criado como usuario persistido do sistema.
 
 ## Testes
+
+A configuracao de teste usa SQLite em memoria por padrao. `TEST_DATABASE_URL`
+pode mudar o destino; varios testes executam `db.create_all()` e `db.drop_all()`.
+Antes de rodar, confirme que essa variavel nao aponta ao banco de trabalho.
+Validacao com PostgreSQL exige banco de testes dedicado e descartavel. Passar a
+suite em SQLite nao comprova migrations ou comportamento especifico do PostgreSQL.
+`/health` verifica resposta HTTP da aplicacao, nao a conexao com o banco.
 
 ```powershell
 python -m compileall app run.py tests

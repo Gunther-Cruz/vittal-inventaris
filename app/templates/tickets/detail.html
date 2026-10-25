@@ -20,6 +20,11 @@
 <section aria-label="Actions">
   <h2>Actions</h2>
   {% if can_assign and ticket.status.value not in ["RESOLVIDO", "CANCELADO"] %}
+    <p>
+      <a href="{{ url_for('service_orders.new_service_order_for_ticket', ticket_id=ticket.id) }}">
+        Create service order for this ticket
+      </a>
+    </p>
     <form method="post" action="{{ url_for('tickets.assign_ticket', ticket_id=ticket.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button type="submit">Assume ticket</button>

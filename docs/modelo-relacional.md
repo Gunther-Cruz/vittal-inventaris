@@ -4,6 +4,13 @@ O DER Revisado e a fonte principal para a modelagem relacional do VITTAL Inventa
 
 Este documento registra que futuras implementacoes de banco de dados, models SQLAlchemy e migrations devem seguir o DER Revisado antes de qualquer outra fonte.
 
+Estado em 2026-10-22: o DER inclui previsoes futuras e divergencias em
+relacao ao schema implementado, especialmente CHAMADO. `MANUTENCAO_REGISTRO` e
+descrito neste texto, mas ainda nao tem entidade no `.puml` consultado nem model
+implementado. Uma divergencia deve ser triada conforme o
+[processo vigente](processo-desenvolvimento.md), sem sobrescrever banco ou codigo
+para obter alinhamento apenas nominal. A nova revisao nao foi concluida aqui.
+
 ## Papel do banco
 
 O PostgreSQL e a fonte de verdade do VITTAL Inventaris.
@@ -72,7 +79,12 @@ Nao devem ser tratados como um unico objeto simplificado.
 O projeto trabalha com um unico conceito de chamado, mas com escopos diferentes:
 
 - chamado de estacao;
-- chamado de laboratorio.
+- chamado de laboratorio;
+- chamado de gabinete;
+- chamado de monitor.
+
+Os dois ultimos escopos foram implementados no Bloco 8. O DER grafico ainda
+precisa incorporar/reconciliar essa evolucao e os campos correspondentes.
 
 O modelo relacional deve permitir esse comportamento sem duplicar a ideia de chamado em duas tabelas separadas.
 
@@ -106,6 +118,12 @@ O chamado deve suportar:
 O tipo de problema entra na ordem de servico, nao no chamado inicial.
 
 Essa separacao deve ser preservada no banco e no backend.
+
+A ordem de servico deve aceitar laboratorio, estacao, gabinete ou monitor como
+alvo principal. A inclusao de `id_estacao` em `ORDEM_SERVICO` foi aprovada para
+preservar a estacao de trabalho como ancora fisica tambem no fluxo tecnico.
+Mesmo assim, a OS continua tendo um alvo principal; manutencoes que afetarem
+varios ativos devem ser materializadas depois por `MANUTENCAO_REGISTRO`.
 
 ### MANUTENCAO_REGISTRO
 

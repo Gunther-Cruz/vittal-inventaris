@@ -177,6 +177,7 @@ entity "ORDEM_SERVICO" as OS {
   id_gabinete : INT <<FK>> {NULL}
   id_monitor : INT <<FK>> {NULL}
   id_laboratorio : INT <<FK>> {NULL}
+  id_estacao : INT <<FK>> {NULL}
   status_os : VARCHAR {NOT NULL}
   tipo_manutencao : VARCHAR {NOT NULL}
   data_abertura_os : TIMESTAMP {NOT NULL}
@@ -272,6 +273,7 @@ TPR "1" -- "0..*" OS : classifica
 GAB "0..1" -- "0..*" OS : alvo_opcional
 MON "0..1" -- "0..*" OS : alvo_opcional
 LAB "0..1" -- "0..*" OS : alvo_opcional
+EST "0..1" -- "0..*" OS : alvo_opcional
 
 GAB "1" -- "0..*" UPG : recebe
 USR "1" -- "0..*" UPG : realiza

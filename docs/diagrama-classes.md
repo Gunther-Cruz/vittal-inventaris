@@ -4,6 +4,12 @@ O Diagrama de Classes e a fonte principal para a organizacao do dominio do VITTA
 
 Este documento registra que futuras implementacoes de classes, models, enums, services e repositories devem respeitar as responsabilidades e estruturas definidas no Diagrama de Classes.
 
+Estado em 2026-10-22: as classes listadas incluem previsoes, nao apenas
+implementacoes. `ManutencaoRegistro` ainda nao consta como classe no `.puml`
+consultado nem no codigo. Nomes/status/escopos de chamados e responsabilidades
+de historico precisam de reconciliacao na revisao. Consulte o
+[processo vigente](processo-desenvolvimento.md) antes de resolver divergencias.
+
 ## Papel do diagrama de classes
 
 O Diagrama de Classes orienta:
@@ -74,10 +80,10 @@ Essa abstracao organiza o dominio, mas nao obriga a existencia de uma tabela uni
 
 Na implementacao atual, `AtivoTI` e materializado como uma abstracao de codigo por
 meio de `ITAssetMixin`. Isso significa que `ComputerCase` herda os atributos comuns
-de ativo, e `Monitor` devera herdar a mesma base quando for implementado.
+de ativo, e `Monitor` tambem herda a mesma base desde o Bloco 5.
 
 A decisao aprovada foi nao criar uma tabela relacional `ativo_ti` neste momento.
-Cada ativo concreto mantem sua propria tabela do DER, como `gabinete` e futuramente
+Cada ativo concreto mantem sua propria tabela do DER, como `gabinete` e
 `monitor`, enquanto o codigo reaproveita os campos comuns. Essa escolha reduz a
 complexidade de joins e migrations agora, preserva aderencia ao DER atual e ainda
 mantem o sistema escalavel para novos tipos de ativo.
@@ -122,7 +128,7 @@ Representa a ocorrencia relatada.
 Regras importantes:
 
 - pode ser aberto por usuario autenticado ou por requerente externo;
-- pode ser de estacao ou de laboratorio;
+- pode ser de laboratorio, estacao, gabinete ou monitor no Bloco 8;
 - nao deve absorver a classificacao tecnica final do problema;
 - deve manter historico de status;
 - deve suportar protocolo de consulta para fluxo externo.
@@ -147,6 +153,7 @@ Responsabilidades esperadas:
 
 - associar tecnico responsavel;
 - associar tipo de problema;
+- aceitar laboratorio, estacao, gabinete ou monitor como alvo principal;
 - registrar diagnostico;
 - registrar servico executado;
 - controlar andamento tecnico.
