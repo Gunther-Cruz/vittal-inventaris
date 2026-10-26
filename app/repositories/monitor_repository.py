@@ -1,5 +1,6 @@
 from app.domain.models import Monitor
 from app.extensions import db
+from app.transactions import rollback_preserving_error
 
 
 class MonitorRepository:
@@ -28,8 +29,8 @@ class MonitorRepository:
     def commit(self, monitor: Monitor | None = None):
         try:
             db.session.commit()
-        except Exception:
-            db.session.rollback()
+        except Exception as error:
+            rollback_preserving_error(db.session(), error)
             raise
 
         return monitor

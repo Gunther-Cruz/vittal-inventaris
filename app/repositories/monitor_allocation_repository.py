@@ -1,5 +1,6 @@
 from app.domain.models import MonitorAllocation
 from app.extensions import db
+from app.transactions import rollback_preserving_error
 
 
 class MonitorAllocationRepository:
@@ -46,8 +47,8 @@ class MonitorAllocationRepository:
     def commit(self, allocation: MonitorAllocation | None = None):
         try:
             db.session.commit()
-        except Exception:
-            db.session.rollback()
+        except Exception as error:
+            rollback_preserving_error(db.session(), error)
             raise
 
         return allocation

@@ -1,6 +1,7 @@
 from app.domain.enums import ServiceOrderStatus
 from app.domain.models import ServiceOrder
 from app.extensions import db
+from app.transactions import rollback_preserving_error
 
 
 class ServiceOrderRepository:
@@ -53,8 +54,8 @@ class ServiceOrderRepository:
     def commit(self, service_order: ServiceOrder | None = None):
         try:
             db.session.commit()
-        except Exception:
-            db.session.rollback()
+        except Exception as error:
+            rollback_preserving_error(db.session(), error)
             raise
 
         return service_order

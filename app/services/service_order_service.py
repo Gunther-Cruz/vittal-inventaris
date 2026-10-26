@@ -22,6 +22,7 @@ from app.repositories.problem_type_repository import ProblemTypeRepository
 from app.repositories.service_order_repository import ServiceOrderRepository
 from app.repositories.ticket_repository import TicketRepository
 from app.repositories.workstation_repository import WorkstationRepository
+from app.transactions import atomic_service_operation
 
 
 class ServiceOrderService:
@@ -94,6 +95,7 @@ class ServiceOrderService:
         service_order.notes = self._normalize_optional_text(data.get("notes", service_order.notes or ""))
         return self.service_order_repository.commit(service_order)
 
+    @atomic_service_operation
     def change_status(
         self,
         service_order: ServiceOrder,
@@ -111,40 +113,47 @@ class ServiceOrderService:
         if new_status == service_order.status:
             raise ValueError("Service order already has this status.")
 
-        service_order.status = new_status
-        service_order.notes = self._append_note(
+        notes = self._append_note(
             service_order.notes,
             self._normalize_required_text(reason, "Reason is required."),
         )
+        service_order.status = new_status
+        service_order.notes = notes
         return self.service_order_repository.commit(service_order)
 
+    @atomic_service_operation
     def finish_service_order(self, service_order: ServiceOrder, user: Usuario, data: Mapping[str, object]) -> ServiceOrder:
         self._ensure_technician(user)
         if service_order.status in (ServiceOrderStatus.FINALIZADA, ServiceOrderStatus.CANCELADA):
             raise ValueError("Service order already has a final status.")
 
-        service_order.diagnosis = self._normalize_required_text(data.get("diagnosis", ""), "Diagnosis is required.")
-        service_order.performed_service = self._normalize_required_text(
+        diagnosis = self._normalize_required_text(data.get("diagnosis", ""), "Diagnosis is required.")
+        performed_service = self._normalize_required_text(
             data.get("performed_service", ""),
             "Performed service is required.",
         )
-        service_order.notes = self._normalize_optional_text(data.get("notes", service_order.notes or ""))
+        notes = self._normalize_optional_text(data.get("notes", service_order.notes or ""))
+        service_order.diagnosis = diagnosis
+        service_order.performed_service = performed_service
+        service_order.notes = notes
         service_order.status = ServiceOrderStatus.FINALIZADA
         service_order.closed_at = datetime.now(timezone.utc)
         self._resolve_ticket_if_possible(service_order, user)
         return self.service_order_repository.commit(service_order)
 
+    @atomic_service_operation
     def cancel_service_order(self, service_order: ServiceOrder, user: Usuario, reason: object) -> ServiceOrder:
         self._ensure_technician(user)
         if service_order.status in (ServiceOrderStatus.FINALIZADA, ServiceOrderStatus.CANCELADA):
             raise ValueError("Service order already has a final status.")
 
-        service_order.status = ServiceOrderStatus.CANCELADA
-        service_order.closed_at = datetime.now(timezone.utc)
-        service_order.notes = self._append_note(
+        notes = self._append_note(
             service_order.notes,
             self._normalize_required_text(reason, "Reason is required."),
         )
+        service_order.status = ServiceOrderStatus.CANCELADA
+        service_order.closed_at = datetime.now(timezone.utc)
+        service_order.notes = notes
         self._reopen_ticket_if_no_active_os(service_order, user)
         return self.service_order_repository.commit(service_order)
 

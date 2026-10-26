@@ -1,5 +1,6 @@
 from app.domain.models import ComputerCase
 from app.extensions import db
+from app.transactions import rollback_preserving_error
 
 
 class ComputerCaseRepository:
@@ -28,8 +29,8 @@ class ComputerCaseRepository:
     def commit(self, computer_case: ComputerCase | None = None):
         try:
             db.session.commit()
-        except Exception:
-            db.session.rollback()
+        except Exception as error:
+            rollback_preserving_error(db.session(), error)
             raise
 
         return computer_case

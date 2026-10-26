@@ -1,0 +1,4 @@
+interface:
+  display_name: "Implementar tarefa VITTAL"
+  short_description: "Executar tarefas de codigo com testes e evidencias"
+  default_prompt: "Use $vittal-implementar-tarefa para executar a tarefa autorizada no VITTAL Inventaris."

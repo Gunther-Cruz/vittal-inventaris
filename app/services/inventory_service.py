@@ -19,6 +19,7 @@ from app.repositories.laboratory_repository import LaboratoryRepository
 from app.repositories.monitor_allocation_repository import MonitorAllocationRepository
 from app.repositories.monitor_repository import MonitorRepository
 from app.repositories.workstation_repository import WorkstationRepository
+from app.transactions import atomic_service_operation
 
 
 class InventoryService:
@@ -61,19 +62,23 @@ class InventoryService:
 
         return self.laboratory_repository.save(laboratory)
 
+    @atomic_service_operation
     def update_laboratory(self, laboratory: Laboratory, data: Mapping[str, object]) -> Laboratory:
         code = self._normalize_required_text(data.get("code", ""), "Code is required.").upper()
         existing = self.laboratory_repository.find_by_code(code)
         if existing is not None and existing.id != laboratory.id:
             raise ValueError("Laboratory code already exists.")
 
-        laboratory.code = code
-        laboratory.name = self._normalize_required_text(data.get("name", ""), "Name is required.")
-        laboratory.pavilion = self._normalize_required_text(
+        name = self._normalize_required_text(data.get("name", ""), "Name is required.")
+        pavilion = self._normalize_required_text(
             data.get("pavilion", ""),
             "Pavilion is required.",
         )
-        laboratory.notes = self._normalize_optional_text(data.get("notes", ""))
+        notes = self._normalize_optional_text(data.get("notes", ""))
+        laboratory.code = code
+        laboratory.name = name
+        laboratory.pavilion = pavilion
+        laboratory.notes = notes
         return self.laboratory_repository.commit(laboratory)
 
     def set_laboratory_status(self, laboratory: Laboratory, active: bool) -> Laboratory:
@@ -177,14 +182,18 @@ class InventoryService:
         self._ensure_unique_computer_case_identifiers(computer_case)
         return self.computer_case_repository.save(computer_case)
 
+    @atomic_service_operation
     def update_computer_case(
         self,
         computer_case: ComputerCase,
         data: Mapping[str, object],
     ) -> ComputerCase:
         self._reject_manual_operational_status(data)
-        self._apply_computer_case_data(computer_case, data)
-        self._ensure_unique_computer_case_identifiers(computer_case)
+        values = self._prepare_computer_case_data(data)
+        candidate = ComputerCase(id=computer_case.id, **values)
+        self._ensure_unique_computer_case_identifiers(candidate)
+        for attribute, value in values.items():
+            setattr(computer_case, attribute, value)
         return self.computer_case_repository.commit(computer_case)
 
     def set_computer_case_status(
@@ -216,58 +225,55 @@ class InventoryService:
         return computer_case
 
     def _build_computer_case(self, data: Mapping[str, object]) -> ComputerCase:
-        computer_case = ComputerCase()
-        self._apply_computer_case_data(computer_case, data)
-        return computer_case
+        return ComputerCase(
+            **self._prepare_computer_case_data(data),
+            operational_status=OperationalStatus.FUNCIONAL_DESALOCADO,
+        )
 
-    def _apply_computer_case_data(
-        self,
-        computer_case: ComputerCase,
-        data: Mapping[str, object],
-    ) -> None:
-        computer_case.asset_tag = self._normalize_required_text(
+    def _prepare_computer_case_data(self, data: Mapping[str, object]) -> dict[str, object]:
+        values = {}
+        values["asset_tag"] = self._normalize_required_text(
             data.get("asset_tag", ""),
             "Asset tag is required.",
         ).upper()
-        computer_case.serial_number = self._normalize_optional_text(
+        values["serial_number"] = self._normalize_optional_text(
             data.get("serial_number", ""),
             uppercase=True,
         )
-        computer_case.manufacturer = self._normalize_required_text(
+        values["manufacturer"] = self._normalize_required_text(
             data.get("manufacturer", ""),
             "Manufacturer is required.",
         )
-        computer_case.model = self._normalize_required_text(data.get("model", ""), "Model is required.")
-        computer_case.batch = self._normalize_optional_text(data.get("batch", ""))
-        computer_case.purchase_date = self._normalize_optional_date(data.get("purchase_date", ""))
-        computer_case.processor_model = self._normalize_optional_text(data.get("processor_model", ""))
-        computer_case.processor_frequency_ghz = self._normalize_optional_decimal(
+        values["model"] = self._normalize_required_text(data.get("model", ""), "Model is required.")
+        values["batch"] = self._normalize_optional_text(data.get("batch", ""))
+        values["purchase_date"] = self._normalize_optional_date(data.get("purchase_date", ""))
+        values["processor_model"] = self._normalize_optional_text(data.get("processor_model", ""))
+        values["processor_frequency_ghz"] = self._normalize_optional_decimal(
             data.get("processor_frequency_ghz", ""),
             "Processor frequency must be a valid decimal number.",
         )
-        computer_case.motherboard_model = self._normalize_optional_text(data.get("motherboard_model", ""))
-        computer_case.installed_memory_gb = self._normalize_optional_decimal(
+        values["motherboard_model"] = self._normalize_optional_text(data.get("motherboard_model", ""))
+        values["installed_memory_gb"] = self._normalize_optional_decimal(
             data.get("installed_memory_gb", ""),
             "Installed memory must be a valid decimal number.",
         )
-        computer_case.memory_technology = self._normalize_optional_text(data.get("memory_technology", ""))
-        computer_case.memory_speed_mhz = self._normalize_optional_int(
+        values["memory_technology"] = self._normalize_optional_text(data.get("memory_technology", ""))
+        values["memory_speed_mhz"] = self._normalize_optional_int(
             data.get("memory_speed_mhz", ""),
             "Memory speed must be an integer.",
         )
-        computer_case.memory_slots_total = self._normalize_optional_int(
+        values["memory_slots_total"] = self._normalize_optional_int(
             data.get("memory_slots_total", ""),
             "Memory slot total must be an integer.",
         )
-        computer_case.memory_slots_usage = self._normalize_optional_text(data.get("memory_slots_usage", ""))
-        computer_case.storage_description = self._normalize_optional_text(data.get("storage_description", ""))
-        computer_case.power_supply_description = self._normalize_optional_text(
+        values["memory_slots_usage"] = self._normalize_optional_text(data.get("memory_slots_usage", ""))
+        values["storage_description"] = self._normalize_optional_text(data.get("storage_description", ""))
+        values["power_supply_description"] = self._normalize_optional_text(
             data.get("power_supply_description", ""),
         )
-        computer_case.operating_system = self._normalize_optional_text(data.get("operating_system", ""))
-        if computer_case.operational_status is None:
-            computer_case.operational_status = OperationalStatus.FUNCIONAL_DESALOCADO
-        computer_case.notes = self._normalize_optional_text(data.get("notes", ""))
+        values["operating_system"] = self._normalize_optional_text(data.get("operating_system", ""))
+        values["notes"] = self._normalize_optional_text(data.get("notes", ""))
+        return values
 
     def _ensure_unique_computer_case_identifiers(self, computer_case: ComputerCase) -> None:
         existing_asset = self.computer_case_repository.find_by_asset_tag(computer_case.asset_tag)
@@ -288,10 +294,14 @@ class InventoryService:
         self._ensure_unique_monitor_identifiers(monitor)
         return self.monitor_repository.save(monitor)
 
+    @atomic_service_operation
     def update_monitor(self, monitor: Monitor, data: Mapping[str, object]) -> Monitor:
         self._reject_manual_operational_status(data)
-        self._apply_monitor_data(monitor, data)
-        self._ensure_unique_monitor_identifiers(monitor)
+        values = self._prepare_monitor_data(data)
+        candidate = Monitor(id=monitor.id, **values)
+        self._ensure_unique_monitor_identifiers(candidate)
+        for attribute, value in values.items():
+            setattr(monitor, attribute, value)
         return self.monitor_repository.commit(monitor)
 
     def set_monitor_status(self, monitor: Monitor, operational_status: object) -> Monitor:
@@ -319,33 +329,34 @@ class InventoryService:
         return monitor
 
     def _build_monitor(self, data: Mapping[str, object]) -> Monitor:
-        monitor = Monitor()
-        self._apply_monitor_data(monitor, data)
-        return monitor
+        return Monitor(
+            **self._prepare_monitor_data(data),
+            operational_status=OperationalStatus.FUNCIONAL_DESALOCADO,
+        )
 
-    def _apply_monitor_data(self, monitor: Monitor, data: Mapping[str, object]) -> None:
-        monitor.asset_tag = self._normalize_required_text(
+    def _prepare_monitor_data(self, data: Mapping[str, object]) -> dict[str, object]:
+        values = {}
+        values["asset_tag"] = self._normalize_required_text(
             data.get("asset_tag", ""),
             "Asset tag is required.",
         ).upper()
-        monitor.serial_number = self._normalize_optional_text(
+        values["serial_number"] = self._normalize_optional_text(
             data.get("serial_number", ""),
             uppercase=True,
         )
-        monitor.manufacturer = self._normalize_required_text(
+        values["manufacturer"] = self._normalize_required_text(
             data.get("manufacturer", ""),
             "Manufacturer is required.",
         )
-        monitor.model = self._normalize_required_text(data.get("model", ""), "Model is required.")
-        monitor.purchase_date = self._normalize_optional_date(data.get("purchase_date", ""))
-        monitor.screen_size_inches = self._normalize_optional_decimal(
+        values["model"] = self._normalize_required_text(data.get("model", ""), "Model is required.")
+        values["purchase_date"] = self._normalize_optional_date(data.get("purchase_date", ""))
+        values["screen_size_inches"] = self._normalize_optional_decimal(
             data.get("screen_size_inches", ""),
             "Screen size must be a valid decimal number.",
         )
-        monitor.display_connection = self._normalize_display_connection(data.get("display_connection", ""))
-        if monitor.operational_status is None:
-            monitor.operational_status = OperationalStatus.FUNCIONAL_DESALOCADO
-        monitor.notes = self._normalize_optional_text(data.get("notes", ""))
+        values["display_connection"] = self._normalize_display_connection(data.get("display_connection", ""))
+        values["notes"] = self._normalize_optional_text(data.get("notes", ""))
+        return values
 
     def _ensure_unique_monitor_identifiers(self, monitor: Monitor) -> None:
         existing_asset = self.monitor_repository.find_by_asset_tag(monitor.asset_tag)
@@ -388,6 +399,7 @@ class InventoryService:
         db.session.add(allocation)
         return self.computer_case_allocation_repository.commit(allocation)
 
+    @atomic_service_operation
     def unassign_computer_case_from_workstation(
         self,
         workstation: Workstation,
@@ -402,12 +414,14 @@ class InventoryService:
             raise ValueError("Active computer case allocation not found.")
 
         new_status = self._normalize_unassignment_status(data.get("operational_status", ""))
-        allocation.end_at = datetime.now(timezone.utc)
-        allocation.movement_reason = self._normalize_required_text(
+        movement_reason = self._normalize_required_text(
             data.get("movement_reason", ""),
             "Movement reason is required.",
         )
-        allocation.notes = self._normalize_optional_text(data.get("notes", ""))
+        notes = self._normalize_optional_text(data.get("notes", ""))
+        allocation.end_at = datetime.now(timezone.utc)
+        allocation.movement_reason = movement_reason
+        allocation.notes = notes
         workstation.current_computer_case.operational_status = new_status
         workstation.current_computer_case = None
         return self.computer_case_allocation_repository.commit(allocation)
@@ -440,6 +454,7 @@ class InventoryService:
         db.session.add(allocation)
         return self.monitor_allocation_repository.commit(allocation)
 
+    @atomic_service_operation
     def unassign_monitor_from_workstation(
         self,
         workstation: Workstation,
@@ -454,12 +469,14 @@ class InventoryService:
             raise ValueError("Active monitor allocation not found.")
 
         new_status = self._normalize_unassignment_status(data.get("operational_status", ""))
-        allocation.end_at = datetime.now(timezone.utc)
-        allocation.movement_reason = self._normalize_required_text(
+        movement_reason = self._normalize_required_text(
             data.get("movement_reason", ""),
             "Movement reason is required.",
         )
-        allocation.notes = self._normalize_optional_text(data.get("notes", ""))
+        notes = self._normalize_optional_text(data.get("notes", ""))
+        allocation.end_at = datetime.now(timezone.utc)
+        allocation.movement_reason = movement_reason
+        allocation.notes = notes
         workstation.current_monitor.operational_status = new_status
         workstation.current_monitor = None
         return self.monitor_allocation_repository.commit(allocation)

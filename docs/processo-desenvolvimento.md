@@ -35,16 +35,16 @@ como fonte de verdade e persistencia local antes de sincronizacao.
 | Papel | Responsabilidade | Limite |
 | --- | --- | --- |
 | 01 - Tech Lead / Arquiteto | Necessidades, regras com o responsavel, arquitetura, dependencias, sequencia, tarefas com aceite, triagem e consolidacao documental | Pode analisar codigo; nao substitui implementacao, revisao independente ou QA |
-| 02 - Software Engineer / DEV | Implementar tarefas encaminhadas, manter convencoes, verificar, testar quando necessario e relatar resultados/limitacoes | Ainda sera criado; nao redefine produto nem aprova sozinho sua entrega; commit somente quando solicitado, envio ao GitHub somente se tambem solicitado |
+| 02 - Software Engineer / DEV | Implementar tarefas encaminhadas, manter convencoes, verificar, testar quando necessario e relatar resultados/limitacoes | Chat criado, ainda nao acionado para o pacote 1; nao redefine produto nem aprova sozinho sua entrega; commit somente quando solicitado, envio ao GitHub somente se tambem solicitado |
 | 03 - Code Reviewer | Revisar independentemente correcao, organizacao, responsabilidades, persistencia, seguranca, testes e regressoes | Na revisao geral do codigo existente, avaliar e recomendar sem modificar codigo; justificar refatoracoes por beneficio e risco |
 | 04 - QA / Validacao | Validar comportamento contra criterios de aceite e produzir evidencias | Separar aprovado, falhou, bloqueado e nao executado; leitura de codigo nao comprova funcionamento |
 | Auditor de Arquitetura | Comparar implementacao, diagramas e decisoes quando necessario | Encaminhar divergencias ao Tech Lead sem presumir qual fonte esta errada |
 | Ajudante Tecnico | Duvidas, comandos, explicacoes e diagnosticos pontuais | Mudancas de arquitetura, regra ou escopo voltam ao Tech Lead |
 | Responsavel pelo projeto | Definir objetivos, prioridades, regras, mudancas de escopo e aceite | Escolhe o proximo trabalho com o Tech Lead apos conhecer os resultados |
 
-Os nomes com numeracao identificam papeis, nao comprovam existencia ou criacao de
-chats no aplicativo. Esta conversa assume exclusivamente o papel 01; anteriormente
-tambem implementava. Nenhum chat foi criado ou contatado por esta documentacao.
+Os nomes com numeracao identificam papeis. Os chats 01, 02, 03 e 04 existem no
+aplicativo; a existencia do chat 02 nao significa que o pacote 1 tenha comecado.
+Este documento define responsabilidades, mas nao aciona nem contata os chats.
 
 ## Fluxo de trabalho e handoff
 

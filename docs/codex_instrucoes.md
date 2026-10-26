@@ -3,8 +3,9 @@
 ## Processo vigente desde 2026-10-22
 
 Ler [processo-desenvolvimento.md](processo-desenvolvimento.md). O chat 01 passou
-a atuar exclusivamente como Tech Lead / Arquiteto; a implementacao sera do chat
-02 - Software Engineer / DEV, ainda a criar. Reviewer e QA sao independentes;
+a atuar exclusivamente como Tech Lead / Arquiteto; a implementacao cabe ao chat
+02 - Software Engineer / DEV, ja criado, mas ainda nao acionado para o pacote 1.
+Reviewer e QA sao independentes;
 o responsavel define prioridades/regras e aceita entregas. A antiga atribuicao
 generica de implementar neste chat foi substituida por essa divisao de papeis.
 As regras tecnicas abaixo permanecem vigentes; instrucoes de implementacao
@@ -56,6 +57,16 @@ O projeto nao deve ser tratado como um helpdesk generico. Ele precisa atender ao
 16. Nao tratar o GLPI como banco principal ou origem principal de edicao.
 17. Nao persistir aluno como usuario do sistema na versao atual.
 18. Nao trocar `controllers/` por `routes/` na organizacao arquitetural principal.
+
+## Convencao de nomenclatura do codigo
+
+Para codigo Python novo, use nomes em ingles para classes, metodos, atributos e
+variaveis, seguindo as convencoes ja adotadas nos blocos recentes. Preserve os
+nomes de tabelas e colunas em portugues definidos pelo DER e os valores de
+enums persistidos ou contratos existentes. Nao renomeie o codigo antigo do
+Bloco 1 nem traduza contratos ou dados persistidos por esta orientacao. Uma
+padronizacao retroativa exige tarefa e verificacao proprias. Esta convencao nao
+define o idioma da interface nem da documentacao.
 
 ## Decisoes consolidadas do projeto
 
