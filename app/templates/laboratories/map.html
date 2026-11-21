@@ -1,40 +1,66 @@
 {% extends "base.html" %}
+{% from "internal/_inventory.html" import breadcrumb %}
 
-{% block title %}Laboratory map - VITTAL Inventaris{% endblock %}
+{% macro station_card(station) %}
+  <div class="internal-station">
+    {% if inventory_access.bindings %}
+      <a href="{{ url_for('asset_allocations.show_workstation_assets', workstation_id=station.id) }}">{{ station.code }}</a>
+    {% else %}
+      <strong>{{ station.code }}</strong>
+    {% endif %}
+    <span>{{ 'Ativa' if station.active else 'Inativa' }}</span>
+  </div>
+{% endmacro %}
+
+{% block title %}Mapa de {{ laboratory.code }} | VITTAL Inventaris{% endblock %}
 
 {% block content %}
-<h1>{{ laboratory.code }} - {{ laboratory.name }}</h1>
-<p>Internal laboratory map. Asset and ticket details will be expanded in future blocks.</p>
+{{ breadcrumb([('Laboratórios', url_for('laboratories.list_laboratories'))]) }}
+<div class="internal-heading">
+  <div>
+    <h1>{{ laboratory.code }} · {{ laboratory.name }}</h1>
+    <p>{{ laboratory.pavilion or 'Pavilhão não informado' }} · {{ 'Ativo' if laboratory.active else 'Inativo' }}</p>
+  </div>
+  <div class="internal-actions">
+    {% if inventory_access.stations %}<a href="{{ url_for('workstations.list_workstations', laboratory_id=laboratory.id) }}">Ver lista de estações</a>{% endif %}
+    {% if can_manage_laboratories %}<a class="internal-button" href="{{ url_for('workstations.new_workstation', laboratory_id=laboratory.id) }}">Nova estação</a>{% endif %}
+  </div>
+</div>
 
-<section aria-label="QA shortcuts">
-  <h2>QA shortcuts</h2>
-  <a href="{{ url_for('laboratories.list_laboratories') }}">Back to laboratories</a>
-  <a href="{{ url_for('workstations.list_workstations', laboratory_id=laboratory.id) }}">Workstation list</a>
-  <a href="{{ url_for('public.public_workstations', laboratory_id=laboratory.id) }}">Public station view</a>
-  {% if can_manage_laboratories %}
-    <a href="{{ url_for('workstations.new_workstation', laboratory_id=laboratory.id) }}">Create workstation</a>
-  {% endif %}
-</section>
-
-{% if workstations %}
-  <ul>
-    {% for workstation in workstations %}
-      <li>
-        <strong>{{ workstation.code }}</strong>
-        <span>{% if workstation.active %}Active{% else %}Inactive{% endif %}</span>
-        {% if workstation.map_position_x is not none and workstation.map_position_y is not none %}
-          <span>Position: {{ workstation.map_position_x }}, {{ workstation.map_position_y }}</span>
-        {% else %}
-          <span>Position not defined</span>
-        {% endif %}
-        <a href="{{ url_for('asset_allocations.show_workstation_assets', workstation_id=workstation.id) }}">Assets</a>
-        {% if can_manage_laboratories %}
-          <a href="{{ url_for('workstations.edit_workstation', workstation_id=workstation.id) }}">Edit</a>
-        {% endif %}
-      </li>
-    {% endfor %}
-  </ul>
-{% else %}
-  <p>No workstations registered for this laboratory.</p>
+<h2>Mapa de estações</h2>
+{% set positioned = workstations
+  | selectattr('map_position_x', 'in', range(1, 5))
+  | rejectattr('map_position_y', 'none')
+  | selectattr('map_position_y', 'gt', 0)
+  | list %}
+{% for row, stations in positioned | groupby('map_position_y') %}
+  <section class="internal-map-row" aria-labelledby="linha-interna-{{ row }}">
+    <h3 id="linha-interna-{{ row }}">Linha {{ row }}</h3>
+    <div class="internal-pairs">
+      {% for first_column in [1, 3] %}
+        <div class="internal-pair">
+          {% for column in range(first_column, first_column + 2) %}
+            {% set occupants = stations | selectattr('map_position_x', 'equalto', column) | list %}
+            <div class="internal-slot">
+              <span>Coluna {{ column }}</span>
+              {% if occupants | length > 1 %}<p>Posição compartilhada no cadastro</p>{% endif %}
+              {% for station in occupants %}{{ station_card(station) }}{% else %}<p>Sem estação</p>{% endfor %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+{% endfor %}
+{% set unplaced = workstations | reject('in', positioned) | list %}
+{% if unplaced %}
+  <section aria-labelledby="estacoes-sem-posicao">
+    <h3 id="estacoes-sem-posicao">Estações sem posição no mapa</h3>
+    <ul class="internal-cards" role="list">
+      {% for station in unplaced %}<li>{{ station_card(station) }}</li>{% endfor %}
+    </ul>
+  </section>
+{% elif not workstations %}
+  <p class="internal-empty">Nenhuma estação cadastrada neste laboratório.</p>
 {% endif %}
 {% endblock %}

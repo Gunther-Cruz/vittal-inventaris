@@ -1,0 +1,55 @@
+@startuml
+left to right direction
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam nodesep 46
+skinparam ranksep 62
+skinparam entity {
+  BackgroundColor #F8F8F8
+  BorderColor #555555
+}
+
+title Chamado e histórico
+
+entity "CHAMADO" as CHA {
+  *id_chamado : INT <<PK>> {NOT NULL}
+  --
+  protocolo : VARCHAR(20) {NOT NULL, UNIQUE}
+  escopo : VARCHAR(40) {NOT NULL}
+  status : VARCHAR(40) {NOT NULL}
+  nome_solicitante : VARCHAR(160) {NOT NULL}
+  email_solicitante : VARCHAR(255) {NOT NULL}
+  titulo : VARCHAR {NOT NULL}
+  descricao : TEXT {NOT NULL}
+  prioridade : VARCHAR {NOT NULL}
+  urgencia : VARCHAR {NULL}
+  id_laboratorio : INT <<FK>> {NULL}
+  id_estacao : INT <<FK>> {NULL}
+  id_gabinete : INT <<FK>> {NULL}
+  id_monitor : INT <<FK>> {NULL}
+  id_usuario_criador : INT <<FK>> {NULL}
+  id_usuario_responsavel : INT <<FK>> {NULL}
+  criado_em : TIMESTAMPTZ {NOT NULL}
+  atualizado_em : TIMESTAMPTZ {NOT NULL}
+  encerrado_em : TIMESTAMPTZ {NULL}
+  observacao_encerramento : TEXT {NULL}
+}
+
+entity "HISTORICO_CHAMADO" as HCH {
+  *id_historico_chamado : INT <<PK>> {NOT NULL}
+  --
+  id_chamado : INT <<FK>> {NOT NULL}
+  tipo_evento : VARCHAR(40) {NOT NULL}
+  status_anterior : VARCHAR(40) {NULL}
+  status_novo : VARCHAR(40) {NULL}
+  descricao : TEXT {NOT NULL}
+  id_usuario_criador : INT <<FK>> {NULL}
+  criado_em : TIMESTAMPTZ {NOT NULL}
+}
+
+CHA "1" -- "0..*" HCH
+@enduml

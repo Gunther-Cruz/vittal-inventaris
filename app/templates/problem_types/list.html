@@ -1,47 +1,50 @@
-{% extends "base.html" %}
+{% extends "internal/work.html" %}
 
-{% block title %}Problem types - VITTAL Inventaris{% endblock %}
+{% from "internal/_work.html" import work_label %}
+{% block title %}Tipos de problema | VITTAL Inventaris{% endblock %}
 
 {% block content %}
-<h1>Problem types</h1>
+<div class="internal-heading">
+  <h1>Tipos de problema</h1>
+  <a class="internal-button" href="{{ url_for('problem_types.new_problem_type') }}">Novo tipo de problema</a>
+</div>
 
-<section aria-label="QA shortcuts">
-  <h2>QA shortcuts</h2>
-  <p>Use this page to validate maintenance classification codes, scope ranges, activation, and edit restrictions.</p>
-  <a href="{{ url_for('problem_types.new_problem_type') }}">Create problem type</a>
-</section>
-
-<section aria-label="Problem type filters">
-  <h2>Filters</h2>
-  <form method="get" action="{{ url_for('problem_types.list_problem_types') }}">
-    <label for="scope">Scope</label>
-    <select id="scope" name="scope">
-      <option value="">All scopes</option>
+<div class="internal-panel work-filter-panel">
+  <form class="work-filters" method="get" action="{{ url_for('problem_types.list_problem_types') }}" aria-label="Filtrar tipos de problema">
+    <label for="scope">Escopo
+      <select id="scope" name="scope">
+      <option value="">Todos os escopos</option>
       {% for scope in scopes %}
-        <option value="{{ scope.value }}" {% if selected_scope == scope.value %}selected{% endif %}>{{ scope.value }}</option>
+        <option value="{{ scope.value }}" {% if selected_scope == scope.value %}selected{% endif %}>{{ work_label(scope.value) }}</option>
       {% endfor %}
-    </select>
+      </select>
+    </label>
 
-    <label for="active">Status</label>
-    <select id="active" name="active">
-      <option value="">All statuses</option>
-      <option value="true" {% if selected_active == "true" %}selected{% endif %}>Active</option>
-      <option value="false" {% if selected_active == "false" %}selected{% endif %}>Inactive</option>
-    </select>
+    <label for="active">Situação
+      <select id="active" name="active">
+      <option value="">Todas as situações</option>
+      <option value="true" {% if selected_active == "true" %}selected{% endif %}>Ativo</option>
+      <option value="false" {% if selected_active == "false" %}selected{% endif %}>Inativo</option>
+      </select>
+    </label>
 
-    <button type="submit">Apply filters</button>
+    <button class="internal-button" type="submit">Filtrar</button>
   </form>
-</section>
+</div>
 
-<table>
+{% if filter_error %}
+<p class="work-error-text" role="alert" id="filtro-invalido">{{ filter_error }} Ajuste o filtro e tente novamente.</p>
+{% else %}
+<div class="internal-table-scroll" tabindex="0" role="region" aria-label="Tipos de problema">
+<table class="internal-table work-table">
   <thead>
     <tr>
-      <th>Code</th>
-      <th>Name</th>
-      <th>Scope</th>
-      <th>Status</th>
-      <th>Description</th>
-      <th>Actions</th>
+      <th scope="col">Código</th>
+      <th scope="col">Nome</th>
+      <th scope="col">Escopo</th>
+      <th scope="col">Situação</th>
+      <th scope="col">Descrição</th>
+      <th scope="col">Ações</th>
     </tr>
   </thead>
   <tbody>
@@ -49,24 +52,26 @@
       <tr>
         <td>{{ problem_type.code }}</td>
         <td>{{ problem_type.name }}</td>
-        <td>{{ problem_type.scope.value }}</td>
-        <td>{% if problem_type.active %}Active{% else %}Inactive{% endif %}</td>
-        <td>{{ problem_type.description or "Not defined" }}</td>
+        <td>{{ work_label(problem_type.scope.value) }}</td>
+        <td>{% if problem_type.active %}Ativo{% else %}Inativo{% endif %}</td>
+        <td>{{ problem_type.description or "—" }}</td>
         <td>
-          <a href="{{ url_for('problem_types.edit_problem_type', problem_type_id=problem_type.id) }}">Edit name/description</a>
-          <form method="post" action="{{ url_for('problem_types.update_problem_type_status', problem_type_id=problem_type.id) }}">
+          <a href="{{ url_for('problem_types.edit_problem_type', problem_type_id=problem_type.id) }}">Editar</a>
+          <form class="work-form" method="post" action="{{ url_for('problem_types.update_problem_type_status', problem_type_id=problem_type.id) }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             {% if problem_type.active %}
               <input type="hidden" name="active" value="false">
-              <button type="submit">Deactivate</button>
+              <button class="internal-button" type="submit">Desativar</button>
             {% else %}
               <input type="hidden" name="active" value="true">
-              <button type="submit">Reactivate</button>
+              <button class="internal-button" type="submit">Reativar</button>
             {% endif %}
           </form>
         </td>
       </tr>
-    {% endfor %}
+    {% else %}<tr><td colspan="6">Nenhum tipo de problema para os filtros selecionados.</td></tr>{% endfor %}
   </tbody>
 </table>
+</div>
+{% endif %}
 {% endblock %}

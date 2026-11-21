@@ -1,0 +1,75 @@
+.work-section,
+.work-forms,
+.work-flow { margin-block: 1rem; }
+
+.work-flow,
+.work-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem 1rem;
+}
+.work-flow a { display: inline-flex; align-items: center; min-height: 44px; }
+
+.work-filters label { display: grid; gap: 0.25rem; min-width: 0; }
+.work-filters :is(input, select),
+.work-form :is(input:not([type="hidden"], [type="checkbox"]), select, textarea) {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0.45rem;
+  border: 1px solid var(--inventory-control);
+  border-radius: 0.375rem;
+  background: #fff;
+  color: var(--inventory-ink);
+}
+.work-filter-panel { margin-block: 1rem; }
+
+.work-form {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 39rem;
+  margin-block: 0.6rem;
+}
+.work-form label:not(.work-check),
+.work-field { display: grid; gap: 0.25rem; }
+.work-form :is(fieldset, .work-field, input, select, textarea) { min-width: 0; }
+.work-form textarea { min-height: 5rem; }
+.work-form fieldset {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.75rem;
+  border: 1px solid var(--inventory-control);
+  border-radius: 0.375rem;
+}
+.work-form legend { font-weight: 650; }
+.work-form button { justify-self: start; }
+.work-form button:disabled { opacity: 0.7; cursor: default; }
+.work-form label { font-weight: 600; }
+.work-check { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+.work-check input { flex: none; margin: 0; }
+.work-form small { color: var(--inventory-muted); }
+.work-pair { padding-block: 0.5rem; border-bottom: 1px solid var(--inventory-line); }
+.work-context { margin-block: 0.5rem; }
+.work-block { white-space: pre-wrap; }
+
+.work-meta { margin: 0.25rem 0 1rem; color: var(--inventory-muted); }
+.work-error {
+  padding: 0.75rem;
+  border-inline-start: 4px solid #8b231b;
+  background: #fff3ef;
+}
+.work-error-text { color: #8b231b; }
+
+.work-json {
+  max-width: 100%;
+  max-height: 27rem;
+  overflow: auto;
+  padding: 0.75rem;
+  border: 1px solid var(--inventory-line);
+  background: var(--inventory-surface);
+}
+
+.work-history { padding-inline-start: 1.25rem; }
+.work-history > li + li { margin-top: 0.75rem; }
+.work-table { min-inline-size: 38rem; }
+.work-table th[scope="col"] { white-space: nowrap; }

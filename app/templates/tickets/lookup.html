@@ -1,18 +1,24 @@
-{% extends "base.html" %}
+{% extends "public/form_base.html" %}
 
-{% block title %}Consultar chamado - VITTAL Inventaris{% endblock %}
+{% block title %}Consultar chamado | VITTAL Inventaris{% endblock %}
 
-{% block content %}
-<h1>Consultar chamado</h1>
-
-<form method="post" action="{{ url_for('public_tickets.lookup_ticket') }}">
+{% block public_content %}
+<header class="page-heading">
+  <h1>Consultar chamado</h1>
+  <p>Informe o protocolo recebido ao registrar o chamado.</p>
+</header>
+<form class="public-form public-panel" method="post" action="{{ url_for('public_tickets.lookup_ticket') }}" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <div>
-    <label for="protocol">Protocolo</label>
-    <input id="protocol" name="protocol" required value="{{ protocol or '' }}">
+  <div class="public-field">
+    <label for="protocol">Número do protocolo</label>
+    {% if lookup_error %}<p class="public-field-error" id="protocol-error" role="alert">{{ lookup_error }}</p>{% endif %}
+    <p class="public-field-hint" id="protocol-example">Por exemplo, VIT-26-8F3K2.</p>
+    <input id="protocol" name="protocol" type="text" required value="{{ protocol or '' }}"
+      autocomplete="off" autocapitalize="characters" spellcheck="false"
+      aria-describedby="protocol-example{% if lookup_error %} protocol-error{% endif %}"
+      {% if lookup_error %}aria-invalid="true"{% endif %}>
   </div>
-  <button type="submit">Consultar</button>
+  <button class="primary-action" type="submit">Consultar andamento</button>
 </form>
-
-<p><a href="{{ url_for('public.home') }}">Voltar ao inicio</a></p>
+<p><a href="{{ url_for('public.home') }}">Voltar aos laboratórios</a></p>
 {% endblock %}

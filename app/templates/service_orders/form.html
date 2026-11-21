@@ -1,80 +1,83 @@
-{% extends "base.html" %}
+{% extends "internal/work.html" %}
 
-{% block title %}Service order - VITTAL Inventaris{% endblock %}
+{% from "internal/_work.html" import work_label %}
+{% from "service_orders/_target_selection.html" import choose_target_type, choose_target %}
+{% block title %}Nova ordem de serviço | VITTAL Inventaris{% endblock %}
 
 {% block content %}
-<h1>{% if ticket %}Create service order for {{ ticket.protocol }}{% else %}Create standalone service order{% endif %}</h1>
+<h1>{% if ticket %}Nova OS para {{ ticket.protocol }}{% else %}Nova OS avulsa{% endif %}</h1>
 
 {% if ticket %}
-  <section aria-label="Ticket context">
-    <h2>Ticket context</h2>
-    <p>Protocol: {{ ticket.protocol }}</p>
-    <p>Scope: {{ ticket.scope.value }}</p>
-    {% if ticket.laboratory %}<p>Laboratory: {{ ticket.laboratory.code }}</p>{% endif %}
-    {% if ticket.workstation %}<p>Workstation: {{ ticket.workstation.code }}</p>{% endif %}
-    {% if ticket.computer_case %}<p>Computer case: {{ ticket.computer_case.asset_tag }}</p>{% endif %}
+  <section class="internal-panel" aria-label="Contexto do chamado">
+    <h2>Contexto do chamado</h2>
+    <p>Protocolo <a href="{{ url_for('tickets.show_ticket', ticket_id=ticket.id) }}">{{ ticket.protocol }}</a></p>
+    <p>Escopo: {{ work_label(ticket.scope.value) }}</p>
+    {% if ticket.laboratory %}<p>Laboratório: {{ ticket.laboratory.code }}</p>{% endif %}
+    {% if ticket.workstation %}<p>Estação: {{ ticket.workstation.code }}</p>{% endif %}
+    {% if ticket.computer_case %}<p>Gabinete: {{ ticket.computer_case.asset_tag }}</p>{% endif %}
     {% if ticket.monitor %}<p>Monitor: {{ ticket.monitor.asset_tag }}</p>{% endif %}
   </section>
 {% endif %}
 
-<form method="post" action="{% if ticket %}{{ url_for('service_orders.create_service_order_for_ticket', ticket_id=ticket.id) }}{% else %}{{ url_for('service_orders.create_service_order') }}{% endif %}">
+{% if not ticket %}
+  {{ choose_target_type(url_for('service_orders.new_service_order'), 'target_type', 'new-os-target-type', target_types, selected_type) }}
+{% endif %}
+{% if not ticket and not selected_type %}
+  <p>Escolha o tipo para ver os alvos e serviços disponíveis.</p>
+{% else %}
+{% if not ticket and not target_choices %}
+  <p class="internal-empty">Nenhum alvo disponível para {{ work_label(selected_type.value) }}.</p>
+{% endif %}
+{% if not available_services %}
+  <p class="internal-empty">Nenhum serviço ativo para o tipo de alvo.</p>
+{% endif %}
+<form class="work-form" method="post" action="{% if ticket %}{{ url_for('service_orders.create_service_order_for_ticket', ticket_id=ticket.id) }}{% else %}{{ url_for('service_orders.create_service_order') }}{% endif %}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if not ticket %}
+    {% set target_field = {'LABORATORY': 'laboratory_id', 'WORKSTATION': 'workstation_id',
+      'COMPUTER_CASE': 'computer_case_id', 'MONITOR': 'monitor_id'}[selected_type.value] %}
+    <input type="hidden" name="target_type" value="{{ selected_type.value }}">
+    <div class="work-field">
+      {{ choose_target(target_field, target_field, selected_type, target_choices, form_data.get(target_field) if form_data else none) }}
+    </div>
+  {% endif %}
 
-  <div>
-    <label for="problem_type_id">Problem type ID</label>
-    <input id="problem_type_id" name="problem_type_id" required value="{{ form_data.problem_type_id if form_data else '' }}">
-  </div>
-
-  <div>
-    <label for="maintenance_type">Maintenance type</label>
-    <select id="maintenance_type" name="maintenance_type" required>
-      <option value="">Select</option>
-      {% for maintenance_type in maintenance_types %}
-        <option value="{{ maintenance_type.value }}" {% if form_data and form_data.maintenance_type == maintenance_type.value %}selected{% endif %}>{{ maintenance_type.value }}</option>
+  <div class="work-field">
+    <label for="problem_type_id">Serviço</label>
+    <select id="problem_type_id" name="problem_type_id" required>
+      <option value="">Selecione</option>
+      {% for item in available_services %}
+        <option value="{{ item.id }}" {% if form_data and form_data.problem_type_id|string == item.id|string %}selected{% endif %}>{{ item.code }} - {{ item.name }} ({{ work_label(item.scope.value) }} / {{ work_label(item.behavior.value) }})</option>
       {% endfor %}
     </select>
   </div>
 
-  {% if not ticket %}
-    <div>
-      <label for="target_type">Target type</label>
-      <select id="target_type" name="target_type" required>
-        <option value="">Select</option>
-        {% for target_type in target_types %}
-          <option value="{{ target_type.value }}" {% if form_data and form_data.target_type == target_type.value %}selected{% endif %}>{{ target_type.value }}</option>
-        {% endfor %}
-      </select>
-    </div>
+  <div class="work-field">
+    <label for="maintenance_type">Tipo de manutenção</label>
+    <select id="maintenance_type" name="maintenance_type" required>
+      <option value="">Selecione</option>
+      {% for maintenance_type in maintenance_types %}
+        <option value="{{ maintenance_type.value }}" {% if form_data and form_data.maintenance_type == maintenance_type.value %}selected{% endif %}>{{ work_label(maintenance_type.value) }}</option>
+      {% endfor %}
+    </select>
+  </div>
 
-    <fieldset>
-      <legend>Target identifiers</legend>
-      <p>Fill only the ID that matches the selected target type.</p>
-      <label for="laboratory_id">Laboratory ID</label>
-      <input id="laboratory_id" name="laboratory_id" value="{{ form_data.laboratory_id if form_data else '' }}">
-      <label for="workstation_id">Workstation ID</label>
-      <input id="workstation_id" name="workstation_id" value="{{ form_data.workstation_id if form_data else '' }}">
-      <label for="computer_case_id">Computer case ID</label>
-      <input id="computer_case_id" name="computer_case_id" value="{{ form_data.computer_case_id if form_data else '' }}">
-      <label for="monitor_id">Monitor ID</label>
-      <input id="monitor_id" name="monitor_id" value="{{ form_data.monitor_id if form_data else '' }}">
-    </fieldset>
-  {% endif %}
-
-  <div>
-    <label for="diagnosis">Diagnosis</label>
+  <div class="work-field">
+    <label for="diagnosis">Diagnóstico</label>
     <textarea id="diagnosis" name="diagnosis">{{ form_data.diagnosis if form_data else '' }}</textarea>
   </div>
-  <div>
-    <label for="performed_service">Performed service</label>
+  <div class="work-field">
+    <label for="performed_service">Serviço realizado</label>
     <textarea id="performed_service" name="performed_service">{{ form_data.performed_service if form_data else '' }}</textarea>
   </div>
-  <div>
-    <label for="notes">Notes</label>
+  <div class="work-field">
+    <label for="notes">Observações</label>
     <textarea id="notes" name="notes">{{ form_data.notes if form_data else '' }}</textarea>
   </div>
 
-  <button type="submit">Save service order</button>
+  <button class="internal-button" type="submit"{% if not available_services or (not ticket and not target_choices) %} disabled{% endif %}>Criar ordem de serviço</button>
 </form>
+{% endif %}
 
-<p><a href="{% if ticket %}{{ url_for('tickets.show_ticket', ticket_id=ticket.id) }}{% else %}{{ url_for('service_orders.list_service_orders') }}{% endif %}">Back</a></p>
+<p><a href="{% if ticket %}{{ url_for('tickets.show_ticket', ticket_id=ticket.id) }}{% else %}{{ url_for('service_orders.list_service_orders') }}{% endif %}">Voltar</a></p>
 {% endblock %}

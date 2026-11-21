@@ -1,0 +1,40 @@
+@startuml
+top to bottom direction
+!include partes/estilo.puml
+skinparam linetype ortho
+title Classes de serviço - VITTAL Inventaris
+!include partes/services.puml
+!include partes/dominio.puml
+hide fields
+remove ITAssetMixin
+skinparam nodesep 35
+skinparam ranksep 40
+AuthService -[hidden]right- UsuarioService
+UsuarioService -[hidden]right- DashboardService
+AuthService -[hidden]down- InventoryService
+UsuarioService -[hidden]down- TicketService
+DashboardService -[hidden]down- ProblemTypeService
+InventoryService -[hidden]right- TicketService
+TicketService -[hidden]right- ProblemTypeService
+InventoryService -[hidden]down- ServiceOrderService
+TicketService -[hidden]down- TicketHistoryService
+ProblemTypeService -[hidden]down- MaintenanceService
+ServiceOrderService -[hidden]right- TicketHistoryService
+TicketHistoryService -[hidden]right- MaintenanceService
+ServiceOrderService -[hidden]down- Laboratory
+TicketHistoryService -[hidden]down- Ticket
+MaintenanceService -[hidden]down- ServiceOrder
+Laboratory -[hidden]right- Workstation
+Workstation -[hidden]right- ComputerCase
+ComputerCase -[hidden]right- Monitor
+Monitor -[hidden]right- Ticket
+Ticket -[hidden]right- TicketHistory
+TicketHistory -[hidden]right- ServiceOrder
+ServiceOrder -[hidden]right- ProblemType
+ProblemType -[hidden]right- MaintenanceRecord
+Laboratory -[hidden]down- ComputerCaseAllocation
+ComputerCaseAllocation -[hidden]right- MonitorAllocation
+MonitorAllocation -[hidden]right- AssetDisposal
+AssetDisposal -[hidden]right- Usuario
+!include partes/dependencias-services.puml
+@enduml

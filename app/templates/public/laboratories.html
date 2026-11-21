@@ -1,36 +1,26 @@
-{% extends "base.html" %}
+{% extends "public/base.html" %}
 
-{% block title %}VITTAL Inventaris{% endblock %}
+{% block title %}Laboratórios | VITTAL Inventaris{% endblock %}
 
-{% block content %}
-<h1>VITTAL Inventaris</h1>
-<p>Selecione o laboratorio para localizar a estacao e registrar um chamado.</p>
+{% block public_content %}
+<header class="page-heading">
+  <h1>Laboratórios</h1>
+  <p>Escolha um laboratório para localizar uma estação ou abrir um chamado.</p>
+</header>
 
-<section aria-label="QA shortcuts">
-  <h2>QA shortcuts</h2>
-  <p>This is the public entry point. Only active laboratories should appear here.</p>
-  <a href="{{ url_for('public_tickets.lookup_ticket_form') }}">Consultar chamado por protocolo</a>
-  <a href="{{ url_for('auth.login') }}">Login for internal QA</a>
-</section>
-
-<section aria-label="Laboratorios">
-  {% if laboratories %}
-    <ul>
-      {% for laboratory in laboratories %}
-        <li>
-          <a href="{{ url_for('public.public_workstations', laboratory_id=laboratory.id) }}">
-            <strong>{{ laboratory.code }}</strong>
-          </a>
-          <span>{{ laboratory.name }}</span>
-          <span>{{ laboratory.pavilion }}</span>
-          <a href="{{ url_for('public_tickets.new_laboratory_ticket', laboratory_id=laboratory.id) }}">
-            Abrir chamado do laboratorio
-          </a>
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p>Nenhum laboratorio ativo disponivel.</p>
-  {% endif %}
-</section>
+{% if laboratories %}
+  <ul class="lab-list" role="list">
+    {% for laboratory in laboratories %}
+      <li>
+        <a class="lab-card" href="{{ url_for('public.public_workstations', laboratory_id=laboratory.id) }}">
+          <span class="lab-code">{{ laboratory.code }}</span>
+          <strong>{{ laboratory.name }}</strong>
+          {% if laboratory.pavilion %}<span class="secondary-text">{{ laboratory.pavilion }}</span>{% endif %}
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p class="empty-state">Nenhum laboratório disponível no momento.</p>
+{% endif %}
 {% endblock %}

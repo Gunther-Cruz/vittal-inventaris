@@ -1,0 +1,71 @@
+origem	coluna	destino	coluna_destino	nullable	regra
+gabinete	ultima_coleta_elegivel_id	coleta	id	True	FK composta do mesmo gabinete; atraso/erro não avança.
+gabinete	ultima_coleta_relevante_id	coleta	id	True	Não muda só por temperatura/cache/grupo automático.
+gabinete	coleta_cpu_detalhes_id	coleta	id	True	Mesmo gabinete; null quando sem observação elegível conhecida. Não copiar valor antigo como novo.
+gabinete	coleta_placa_detalhes_id	coleta	id	True	Mesmo gabinete; null quando sem observação elegível conhecida. Não copiar valor antigo como novo.
+gabinete	coleta_kernel_id	coleta	id	True	Mesmo gabinete; null quando sem observação elegível conhecida. Não copiar valor antigo como novo.
+gabinete	coleta_boot_id	coleta	id	True	Mesmo gabinete; null quando sem observação elegível conhecida. Não copiar valor antigo como novo.
+gabinete	coleta_secure_boot_id	coleta	id	True	Mesmo gabinete; null quando sem observação elegível conhecida. Não copiar valor antigo como novo.
+gabinete	coleta_video_id	coleta	id	True	Mesmo gabinete; null quando sem observação elegível conhecida. Não copiar valor antigo como novo.
+gabinete	coleta_audio_id	coleta	id	True	Mesmo gabinete; null quando sem observação elegível conhecida. Não copiar valor antigo como novo.
+gabinete	coleta_rede_id	coleta	id	True	Mesmo gabinete; null quando sem observação elegível conhecida. Não copiar valor antigo como novo.
+gabinete	coleta_usb_id	coleta	id	True	Mesmo gabinete; null quando sem observação elegível conhecida. Não copiar valor antigo como novo.
+ordem_servico	id_chamado	chamado	id_chamado	True	
+ordem_servico	id_tecnico_responsavel	usuario	id	True	Obrigatório na abertura MANUAL e na finalização; automática aberta pode nascer sem preenchimento.
+ordem_servico	id_tipo_problema	tipo_problema	id_tipo_problema	True	Obrigatório na abertura MANUAL e na finalização; automática aberta pode nascer sem preenchimento.
+ordem_servico	id_gabinete	gabinete	id_gabinete	True	
+ordem_servico	id_monitor	monitor	id_monitor	True	
+ordem_servico	id_laboratorio	laboratorio	id_laboratorio	True	
+ordem_servico	id_estacao	estacao_trabalho	id_estacao	True	
+ordem_servico	encerrado_por_id	usuario	id	True	Obrigatório estado terminal; null aberta.
+chamado	id_laboratorio	laboratorio	id_laboratorio	True	
+chamado	id_estacao	estacao_trabalho	id_estacao	True	
+chamado	id_gabinete	gabinete	id_gabinete	True	
+chamado	id_monitor	monitor	id_monitor	True	
+chamado	id_usuario_criador	usuario	id	True	
+chamado	id_usuario_responsavel	usuario	id	True	
+historico_chamado	id_chamado	chamado	id_chamado	False	
+historico_chamado	id_usuario_criador	usuario	id	True	Pode ser null em eventos públicos existentes; obrigatório e técnico válido em RESOLVED.
+coleta	id_gabinete	gabinete	id_gabinete	True	FK composta com patrimônio; null antes de existir gabinete.
+coleta	solicitacao_id	solicitacao_cadastro	id	True	FK composta com patrimônio; preservar após recusa/aprovação.
+coleta	configuracao_referencia_id	configuracao_gabinete	id	True	Obrigatória em revisão; mesma identidade de gabinete; imutável.
+coleta	coleta_relevante_conferida_id	coleta	id	True	Mesmo gabinete; trio de conferência preenchido junto.
+coleta	revisao_conferida_por_id	usuario	id	True	Obrigatório com conferência; identidade da sessão autenticada.
+coleta	revisao_decidida_por_id	usuario	id	True	Obrigatório APROVADA/RECUSADA; não preencher em ultrapassagem automática.
+coleta	configuracao_resultante_id	configuracao_gabinete	id	True	Obrigatória só APROVADA; sem mudança aponta à mesma referência.
+coleta	associacao_definida_por_id	usuario	id	True	Null automática; preenchido com instante/motivo na definição humana.
+tentativa_coleta	coleta_id	coleta	id	True	Obrigatório REENVIO/CONFLITO; pode ser null sem ID válido.
+solicitacao_cadastro	coleta_base_id	coleta	id	False	UNIQUE; FK coleta/patrimônio; imutável.
+solicitacao_cadastro	decidido_por_id	usuario	id	True	Obrigatório encerrada.
+solicitacao_cadastro	gabinete_criado_id	gabinete	id_gabinete	True	Obrigatório somente APROVADA; mesmo patrimônio.
+configuracao_gabinete	id_gabinete	gabinete	id_gabinete	False	Sem patrimônio separado para peças.
+configuracao_gabinete	coleta_origem_id	coleta	id	False	UNIQUE; mesmo gabinete.
+configuracao_gabinete	confirmada_por_id	usuario	id	False	Igual ao autor da decisão de cadastro/revisão correspondente.
+configuracao_gabinete	cpu_coleta_base_id	coleta	id	False	Muda quando comparadores CPU mudam; não exige coleta posterior à aprovação.
+configuracao_gabinete	placa_coleta_base_id	coleta	id	False	Muda quando comparadores placa mudam; mesmo gabinete.
+os_atendimento	os_id	ordem_servico	id_ordem_servico	False	Um tipo de serviço por OS, sem classificação livre por alvo.
+os_atendimento	id_gabinete	gabinete	id_gabinete	True	Obrigatório COMPUTER_CASE; exclusivo das demais FKs de alvo.
+os_atendimento	id_monitor	monitor	id_monitor	True	Obrigatório MONITOR.
+os_atendimento	id_estacao	estacao_trabalho	id_estacao	True	Obrigatório WORKSTATION; contexto de laboratório no JSONB.
+os_atendimento	id_laboratorio	laboratorio	id_laboratorio	True	Obrigatório LABORATORY; não inventar equipamento.
+os_atendimento	configuracao_referencia_id	configuracao_gabinete	id	True	Obrigatória OBSERVAVEL; mesmo gabinete; não acompanhar ponteiro atual silenciosamente.
+os_atendimento	coleta_origem_divergencia_id	coleta	id	True	Obrigatória na criação automática por divergência; manual prévio pode ainda não ter observação.
+os_atendimento	responsavel_id	usuario	id	True	Obrigatório na conclusão; sem atribuição fictícia automática.
+os_atendimento	coleta_conclusao_id	coleta	id	True	Obrigatória somente conclusão OBSERVAVEL; vínculo de evidência real deve existir.
+os_evidencia	atendimento_id	os_atendimento	id	False	FK composta com gabinete; UNIQUE atendimento/coleta.
+os_evidencia	id_gabinete	gabinete	id_gabinete	False	Mesmo gabinete de atendimento/coleta/comparação.
+os_evidencia	coleta_id	coleta	id	False	FK composta coleta/gabinete; não equivale a aprovação.
+os_evidencia	configuracao_comparada_id	configuracao_gabinete	id	False	Preservada, não consultar configuração atual para reconstruir diferença antiga.
+os_classificacao_historico	os_id	ordem_servico	id_ordem_servico	False	FK e histórico preservado.
+os_classificacao_historico	tipo_anterior_id	tipo_problema	id_tipo_problema	True	Null somente na primeira classificação da automática.
+os_classificacao_historico	tipo_novo_id	tipo_problema	id_tipo_problema	False	Válida e compatível; não apagar obrigação anterior.
+os_classificacao_historico	alterado_por_id	usuario	id	False	Autoria real.
+estacao_trabalho	id_laboratorio	laboratorio	id_laboratorio	False	
+estacao_trabalho	id_gabinete_atual	gabinete	id_gabinete	True	UNIQUE existente
+estacao_trabalho	id_monitor_atual	monitor	id_monitor	True	UNIQUE existente
+alocacao_gabinete_estacao	id_gabinete	gabinete	id_gabinete	False	
+alocacao_gabinete_estacao	id_estacao	estacao_trabalho	id_estacao	False	
+alocacao_gabinete_estacao	id_tecnico_responsavel	usuario	id	False	
+alocacao_monitor_estacao	id_monitor	monitor	id_monitor	False	
+alocacao_monitor_estacao	id_estacao	estacao_trabalho	id_estacao	False	
+alocacao_monitor_estacao	id_tecnico_responsavel	usuario	id	False	

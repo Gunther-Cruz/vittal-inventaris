@@ -1,0 +1,33 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam ArrowColor #555555
+skinparam nodesep 42
+skinparam ranksep 62
+skinparam padding 6
+title Casos de uso — Professor
+left to right direction
+actor "Professor" as A
+rectangle "VITTAL Inventaris" {
+  usecase "Autenticar-se" as U0 <<existente>>
+  usecase "Consultar laboratórios e estações" as U1 <<existente>>
+  usecase "Registrar chamado" as U2 <<existente>>
+  usecase "Consultar chamado por protocolo" as U3 <<existente>>
+  usecase "Consultar indicadores\nse autorizado" as U4 <<previsto>>
+}
+A -- U0
+A -- U1
+A -- U2
+A -- U3
+A -- U4
+legend bottom left
+Conta ativa. Indicadores exigem permissão adicional. Autocadastro/Google dependem de decisões próprias; não presumidos.
+«existente» = capacidade observada; «previsto» = comportamento aprovado ainda a entregar.
+A presença no diagrama não certifica cobertura uniforme dos guards ou testes.
+endlegend
+
+footer VITTAL Inventaris | desenho 6.7 | versão 2026-11-13 | revisão independente pendente
+@enduml

@@ -1,0 +1,78 @@
+enum DisplayConnection {
+  HDMI
+  VGA
+  DISPLAYPORT
+  DVI
+  USB_C
+  OUTRA
+}
+
+enum MaintenanceType {
+  CORRETIVA
+  PREVENTIVA
+  INSPECAO
+}
+
+enum OperationalStatus {
+  EM_FUNCIONAMENTO
+  EM_MANUTENCAO
+  DESATIVADO
+  FUNCIONAL_DESALOCADO
+}
+
+enum PerfilUsuario {
+  PROFESSOR
+  TECNICO
+  COORDENADOR
+}
+
+enum ProblemScope {
+  LABORATORY
+  WORKSTATION
+  COMPUTER_CASE
+  MONITOR
+}
+
+enum ServiceOrderStatus {
+  ABERTA
+  EM_EXECUCAO
+  AGUARDANDO_MANUTENCAO
+  FINALIZADA
+  CANCELADA
+}
+
+enum ServiceOrderTargetType {
+  LABORATORY
+  WORKSTATION
+  COMPUTER_CASE
+  MONITOR
+}
+
+enum TicketHistoryEvent {
+  OPENED
+  ASSIGNED
+  STATUS_CHANGED
+  CLOSED
+  CANCELED
+}
+
+enum TicketScope {
+  LABORATORY
+  WORKSTATION
+  COMPUTER_CASE
+  MONITOR
+}
+
+enum TicketStatus {
+  ABERTO
+  EM_ATENDIMENTO
+  RESOLVIDO
+  CANCELADO
+}
+
+enum Priority {
+  BAIXA
+  MEDIA
+  ALTA
+  CRITICA
+}

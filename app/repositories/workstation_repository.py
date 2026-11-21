@@ -1,4 +1,6 @@
-from app.domain.models import Workstation
+from sqlalchemy import select, update
+
+from app.domain.models import ComputerCaseAllocation, MonitorAllocation, Workstation
 from app.extensions import db
 
 
@@ -7,6 +9,10 @@ class WorkstationRepository:
 
     def find_by_id(self, workstation_id: int) -> Workstation | None:
         return db.session.get(Workstation, workstation_id)
+
+    def lock_for_allocation(self, workstation_id: int) -> Workstation | None:
+        return db.session.scalar(select(Workstation).where(Workstation.id == workstation_id)
+            .with_for_update().execution_options(populate_existing=True))
 
     def find_by_code_in_laboratory(self, laboratory_id: int, code: str) -> Workstation | None:
         return Workstation.query.filter_by(
@@ -31,6 +37,41 @@ class WorkstationRepository:
     def save(self, workstation: Workstation) -> Workstation:
         db.session.add(workstation)
         return self.commit(workstation)
+
+    def clear_computer_case_if_current(self, workstation_id: int, computer_case_id: int,
+                                      allocation_id: int) -> bool:
+        """Clear the expected slot only after this transaction claimed its history."""
+        closed_allocation = select(ComputerCaseAllocation.id).where(
+            ComputerCaseAllocation.id == allocation_id,
+            ComputerCaseAllocation.workstation_id == workstation_id,
+            ComputerCaseAllocation.computer_case_id == computer_case_id,
+            ComputerCaseAllocation.end_at.is_not(None),
+        ).exists()
+        result = db.session.execute(
+            update(Workstation).where(
+                Workstation.id == workstation_id,
+                Workstation.current_computer_case_id == computer_case_id,
+                closed_allocation,
+            ).values(current_computer_case_id=None).execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    def clear_monitor_if_current(self, workstation_id: int, monitor_id: int, allocation_id: int) -> bool:
+        """Use the same conditional protocol for the independent monitor slot."""
+        closed_allocation = select(MonitorAllocation.id).where(
+            MonitorAllocation.id == allocation_id,
+            MonitorAllocation.workstation_id == workstation_id,
+            MonitorAllocation.monitor_id == monitor_id,
+            MonitorAllocation.end_at.is_not(None),
+        ).exists()
+        result = db.session.execute(
+            update(Workstation).where(
+                Workstation.id == workstation_id,
+                Workstation.current_monitor_id == monitor_id,
+                closed_allocation,
+            ).values(current_monitor_id=None).execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
 
     def commit(self, workstation: Workstation | None = None):
         try:

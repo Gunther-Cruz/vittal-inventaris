@@ -1,0 +1,33 @@
+{% extends "internal/work.html" %}
+{% from "internal/_work.html" import work_status %}
+{% block title %}Solicitações de cadastro | VITTAL Inventaris{% endblock %}
+{% block content %}
+<h1>Solicitações de cadastro</h1>
+{% include 'collections/_workflow.html' %}
+<p class="work-meta">Até 100 solicitações recentes. Abra o patrimônio para conferir a coleta base, as esperas e a decisão.</p>
+{% if registrations %}
+  <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Solicitações de cadastro">
+    <table class="internal-table work-table">
+      <thead><tr><th scope="col">Patrimônio</th><th scope="col">Situação</th><th scope="col">Coleta base</th></tr></thead>
+      <tbody>
+      {% for item in registrations %}
+        <tr>
+          <th scope="row"><a href="{{ url_for('registrations.show_request', request_id=item.id) }}">{{ item.asset_tag }}</a></th>
+          <td>{{ work_status(item.status.value) }}</td><td><a href="{{ url_for('collections.show_receipt', collection_id=item.base_collection_id) }}">Coleta {{ item.base_collection_id }}</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}<p class="internal-empty">Nenhuma solicitação de cadastro.</p>{% endif %}
+<section class="internal-section" aria-labelledby="encaminhamento-pendente">
+  <h2 id="encaminhamento-pendente">Recibos aguardando encaminhamento</h2>
+  {% for item in unrouted %}
+    <form class="work-flow" method="post" action="{{ url_for('registrations.route_collection', collection_id=item.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <a href="{{ url_for('collections.show_receipt', collection_id=item.id) }}">{{ item.external_collection_id }} · {{ item.asset_tag }}</a>
+      <button class="internal-button">Encaminhar ou retomar</button>
+    </form>
+  {% else %}<p>Nenhum recibo válido aguardando encaminhamento.</p>{% endfor %}
+</section>
+{% endblock %}

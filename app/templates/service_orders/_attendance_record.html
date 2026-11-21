@@ -1,0 +1,41 @@
+<article aria-label="Atendimento {{ row.id }}">
+  <h3>Atendimento {{ row.id }} · {{ work_label(row.target_type.value) }}</h3>
+  <p>ID do alvo atendido: {{ row.computer_case_id or row.monitor_id or row.workstation_id or row.laboratory_id }}.
+    Identificação atual: {% if row.computer_case %}{{ row.computer_case.asset_tag }}{% elif row.monitor %}{{ row.monitor.asset_tag }}{% elif row.workstation %}{{ row.workstation.code }}{% else %}{{ row.laboratory.name }}{% endif %}</p>
+  <p>Registrado em: {{ row.registered_at }}; Conclusão: {{ row.completed_at or 'Rascunho' }}</p>
+  <p>Responsável: {{ row.responsible_technician.nome if row.responsible_technician else 'Sem responsável' }};
+    atendido em: {{ row.serviced_at or 'Não informado' }}</p>
+  <p>Resultado: {{ work_label(row.result_code.value) if row.result_code else 'Não informado' }} — {{ row.result_description or '-' }}</p>
+  {% if row.intervention_at %}<p>Intervenção: {{ row.intervention_at }}</p>{% endif %}
+  {% if row.completion_collection_id %}
+  <p>Evidência final registrada: {% if inventory_access.collections %}<a href="{{ url_for('collections.show_receipt', collection_id=row.completion_collection_id) }}">Coleta {{ row.completion_collection_id }}</a>{% else %}Coleta {{ row.completion_collection_id }}{% endif %}, aprovada em {{ row.completion_decision_at }}.</p>
+  {% endif %}
+  {% if row.previous_power_supply and row.resulting_power_supply %}
+  <h4>Troca de fonte registrada</h4>
+  {% for label, supply in [('Antes', row.previous_power_supply), ('Depois', row.resulting_power_supply)] %}
+  <p>{{ label }}: {{ supply.modelo }}, {{ supply.potencia_watts }} W, bivolt {{ 'desconhecido' if supply.bivolt is none else ('sim' if supply.bivolt else 'não') }}.</p>
+  {% endfor %}
+  {% endif %}
+  <h4>Contexto registrado na inclusão</h4>
+  <p>Laboratório: {{ row.context.get('laboratorio_id', 'Desconhecido') }} — {{ row.context.get('laboratorio_nome', 'Desconhecido') }};
+    estação: {{ row.context.get('estacao_id', 'Desconhecido') }} — {{ row.context.get('estacao_codigo', 'Desconhecido') }}</p>
+  {% for item in row.context.get('complementos', []) %}
+    <p>Complemento de contexto {{ loop.index }}: {{ item.registrado_em }}; autor {{ item.autor_id }}; {{ item.origem }}; {{ item.motivo }}</p>
+    <p>Antes: {{ item.antes.get('laboratorio_id', 'Desconhecido') }} / {{ item.antes.get('laboratorio_nome', 'Desconhecido') }};
+      {{ item.antes.get('estacao_id', 'Desconhecido') }} / {{ item.antes.get('estacao_codigo', 'Desconhecido') }}</p>
+    <p>Depois: {{ item.depois.get('laboratorio_id', 'Desconhecido') }} / {{ item.depois.get('laboratorio_nome', 'Desconhecido') }};
+      {{ item.depois.get('estacao_id', 'Desconhecido') }} / {{ item.depois.get('estacao_codigo', 'Desconhecido') }}</p>
+  {% endfor %}
+  <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Ações do atendimento {{ row.id }}">
+  <table class="internal-table work-table">
+    <thead><tr><th scope="col">Sequência</th><th scope="col">Componente e ação</th><th scope="col">Prevista / quantidade</th><th scope="col">Executada / quantidade</th><th scope="col">Justificativa e observação</th><th scope="col">Inclusão</th></tr></thead>
+    <tbody>{% for action in row.actions %}
+      <tr><td>{{ action.sequencia }}</td><td>{{ action.componente }} / {{ action.acao }}</td>
+        <td>{{ 'Sim' if action.prevista else 'Não' }} / {{ action.get('quantidade_prevista') if action.get('quantidade_prevista') is not none else 'Desconhecido' }}</td>
+        <td>{{ ('Sim' if action.get('executada') else 'Não') if action.get('executada') is not none else 'Desconhecido' }} / {{ action.get('quantidade_executada') if action.get('quantidade_executada') is not none else 'Desconhecido' }}</td>
+        <td>{{ action.get('justificativa') or '-' }}; {{ action.get('observacao') or '-' }}</td>
+        <td>{% if action.get('adicionada_por_id') %}{{ action.adicionada_em }}; autor {{ action.adicionada_por_id }}; {{ action.motivo_acrescimo }}{% else %}Planejamento inicial{% endif %}</td></tr>
+    {% else %}<tr><td colspan="6">Nenhuma ação registrada.</td></tr>{% endfor %}</tbody>
+  </table>
+  </div>
+</article>

@@ -1,8 +1,10 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
+from app.controllers.form_flags import read_explicit_flag
 from app.security.decorators import permissao_requerida
 from app.security.permissions import can_manage_workstations, can_view_workstations
+from app.services.allocation_errors import WorkstationOccupiedError
 from app.services.inventory_service import InventoryService
 
 workstations_bp = Blueprint("workstations", __name__)
@@ -14,12 +16,7 @@ def list_workstations(laboratory_id: int):
     """Internal workstation list scoped to a laboratory."""
     inventory_service = InventoryService()
     laboratory = _get_laboratory_or_404(inventory_service, laboratory_id)
-    return render_template(
-        "workstations/list.html",
-        laboratory=laboratory,
-        workstations=inventory_service.list_workstations_by_laboratory(laboratory),
-        can_manage_workstations=can_manage_workstations(current_user),
-    )
+    return _render_workstation_list(inventory_service, laboratory)
 
 
 @workstations_bp.get("/laboratories/<int:laboratory_id>/workstations/new")
@@ -38,7 +35,9 @@ def create_workstation(laboratory_id: int):
     inventory_service = InventoryService()
     laboratory = _get_laboratory_or_404(inventory_service, laboratory_id)
     try:
-        workstation = inventory_service.create_workstation(laboratory, request.form)
+        workstation = inventory_service.create_workstation(laboratory, request.form, current_user)
+    except PermissionError:
+        abort(403)
     except ValueError as exc:
         flash(str(exc), "error")
         return render_template("workstations/new.html", laboratory=laboratory), 400
@@ -63,7 +62,9 @@ def update_workstation(workstation_id: int):
     inventory_service = InventoryService()
     workstation = _get_workstation_or_404(inventory_service, workstation_id)
     try:
-        inventory_service.update_workstation(workstation, request.form)
+        inventory_service.update_workstation(workstation, request.form, current_user)
+    except PermissionError:
+        abort(403)
     except ValueError as exc:
         flash(str(exc), "error")
         return render_template("workstations/edit.html", workstation=workstation), 400
@@ -75,12 +76,32 @@ def update_workstation(workstation_id: int):
 @workstations_bp.post("/workstations/<int:workstation_id>/status")
 @permissao_requerida(can_manage_workstations)
 def update_workstation_status(workstation_id: int):
-    """Soft-deletes or reactivates a workstation through its active flag."""
+    """Archives or reactivates a workstation; the record is always kept."""
     inventory_service = InventoryService()
     workstation = _get_workstation_or_404(inventory_service, workstation_id)
-    inventory_service.set_workstation_status(workstation, request.form.get("active") == "true")
+    try:
+        active = read_explicit_flag(request.form, "active", InventoryService.INVALID_ACTIVITY_MESSAGE)
+        inventory_service.set_workstation_status(workstation, active, current_user)
+    except PermissionError:
+        abort(403)
+    except WorkstationOccupiedError as exc:
+        # Well-formed request refused by the current state: nothing was written.
+        flash(str(exc), "error")
+        return _render_workstation_list(inventory_service, workstation.laboratory), 409
+    except ValueError as exc:
+        flash(str(exc), "error")
+        return _render_workstation_list(inventory_service, workstation.laboratory), 400
     flash("Workstation status updated successfully.", "success")
     return redirect(url_for("workstations.list_workstations", laboratory_id=workstation.laboratory_id))
+
+
+def _render_workstation_list(inventory_service: InventoryService, laboratory):
+    return render_template(
+        "workstations/list.html",
+        laboratory=laboratory,
+        workstations=inventory_service.list_workstations_by_laboratory(laboratory),
+        can_manage_workstations=can_manage_workstations(current_user),
+    )
 
 
 def _get_laboratory_or_404(inventory_service: InventoryService, laboratory_id: int):

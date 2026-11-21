@@ -177,6 +177,17 @@ class MonitorFlowTestCase(unittest.TestCase):
 
         self.assertEqual(404, response.status_code)
 
+    def test_forms_and_detail_do_not_offer_purchase_date(self):
+        self._login("tecnico@ifrs.edu.br")
+        monitor = self._create_monitor()
+
+        for path in ("/monitors/new", f"/monitors/{monitor.id}/edit", f"/monitors/{monitor.id}"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(200, response.status_code)
+                self.assertNotIn(b'purchase_date', response.data)
+                self.assertNotIn(b'Purchase date', response.data)
+
     def _create_monitor(self):
         return self.inventory_service.create_monitor(self._monitor_data())
 
@@ -186,7 +197,6 @@ class MonitorFlowTestCase(unittest.TestCase):
             "serial_number": "MSN-001",
             "manufacturer": "Dell",
             "model": "E2216H",
-            "purchase_date": "2022-03-15",
             "screen_size_inches": "21.50",
             "display_connection": "HDMI",
             "notes": "Initial monitor collection",

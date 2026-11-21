@@ -1,0 +1,10 @@
+{% for action in service_order.classification_rules.acoes_permitidas %}
+  {% set token = action.componente ~ ':' ~ action.acao %}
+  {% set input = planning_form if planning_form is defined and planning_form else {} %}
+  {% set selected = planning_form.getlist('planned_pairs') if planning_form is defined and planning_form else [] %}
+  <div class="work-pair">
+    <label class="work-check"><input type="checkbox" name="planned_pairs" value="{{ token }}" {% if token in selected %}checked{% endif %}>Incluir {{ action.componente }} / {{ action.acao }}</label>
+    <label>Ação prevista <select name="planflag_{{ token }}"><option value="true">Sim</option><option value="false" {% if input.get('planflag_' ~ token) == 'false' %}selected{% endif %}>Não</option></select></label>
+    <label>Quantidade prevista (se conhecida) <input type="number" min="1" name="planquantity_{{ token }}" value="{{ input.get('planquantity_' ~ token, '') }}"></label>
+  </div>
+{% endfor %}

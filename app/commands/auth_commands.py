@@ -4,12 +4,20 @@ from flask.cli import AppGroup
 from app.domain.enums import PerfilUsuario
 from app.repositories.usuario_repository import UsuarioRepository
 from app.services.auth_service import AuthService
+from app.services.google_auth_service import GoogleAuthService
 from app.services.usuario_service import UsuarioService
 
 auth_cli = AppGroup("auth")
 COORDENADOR_INICIAL_NOME = "Coordenador Inicial"
 COORDENADOR_INICIAL_EMAIL = "coordenador.inicial@ifrs.edu.br"
 COORDENADOR_INICIAL_SENHA = "SenhaCoordenador123!"
+
+
+@auth_cli.command("purge-expired-google-attempts")
+def purge_expired_google_attempts() -> None:
+    """Remove tentativas Google expiradas, inclusive com a integracao desligada."""
+    removed = GoogleAuthService().purge_expired()
+    click.echo(f"Tentativas Google expiradas removidas: {removed}")
 
 
 @auth_cli.command("criar-usuario")
@@ -33,7 +41,7 @@ def criar_usuario(nome: str, email: str, perfil: str, senha: str) -> None:
     usuario_service = UsuarioService()
 
     try:
-        usuario = usuario_service.cadastrar_usuario(
+        usuario = usuario_service.provisionar_usuario_administrativo(
             {
                 "nome": nome,
                 "email": email,
@@ -63,7 +71,7 @@ def criar_coordenador_inicial() -> None:
     usuario = UsuarioService(
         usuario_repository=usuario_repository,
         auth_service=AuthService(usuario_repository),
-    ).cadastrar_usuario(
+    ).provisionar_usuario_administrativo(
         {
             "nome": COORDENADOR_INICIAL_NOME,
             "email": COORDENADOR_INICIAL_EMAIL,

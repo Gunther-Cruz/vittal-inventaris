@@ -1,0 +1,708 @@
+{
+  "date": "2026-11-13",
+  "basis": "desenho aceito 6.7; decisões posteriores por serviço",
+  "review": "conferência documental/gráfica do 00; revisão técnica independente pendente",
+  "tables": 18,
+  "attributes": 251,
+  "single_column_fk_roles": 70,
+  "sources": {
+    "local/analise_json_20261109/pacote_aceite_6_7.md": "31beb581d2161fd8be8f97da1020840ec2d544e4997b0ff57a595be69bd7f415",
+    "local/analise_json_20261109/etapa6_3/desenho_fisico_20261112.md": "04f9dc8de88657f89c1e5a4f53d70c81d15c50cfd73c5beb5e78d712b4f17eb0",
+    "local/analise_json_20261109/etapa6_3/especificacao_campos_20261112.json": "8c0ef0345a6fb46e32ccd6a1de19aafa77aaf268c65be76d8368b7caacbd4d74",
+    "local/analise_json_20261109/etapa6_4_classes_e_operacoes.md": "4635814c5a74187bec915c129367952a7cfc9e6914e0af511d5f0cb7d400724b",
+    "local/analise_json_20261109/matriz_6_5_atributos.json": "7520c52df143af94935560def4aaacfa8d68e97cc29329e8ec2bb39745c2b40f",
+    "local/analise_json_20261109/matriz_6_5_jsonb.md": "6379b54cd06de590eabf0ef0873ab4d96b09edd643d082fdcdaa580e7f9b20e6",
+    "local/analise_json_20261109/matriz_servicos_6_6.md": "61302c4cdd61542490e8bf7dd15243488e73957133da3f72309de8744f1245c1",
+    "local/analise_json_20261109/percurso_documental_6_6.md": "fa9c527a73fd449c1da2a622bddceb9485d9be86c7b9fa0734fb7519d5707f52",
+    "local/analise_json_20261109/roteiro_6_6_cenarios.md": "009609cd0b218e5593d1e7fed0aa3a731c2aacab0f68f59526f630d9b611566f",
+    "local/analise_json_20261109/consolidacao_10_3_10_4_20261113/relatorio_tecnico.md": "d86045540bf2f6e390b094a4411c67c4e28588eae8b64b3ccf78fae140143620",
+    "local/revisao_atributos_demais_tabelas_20261112.md": "42597532d103900ad96749f08805151d1062ebb6d25635caa1edc9bde65bea04",
+    "docs/decisoes-vigentes.md": "e36b40ddc2be5d4084adeddfde2d1dc82317cd0f25df7c54ebd195594c53b9ba",
+    "app/security/permissions.py": "165f465471fd319ab12def9041d8f82f02e448f57561ff07334c258997806259",
+    "app/domain/models/case_configuration.py": "957326ac559cb0a2ccc9276b68341d9eb5069ed4e50d5375b0db1224337eb0d7",
+    "app/domain/models/collection.py": "aee78052378f2e10e531dce37f6c958ad4321c1639d0d6e9c25d5771252b5972",
+    "app/domain/models/collection_attempt.py": "03f832bc40fd45fd95bd1acd40ad98564fd847d7b77ac677a2228e754146e2dc",
+    "app/domain/models/computer_case.py": "c5bdfd64937cbaa0ad3e53b552ef186c92dbf65e6fa68d8f366a63dfdca1b362",
+    "app/domain/models/computer_case_allocation.py": "af641395b5d2a691f7052d0799a671579a9a5f7c45658326feb2bc41a7086afb",
+    "app/domain/models/it_asset.py": "b65fe8f6d2007670702ff5b4b5f0b1dd9c09d482437348d414909441b2f7470b",
+    "app/domain/models/laboratory.py": "72b0ff1dffcc8e6e1c1f3c0f2f590a7bf75d482527aca1465205a512b401a690",
+    "app/domain/models/monitor.py": "9399ec85a44b51c1ab6fac6ef1ef4e6206db00383a9b8a0fa3403ee388886eff",
+    "app/domain/models/monitor_allocation.py": "97252560ed2bb257d73ea4d8e1eaa330d7009bc6abac2251169a50e5bc06addc",
+    "app/domain/models/problem_type.py": "966adf1248117f86997fcdaa3aff7adf967fe1c964c5e308c3a37f76020bdf9c",
+    "app/domain/models/registration_request.py": "cf66db4eedc39e2ce6b91772da5f291ecabf67c990288af54560906e1475f21e",
+    "app/domain/models/service_order.py": "3fc2d2810b6dfc480a73221d2a9df05799f83fc77ae8ae4f7e9cce689bb236b5",
+    "app/domain/models/ticket.py": "51a67d8d37199ed8836d6d1192327425d12535969e4d7b71f1e405a2ba9ce85c",
+    "app/domain/models/ticket_history.py": "6226b93e643c5bbe3bbce45674ffa32c9e7e4523767d305cd4a57e6557390e5d",
+    "app/domain/models/usuario.py": "9676aee99e21a5a6f2f2a282c8f0c76b67d0dbb17f03c90a3bab8f14f7a09daa",
+    "app/domain/models/workstation.py": "f330fe6544315db5d9e18a0bafe3463bfea38e4b335f8ba603cecf602198942b",
+    "app/domain/models/__init__.py": "9c724f8bf6f674913c4973e9a36da4858fd10731d08f9e7b2e005de1c4545707"
+  },
+  "table_status": {
+    "gabinete": "existente; adaptar",
+    "tipo_problema": "existente; adaptar",
+    "ordem_servico": "existente; adaptar",
+    "chamado": "existente; adaptar",
+    "historico_chamado": "existente; adaptar",
+    "coleta": "ORM parcial; fluxo previsto",
+    "tentativa_coleta": "ORM parcial; fluxo previsto",
+    "solicitacao_cadastro": "ORM parcial; fluxo previsto",
+    "configuracao_gabinete": "ORM parcial; fluxo previsto",
+    "os_atendimento": "prevista",
+    "os_evidencia": "prevista",
+    "os_classificacao_historico": "prevista",
+    "usuario": "existente",
+    "laboratorio": "existente",
+    "estacao_trabalho": "existente",
+    "monitor": "existente",
+    "alocacao_gabinete_estacao": "existente",
+    "alocacao_monitor_estacao": "existente"
+  },
+  "relationships": [
+    {
+      "from": "gabinete",
+      "column": "ultima_coleta_elegivel_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "FK composta do mesmo gabinete; atraso/erro não avança."
+    },
+    {
+      "from": "gabinete",
+      "column": "ultima_coleta_relevante_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Não muda só por temperatura/cache/grupo automático."
+    },
+    {
+      "from": "gabinete",
+      "column": "coleta_cpu_detalhes_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Mesmo gabinete; null quando sem observação elegível conhecida. Não copiar valor antigo como novo."
+    },
+    {
+      "from": "gabinete",
+      "column": "coleta_placa_detalhes_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Mesmo gabinete; null quando sem observação elegível conhecida. Não copiar valor antigo como novo."
+    },
+    {
+      "from": "gabinete",
+      "column": "coleta_kernel_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Mesmo gabinete; null quando sem observação elegível conhecida. Não copiar valor antigo como novo."
+    },
+    {
+      "from": "gabinete",
+      "column": "coleta_boot_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Mesmo gabinete; null quando sem observação elegível conhecida. Não copiar valor antigo como novo."
+    },
+    {
+      "from": "gabinete",
+      "column": "coleta_secure_boot_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Mesmo gabinete; null quando sem observação elegível conhecida. Não copiar valor antigo como novo."
+    },
+    {
+      "from": "gabinete",
+      "column": "coleta_video_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Mesmo gabinete; null quando sem observação elegível conhecida. Não copiar valor antigo como novo."
+    },
+    {
+      "from": "gabinete",
+      "column": "coleta_audio_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Mesmo gabinete; null quando sem observação elegível conhecida. Não copiar valor antigo como novo."
+    },
+    {
+      "from": "gabinete",
+      "column": "coleta_rede_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Mesmo gabinete; null quando sem observação elegível conhecida. Não copiar valor antigo como novo."
+    },
+    {
+      "from": "gabinete",
+      "column": "coleta_usb_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Mesmo gabinete; null quando sem observação elegível conhecida. Não copiar valor antigo como novo."
+    },
+    {
+      "from": "ordem_servico",
+      "column": "id_chamado",
+      "to": "chamado",
+      "target_column": "id_chamado",
+      "nullable": true,
+      "rule": ""
+    },
+    {
+      "from": "ordem_servico",
+      "column": "id_tecnico_responsavel",
+      "to": "usuario",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Obrigatório na abertura MANUAL e na finalização; automática aberta pode nascer sem preenchimento."
+    },
+    {
+      "from": "ordem_servico",
+      "column": "id_tipo_problema",
+      "to": "tipo_problema",
+      "target_column": "id_tipo_problema",
+      "nullable": true,
+      "rule": "Obrigatório na abertura MANUAL e na finalização; automática aberta pode nascer sem preenchimento."
+    },
+    {
+      "from": "ordem_servico",
+      "column": "id_gabinete",
+      "to": "gabinete",
+      "target_column": "id_gabinete",
+      "nullable": true,
+      "rule": ""
+    },
+    {
+      "from": "ordem_servico",
+      "column": "id_monitor",
+      "to": "monitor",
+      "target_column": "id_monitor",
+      "nullable": true,
+      "rule": ""
+    },
+    {
+      "from": "ordem_servico",
+      "column": "id_laboratorio",
+      "to": "laboratorio",
+      "target_column": "id_laboratorio",
+      "nullable": true,
+      "rule": ""
+    },
+    {
+      "from": "ordem_servico",
+      "column": "id_estacao",
+      "to": "estacao_trabalho",
+      "target_column": "id_estacao",
+      "nullable": true,
+      "rule": ""
+    },
+    {
+      "from": "ordem_servico",
+      "column": "encerrado_por_id",
+      "to": "usuario",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Obrigatório estado terminal; null aberta."
+    },
+    {
+      "from": "chamado",
+      "column": "id_laboratorio",
+      "to": "laboratorio",
+      "target_column": "id_laboratorio",
+      "nullable": true,
+      "rule": ""
+    },
+    {
+      "from": "chamado",
+      "column": "id_estacao",
+      "to": "estacao_trabalho",
+      "target_column": "id_estacao",
+      "nullable": true,
+      "rule": ""
+    },
+    {
+      "from": "chamado",
+      "column": "id_gabinete",
+      "to": "gabinete",
+      "target_column": "id_gabinete",
+      "nullable": true,
+      "rule": ""
+    },
+    {
+      "from": "chamado",
+      "column": "id_monitor",
+      "to": "monitor",
+      "target_column": "id_monitor",
+      "nullable": true,
+      "rule": ""
+    },
+    {
+      "from": "chamado",
+      "column": "id_usuario_criador",
+      "to": "usuario",
+      "target_column": "id",
+      "nullable": true,
+      "rule": ""
+    },
+    {
+      "from": "chamado",
+      "column": "id_usuario_responsavel",
+      "to": "usuario",
+      "target_column": "id",
+      "nullable": true,
+      "rule": ""
+    },
+    {
+      "from": "historico_chamado",
+      "column": "id_chamado",
+      "to": "chamado",
+      "target_column": "id_chamado",
+      "nullable": false,
+      "rule": ""
+    },
+    {
+      "from": "historico_chamado",
+      "column": "id_usuario_criador",
+      "to": "usuario",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Pode ser null em eventos públicos existentes; obrigatório e técnico válido em RESOLVED."
+    },
+    {
+      "from": "coleta",
+      "column": "id_gabinete",
+      "to": "gabinete",
+      "target_column": "id_gabinete",
+      "nullable": true,
+      "rule": "FK composta com patrimônio; null antes de existir gabinete."
+    },
+    {
+      "from": "coleta",
+      "column": "solicitacao_id",
+      "to": "solicitacao_cadastro",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "FK composta com patrimônio; preservar após recusa/aprovação."
+    },
+    {
+      "from": "coleta",
+      "column": "configuracao_referencia_id",
+      "to": "configuracao_gabinete",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Obrigatória em revisão; mesma identidade de gabinete; imutável."
+    },
+    {
+      "from": "coleta",
+      "column": "coleta_relevante_conferida_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Mesmo gabinete; trio de conferência preenchido junto."
+    },
+    {
+      "from": "coleta",
+      "column": "revisao_conferida_por_id",
+      "to": "usuario",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Obrigatório com conferência; identidade da sessão autenticada."
+    },
+    {
+      "from": "coleta",
+      "column": "revisao_decidida_por_id",
+      "to": "usuario",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Obrigatório APROVADA/RECUSADA; não preencher em ultrapassagem automática."
+    },
+    {
+      "from": "coleta",
+      "column": "configuracao_resultante_id",
+      "to": "configuracao_gabinete",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Obrigatória só APROVADA; sem mudança aponta à mesma referência."
+    },
+    {
+      "from": "coleta",
+      "column": "associacao_definida_por_id",
+      "to": "usuario",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Null automática; preenchido com instante/motivo na definição humana."
+    },
+    {
+      "from": "tentativa_coleta",
+      "column": "coleta_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Obrigatório REENVIO/CONFLITO; pode ser null sem ID válido."
+    },
+    {
+      "from": "solicitacao_cadastro",
+      "column": "coleta_base_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": false,
+      "rule": "UNIQUE; FK coleta/patrimônio; imutável."
+    },
+    {
+      "from": "solicitacao_cadastro",
+      "column": "decidido_por_id",
+      "to": "usuario",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Obrigatório encerrada."
+    },
+    {
+      "from": "solicitacao_cadastro",
+      "column": "gabinete_criado_id",
+      "to": "gabinete",
+      "target_column": "id_gabinete",
+      "nullable": true,
+      "rule": "Obrigatório somente APROVADA; mesmo patrimônio."
+    },
+    {
+      "from": "configuracao_gabinete",
+      "column": "id_gabinete",
+      "to": "gabinete",
+      "target_column": "id_gabinete",
+      "nullable": false,
+      "rule": "Sem patrimônio separado para peças."
+    },
+    {
+      "from": "configuracao_gabinete",
+      "column": "coleta_origem_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": false,
+      "rule": "UNIQUE; mesmo gabinete."
+    },
+    {
+      "from": "configuracao_gabinete",
+      "column": "confirmada_por_id",
+      "to": "usuario",
+      "target_column": "id",
+      "nullable": false,
+      "rule": "Igual ao autor da decisão de cadastro/revisão correspondente."
+    },
+    {
+      "from": "configuracao_gabinete",
+      "column": "cpu_coleta_base_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": false,
+      "rule": "Muda quando comparadores CPU mudam; não exige coleta posterior à aprovação."
+    },
+    {
+      "from": "configuracao_gabinete",
+      "column": "placa_coleta_base_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": false,
+      "rule": "Muda quando comparadores placa mudam; mesmo gabinete."
+    },
+    {
+      "from": "os_atendimento",
+      "column": "os_id",
+      "to": "ordem_servico",
+      "target_column": "id_ordem_servico",
+      "nullable": false,
+      "rule": "Um tipo de serviço por OS, sem classificação livre por alvo."
+    },
+    {
+      "from": "os_atendimento",
+      "column": "id_gabinete",
+      "to": "gabinete",
+      "target_column": "id_gabinete",
+      "nullable": true,
+      "rule": "Obrigatório COMPUTER_CASE; exclusivo das demais FKs de alvo."
+    },
+    {
+      "from": "os_atendimento",
+      "column": "id_monitor",
+      "to": "monitor",
+      "target_column": "id_monitor",
+      "nullable": true,
+      "rule": "Obrigatório MONITOR."
+    },
+    {
+      "from": "os_atendimento",
+      "column": "id_estacao",
+      "to": "estacao_trabalho",
+      "target_column": "id_estacao",
+      "nullable": true,
+      "rule": "Obrigatório WORKSTATION; contexto de laboratório no JSONB."
+    },
+    {
+      "from": "os_atendimento",
+      "column": "id_laboratorio",
+      "to": "laboratorio",
+      "target_column": "id_laboratorio",
+      "nullable": true,
+      "rule": "Obrigatório LABORATORY; não inventar equipamento."
+    },
+    {
+      "from": "os_atendimento",
+      "column": "configuracao_referencia_id",
+      "to": "configuracao_gabinete",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Obrigatória OBSERVAVEL; mesmo gabinete; não acompanhar ponteiro atual silenciosamente."
+    },
+    {
+      "from": "os_atendimento",
+      "column": "coleta_origem_divergencia_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Obrigatória na criação automática por divergência; manual prévio pode ainda não ter observação."
+    },
+    {
+      "from": "os_atendimento",
+      "column": "responsavel_id",
+      "to": "usuario",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Obrigatório na conclusão; sem atribuição fictícia automática."
+    },
+    {
+      "from": "os_atendimento",
+      "column": "coleta_conclusao_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": true,
+      "rule": "Obrigatória somente conclusão OBSERVAVEL; vínculo de evidência real deve existir."
+    },
+    {
+      "from": "os_evidencia",
+      "column": "atendimento_id",
+      "to": "os_atendimento",
+      "target_column": "id",
+      "nullable": false,
+      "rule": "FK composta com gabinete; UNIQUE atendimento/coleta."
+    },
+    {
+      "from": "os_evidencia",
+      "column": "id_gabinete",
+      "to": "gabinete",
+      "target_column": "id_gabinete",
+      "nullable": false,
+      "rule": "Mesmo gabinete de atendimento/coleta/comparação."
+    },
+    {
+      "from": "os_evidencia",
+      "column": "coleta_id",
+      "to": "coleta",
+      "target_column": "id",
+      "nullable": false,
+      "rule": "FK composta coleta/gabinete; não equivale a aprovação."
+    },
+    {
+      "from": "os_evidencia",
+      "column": "configuracao_comparada_id",
+      "to": "configuracao_gabinete",
+      "target_column": "id",
+      "nullable": false,
+      "rule": "Preservada, não consultar configuração atual para reconstruir diferença antiga."
+    },
+    {
+      "from": "os_classificacao_historico",
+      "column": "os_id",
+      "to": "ordem_servico",
+      "target_column": "id_ordem_servico",
+      "nullable": false,
+      "rule": "FK e histórico preservado."
+    },
+    {
+      "from": "os_classificacao_historico",
+      "column": "tipo_anterior_id",
+      "to": "tipo_problema",
+      "target_column": "id_tipo_problema",
+      "nullable": true,
+      "rule": "Null somente na primeira classificação da automática."
+    },
+    {
+      "from": "os_classificacao_historico",
+      "column": "tipo_novo_id",
+      "to": "tipo_problema",
+      "target_column": "id_tipo_problema",
+      "nullable": false,
+      "rule": "Válida e compatível; não apagar obrigação anterior."
+    },
+    {
+      "from": "os_classificacao_historico",
+      "column": "alterado_por_id",
+      "to": "usuario",
+      "target_column": "id",
+      "nullable": false,
+      "rule": "Autoria real."
+    },
+    {
+      "from": "estacao_trabalho",
+      "column": "id_laboratorio",
+      "to": "laboratorio",
+      "target_column": "id_laboratorio",
+      "nullable": false,
+      "rule": ""
+    },
+    {
+      "from": "estacao_trabalho",
+      "column": "id_gabinete_atual",
+      "to": "gabinete",
+      "target_column": "id_gabinete",
+      "nullable": true,
+      "rule": "UNIQUE existente"
+    },
+    {
+      "from": "estacao_trabalho",
+      "column": "id_monitor_atual",
+      "to": "monitor",
+      "target_column": "id_monitor",
+      "nullable": true,
+      "rule": "UNIQUE existente"
+    },
+    {
+      "from": "alocacao_gabinete_estacao",
+      "column": "id_gabinete",
+      "to": "gabinete",
+      "target_column": "id_gabinete",
+      "nullable": false,
+      "rule": ""
+    },
+    {
+      "from": "alocacao_gabinete_estacao",
+      "column": "id_estacao",
+      "to": "estacao_trabalho",
+      "target_column": "id_estacao",
+      "nullable": false,
+      "rule": ""
+    },
+    {
+      "from": "alocacao_gabinete_estacao",
+      "column": "id_tecnico_responsavel",
+      "to": "usuario",
+      "target_column": "id",
+      "nullable": false,
+      "rule": ""
+    },
+    {
+      "from": "alocacao_monitor_estacao",
+      "column": "id_monitor",
+      "to": "monitor",
+      "target_column": "id_monitor",
+      "nullable": false,
+      "rule": ""
+    },
+    {
+      "from": "alocacao_monitor_estacao",
+      "column": "id_estacao",
+      "to": "estacao_trabalho",
+      "target_column": "id_estacao",
+      "nullable": false,
+      "rule": ""
+    },
+    {
+      "from": "alocacao_monitor_estacao",
+      "column": "id_tecnico_responsavel",
+      "to": "usuario",
+      "target_column": "id",
+      "nullable": false,
+      "rule": ""
+    }
+  ],
+  "figures": [
+    "Classes_01_Dominio_Completo",
+    "Classes_02_Operacoes",
+    "DER_01_Geral",
+    "DER_02_Cadastro_Coletas",
+    "DER_03_Gabinete_Configuracao",
+    "DER_04_OS_Atendimentos",
+    "DER_05_Evidencias",
+    "DER_06_Chamados",
+    "DER_07_Localizacao",
+    "DER_08_Integridade_Composta",
+    "Fluxo_01_Cadastro",
+    "Fluxo_02_Revisao",
+    "Fluxo_03_Associacao_OS",
+    "UC_01_Publico",
+    "UC_02_Professor",
+    "UC_03_Coordenador",
+    "UC_04_Tecnico_Operacao",
+    "UC_05_Tecnico_Coleta"
+  ],
+  "artifacts_sha256": {
+    "fontes/Classes_01_Dominio_Completo.puml": "74f3c090b2a5489e60339b5e17e5436613698c763ed47de2ba855667b5652285",
+    "fontes/Classes_02_Operacoes.puml": "ae1acbf2db93d81d7d2751574f3f0c14f5ba37b97e7f67ebf9ca20baa6402e2c",
+    "fontes/DER_01_Geral.puml": "5e02d3d8cbe167d8ada4dcfd17a0e56467e3bb76d79ca45f534d2704ee4fc00c",
+    "fontes/DER_02_Cadastro_Coletas.puml": "0bbe41166f7382ea033b7a6c677d10c1a205b2659671a95e7aeb2aa6c06465cc",
+    "fontes/DER_03_Gabinete_Configuracao.puml": "4eb926a1124e125a77b99e3a8e09928b4c6e0c143a4ec94100607813dfb1dd97",
+    "fontes/DER_04_OS_Atendimentos.puml": "1e4ffd2a988c530c95ca609b6ff0dc0989c1687abad215fc63d94512485a1ff6",
+    "fontes/DER_05_Evidencias.puml": "511d7426d2ce376d8d6bf6072ab16cd73337ba4469c01a073b716c8bac606faf",
+    "fontes/DER_06_Chamados.puml": "4f171a640e7641ec2fae95fb6ad6bf5bd1e4f98b92b63e2ccdca84d4b3510dfe",
+    "fontes/DER_07_Localizacao.puml": "fdf2f4bc08b8c02ffe8d6aee499fb257f313341d81530c43d0ab90e83c838c9b",
+    "fontes/DER_08_Integridade_Composta.puml": "24664882477754b9dccb58bed5549d25045b70c29dcaeeb05306483734309c69",
+    "fontes/Fluxo_01_Cadastro.puml": "8f82ab7bb065d5c23036f8eb64a7a340052bb23059faacb373e9f156bf3fa704",
+    "fontes/Fluxo_02_Revisao.puml": "d828da59b6c31409fc704161e736923c31ac7a3565d8ec440ed1708ba13d7a09",
+    "fontes/Fluxo_03_Associacao_OS.puml": "3eef1a258675544c584c02b91921287e80d90761206e86fdeb1272aaad24d878",
+    "fontes/UC_01_Publico.puml": "40d304dc607a8a79ef44f6542a930d2f45d6e6bafd6b0a14f2b3dc09ad20b244",
+    "fontes/UC_02_Professor.puml": "ef369b9bd443006def64ad5c1d8a121565ec8f6125afc2e9e5fda610df607c90",
+    "fontes/UC_03_Coordenador.puml": "77095502d222d9cc3d001cd4d3bd62f44af380af11c0deeb614c0a6812fdbb8d",
+    "fontes/UC_04_Tecnico_Operacao.puml": "e10755f0cb392077165c04efaba1a581a5fc1d8a789bdadfe467784de73dc398",
+    "fontes/UC_05_Tecnico_Coleta.puml": "09aa7b2cc4a7715a8064f5446e9690bc47ef83d9ea079a470cc83dc46d010844",
+    "imagens/Classes_01_Dominio_Completo.png": "53e702b28fef146572a4f022045db655e26d3c3c627d704e5a85382773b19385",
+    "imagens/Classes_01_Dominio_Completo.svg": "94f1a729f0f172149fb688dfbeb9b73a6fa60a0b287ca80da003e2883b884a51",
+    "imagens/Classes_02_Operacoes.png": "aecfe0e2064d758d52effc86516bda84f1bfe59e3520246701bf84ec73b4500b",
+    "imagens/Classes_02_Operacoes.svg": "ceeb571dd22f13e7d22163fc05126a88bd7af1e007c40a3a43ebfdd9556690d9",
+    "imagens/DER_01_Geral.png": "db11a01859be2872493e5e44235ed2a9fcae1aeaa7443b3a155ca1a01965ef91",
+    "imagens/DER_01_Geral.svg": "e16d71243bc9c29804d4ca14f94fa22718eaea16108e882848fcaeede665f8ee",
+    "imagens/DER_02_Cadastro_Coletas.png": "6b4c0bd238a93e1d8cdb7d75fcb03f74c838258bd11acc34dc851efefc453b0f",
+    "imagens/DER_02_Cadastro_Coletas.svg": "663114db05872fd4778d6ff3ed5ed64970a87011632eb50369cf20a57efd2434",
+    "imagens/DER_03_Gabinete_Configuracao.png": "80fbdc8dcb9e6fad7ae789d73d31a33a29fb0c18dd5ca4dfc344ed3d3d9794b1",
+    "imagens/DER_03_Gabinete_Configuracao.svg": "da9ff23df895508c34f72a1c372877fe6df59d1c5579abde97faec0e8ccd2276",
+    "imagens/DER_04_OS_Atendimentos.png": "64a81b426f299cbb43a8d2b92994540864e5107ed207b369faee1464c7abb15b",
+    "imagens/DER_04_OS_Atendimentos.svg": "8fdfe84c4ec53e2c10fb525ae11db92cf3314a1ec5465f57b2b9818fb5d08445",
+    "imagens/DER_05_Evidencias.png": "d16db831667707e701c1a28b426fa359db284906536aa7c3e09c9ba72e040052",
+    "imagens/DER_05_Evidencias.svg": "28ab294488974f40c4e0d70a2371e9b09886b33046012c81d8a3ca69f0d21030",
+    "imagens/DER_06_Chamados.png": "ab2cb1a1c0a8617fcb9ac410c4601174ab6f264b35b75fa4dca83bb98700fbeb",
+    "imagens/DER_06_Chamados.svg": "cdf6c64c7442bf92ab25ea467ac401543e915eba249aaa45d31d6b66121511e5",
+    "imagens/DER_07_Localizacao.png": "f2ecde7a91d9b9182b51b1587d29cb2f8bf931747a7bf8869da1fffac325eaf5",
+    "imagens/DER_07_Localizacao.svg": "2b6f84d1fc9b1f9c99729756b8258cbf757daf3226cc45d79388b1c13fd6f8a8",
+    "imagens/DER_08_Integridade_Composta.png": "c4fd4f29d5b6b4d096dc1e965aa85081aa9dfab47ddbe360bf8f2a20f26a4c74",
+    "imagens/DER_08_Integridade_Composta.svg": "f034ee1d5721456baf88ac76aeb89958a4f1e86bad670b24f8f9c035a09f2b9d",
+    "imagens/Fluxo_01_Cadastro.png": "ee7eae1af49fae2cb75bf5ec59adf8e0c9e5e02646647108e3ed54ca36fab6ad",
+    "imagens/Fluxo_01_Cadastro.svg": "e1fb2ba4842d0f729bb8987bc7b831a0a3ef2b0f52a16fe04e4f7f2856bdf667",
+    "imagens/Fluxo_02_Revisao.png": "dc0da54b9e2bc3c96797f6c8797a69a06e4bfd3d0793bbcd6b4acbaba3ba69df",
+    "imagens/Fluxo_02_Revisao.svg": "59d1948a6dc7767bd196bb04b56ed8649f677888422ac3b659cff7cab9ddc2f2",
+    "imagens/Fluxo_03_Associacao_OS.png": "69b34e46c6f947f80107dc2980027cdcb8a8a9b3b322809d9333d0f8271ecc47",
+    "imagens/Fluxo_03_Associacao_OS.svg": "03e7c85b736d52b41d8e5667394962267282c8df1dafa5847737b1f51a21dea9",
+    "imagens/UC_01_Publico.png": "6bccbeaa7e7836aeb6e18413fe94e2ebbe8583ba5728796d3bb958f83dc03e23",
+    "imagens/UC_01_Publico.svg": "b29cdda289244d6ebdb811e54fb9ac9938c2b063562010da9f9f42757002d777",
+    "imagens/UC_02_Professor.png": "d546a030719265239626b2d47fb483b667fccc79d84093939013b227325cf322",
+    "imagens/UC_02_Professor.svg": "8c6129a71c2fbfd875202a48c28300ca4261bb242d51de105e002341dd225cc7",
+    "imagens/UC_03_Coordenador.png": "7feeb8b6e084967becff5f2431255a618d3bff0187594c0ca06517116ebbb2e2",
+    "imagens/UC_03_Coordenador.svg": "5dcfd4deb6a2af9f3558fcca3765ccd4674f22d07b4b5bad4abb443fd4f1861b",
+    "imagens/UC_04_Tecnico_Operacao.png": "7e80e1f5446cd2bda1aae055746ceb766cd09aa7412ab65c092a4dd71a703335",
+    "imagens/UC_04_Tecnico_Operacao.svg": "af80d6fb4de1f93e3f3e6b924a251a7e2fcdbf92d779f140d7b3808f0f1a0c12",
+    "imagens/UC_05_Tecnico_Coleta.png": "462faf583279eecd14d13416cfb88f8c8684baa2b3922e6c7e7c545202315415",
+    "imagens/UC_05_Tecnico_Coleta.svg": "bb054b6c84670430f09179a46e9fb59cab5698e3f0dcbc515a7fb5e389fde2aa"
+  },
+  "verification": {
+    "plantuml_syntax": "passed",
+    "png": 18,
+    "svg_xml": 18,
+    "tables": 18,
+    "attributes_in_der_details": 251,
+    "fk_role_targets": 70,
+    "readme_links": "passed",
+    "independent_review": "pending"
+  }
+}

@@ -6,6 +6,7 @@ from app.domain.models import Usuario
 from app.repositories.usuario_repository import UsuarioRepository
 from app.security.permissions import garantir_pode_criar_usuario, perfis_criaveis_por
 from app.services.auth_service import AuthService
+from app.services.service_authorization import require_actor
 
 
 EMAIL_INSTITUCIONAL_RE = re.compile(r"^[A-Z0-9._%+-]+@ifrs\.edu\.br$", re.IGNORECASE)
@@ -13,6 +14,9 @@ EMAIL_INSTITUCIONAL_RE = re.compile(r"^[A-Z0-9._%+-]+@ifrs\.edu\.br$", re.IGNORE
 
 class UsuarioService:
     """Casos de uso de gestao administrativa de usuarios persistidos."""
+
+    ATIVIDADE_INVALIDA = "Informe um valor de atividade válido (verdadeiro ou falso). A situação não foi alterada."
+    PERMISSAO_INVALIDA = "Informe um valor de permissão válido (verdadeiro ou falso). A permissão não foi alterada."
 
     def __init__(
         self,
@@ -23,18 +27,32 @@ class UsuarioService:
         self.auth_service = auth_service or AuthService(self.usuario_repository)
 
     def cadastrar_usuario(self, dados: Mapping[str, object], ator: Usuario | None = None) -> Usuario:
+        # Caminho comum: coordenador ativo e persistido. A omissao do ator nao
+        # concede acesso; o provisionamento por CLI usa o metodo explicito abaixo.
+        ator = require_actor(ator, (PerfilUsuario.COORDENADOR,))
         perfil = self._normalizar_perfil(dados.get("perfil", ""))
-        if ator is not None:
-            garantir_pode_criar_usuario(ator, perfil)
+        garantir_pode_criar_usuario(ator, perfil)
+        return self._criar_usuario(dados, perfil)
 
+    def provisionar_usuario_administrativo(self, dados: Mapping[str, object]) -> Usuario:
+        """Caminho confiavel dos comandos CLI `auth criar-usuario` e
+        `auth criar-coordenador-inicial` (inclui o primeiro coordenador).
+
+        Nao deve ser chamado por rotas nem por codigo comum: o ator vem do
+        acesso ao terminal do servidor, nao de um usuario autenticado.
+        """
+        return self._criar_usuario(dados, self._normalizar_perfil(dados.get("perfil", "")))
+
+    def _criar_usuario(self, dados: Mapping[str, object], perfil: PerfilUsuario) -> Usuario:
         usuario = self._construir_usuario(dados, perfil)
         if self.usuario_repository.buscar_por_email(usuario.email) is not None:
             raise ValueError("Ja existe usuario cadastrado com este email.")
 
         return self.usuario_repository.salvar(usuario)
 
-    def atualizar_usuario(self, usuario: Usuario, dados: Mapping[str, object]) -> Usuario:
+    def atualizar_usuario(self, usuario: Usuario, dados: Mapping[str, object], ator: Usuario | None = None) -> Usuario:
         """Atualiza dados administrativos sem alterar senha ou autenticacao."""
+        self._exigir_coordenador(ator)
         nome = str(dados.get("nome", "")).strip()
         email = self._normalizar_email(str(dados.get("email", "")))
 
@@ -49,19 +67,30 @@ class UsuarioService:
         usuario.email = email
         return self.usuario_repository.commit(usuario)
 
-    def alterar_perfil(self, usuario: Usuario, perfil: PerfilUsuario | str) -> Usuario:
+    def alterar_perfil(
+        self, usuario: Usuario, perfil: PerfilUsuario | str, ator: Usuario | None = None,
+    ) -> Usuario:
+        self._exigir_coordenador(ator)
         usuario.perfil = self._normalizar_perfil(perfil)
         return self.usuario_repository.commit(usuario)
 
     def alterar_status_usuario(self, usuario: Usuario, ativo: bool, ator: Usuario | None = None) -> Usuario:
-        if ator is not None and ator.id == usuario.id and not bool(ativo):
+        ator = self._exigir_coordenador(ator)
+        if not isinstance(ativo, bool):
+            raise ValueError(self.ATIVIDADE_INVALIDA)
+        if ator.id == usuario.id and not ativo:
             raise ValueError("You cannot deactivate your own user.")
 
-        usuario.ativo = bool(ativo)
+        usuario.ativo = ativo
         return self.usuario_repository.commit(usuario)
 
-    def definir_permissao_dashboard(self, usuario: Usuario, permitido: bool) -> Usuario:
-        usuario.pode_visualizar_dashboard = bool(permitido)
+    def definir_permissao_dashboard(
+        self, usuario: Usuario, permitido: bool, ator: Usuario | None = None,
+    ) -> Usuario:
+        self._exigir_coordenador(ator)
+        if not isinstance(permitido, bool):
+            raise ValueError(self.PERMISSAO_INVALIDA)
+        usuario.pode_visualizar_dashboard = permitido
         return self.usuario_repository.commit(usuario)
 
     def listar_usuarios(self, filtros: dict | None = None) -> list[Usuario]:
@@ -73,6 +102,11 @@ class UsuarioService:
             raise LookupError("Usuario nao encontrado.")
 
         return usuario
+
+    @staticmethod
+    def _exigir_coordenador(ator) -> Usuario:
+        """Gestao de usuarios e do painel: coordenador ativo e persistido."""
+        return require_actor(ator, (PerfilUsuario.COORDENADOR,))
 
     @staticmethod
     def perfis_criaveis_por(usuario) -> tuple[PerfilUsuario, ...]:

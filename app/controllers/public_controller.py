@@ -1,5 +1,8 @@
-from flask import Blueprint, abort, render_template
+from collections import defaultdict
 
+from flask import Blueprint, abort, render_template, request
+
+from app.domain.models import Workstation
 from app.services.inventory_service import InventoryService
 
 public_bp = Blueprint("public", __name__)
@@ -25,11 +28,38 @@ def public_workstations(laboratory_id: int):
     if not laboratory.active:
         abort(404)
 
+    workstations = inventory_service.list_public_workstations_by_laboratory(laboratory)
+    columns = inventory_service.WORKSTATION_MAP_COLUMNS
+    rows, unplaced_workstations = _group_workstations_for_display(workstations, columns)
     return render_template(
         "public/workstations.html",
         laboratory=laboratory,
-        workstations=inventory_service.list_public_workstations_by_laboratory(laboratory),
+        rows=rows,
+        columns=columns,
+        unplaced_workstations=unplaced_workstations,
+        show_list=request.args.get("view") == "list",
     )
+
+
+def _group_workstations_for_display(workstations: list[Workstation], columns: int):
+    slots = defaultdict(list)
+    unplaced = []
+    for workstation in workstations:
+        column = workstation.map_position_x
+        row = workstation.map_position_y
+        if column is None or row is None or not 1 <= column <= columns or row < 1:
+            unplaced.append(workstation)
+            continue
+        slots[row, column].append(workstation)
+
+    rows = {}
+    for (row, column), occupants in sorted(slots.items()):
+        if len(occupants) == 1:
+            rows.setdefault(row, {})[column] = occupants[0]
+        else:
+            unplaced.extend(occupants)
+
+    return rows, sorted(unplaced, key=lambda workstation: workstation.code)
 
 
 def _render_public_laboratories():

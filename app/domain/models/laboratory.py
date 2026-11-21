@@ -15,7 +15,9 @@ class Laboratory(db.Model):
     workstations = db.relationship(
         "Workstation",
         back_populates="laboratory",
-        cascade="all, delete-orphan",
+        # Retention: never cascade a physical delete to stations or their history.
+        cascade="save-update, merge",
+        passive_deletes="all",
         lazy="select",
     )
 

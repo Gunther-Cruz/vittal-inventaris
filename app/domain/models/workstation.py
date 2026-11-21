@@ -49,12 +49,14 @@ class Workstation(db.Model):
     computer_case_allocations = db.relationship(
         "ComputerCaseAllocation",
         back_populates="workstation",
-        cascade="all, delete-orphan",
+        cascade="save-update, merge",
+        passive_deletes="all",
     )
     monitor_allocations = db.relationship(
         "MonitorAllocation",
         back_populates="workstation",
-        cascade="all, delete-orphan",
+        cascade="save-update, merge",
+        passive_deletes="all",
     )
 
     def __repr__(self) -> str:

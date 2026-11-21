@@ -33,11 +33,12 @@ as fontes das regras comuns e dos papeis; esta skill orienta a execucao do DEV.
    confirme que o destino e um banco descartavel, nunca o banco de trabalho.
 5. Revise o proprio diff, incluindo arquivos nao rastreados, contra os criterios
    de aceite. Informe arquivos alterados, comandos executados, resultados,
-   evidencias, limites e itens dos checklists afetados. Reavalie ambos os
-   checklists e marque somente criterios comprovados; consolide marcos relevantes
-   em `local/progresso_codex.md` conforme `docs/processo-desenvolvimento.md`.
-   Registre em `local/refinamentos_futuros.md` apenas adiamentos explicitos,
-   sem duplicar relatorios nem registrar cada acao. Nao declare como testado
+   evidencias, limites e itens dos checklists afetados. Pela delimitacao de
+   2026-10-27, nao edite documentacao consolidada (README/docs), diagramas,
+   progresso, refinamentos ou checklists. Entregue em seu relatorio proprio os
+   impactos e atualizacoes propostas para o Tech Lead consolidar apos analisar
+   entrega e retorno QA. Scripts/evidencias proprios e comentarios/docstrings
+   de codigo continuam parte da tarefa. Nao declare como testado
    o que apenas inspecionou; nao declare aceite em nome do responsavel.
 
 Esta skill nao autoriza modificar arquitetura, regras de produto ou escopo,

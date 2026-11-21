@@ -1,15 +1,15 @@
-{% extends "base.html" %}
+{% extends "internal/work.html" %}
 
-{% block title %}New monitor - VITTAL Inventaris{% endblock %}
+{% block title %}Novo monitor - VITTAL Inventaris{% endblock %}
 
 {% block content %}
-<h1>New monitor</h1>
+<h1>Novo monitor</h1>
 
-<form method="post" action="{{ url_for('monitors.create_monitor') }}">
+<form class="work-form" method="post" action="{{ url_for('monitors.create_monitor') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {% include "monitors/_form.html" %}
-  <button type="submit">Create monitor</button>
+  <button class="internal-button" type="submit">Criar monitor</button>
 </form>
 
-<p><a href="{{ url_for('monitors.list_monitors') }}">Back to monitors</a></p>
+<p><a href="{{ url_for('monitors.list_monitors') }}">Voltar aos monitores</a></p>
 {% endblock %}

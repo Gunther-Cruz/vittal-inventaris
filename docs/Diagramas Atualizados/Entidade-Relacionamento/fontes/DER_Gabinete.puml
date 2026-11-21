@@ -1,0 +1,41 @@
+@startuml
+left to right direction
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam nodesep 46
+skinparam ranksep 62
+skinparam entity {
+  BackgroundColor #F8F8F8
+  BorderColor #555555
+}
+
+title Gabinete
+
+entity "GABINETE" as GAB {
+  *id_gabinete : INT <<PK>> {NOT NULL}
+  --
+  num_patrimonio : VARCHAR(80) {NOT NULL, UNIQUE}
+  numero_serie : VARCHAR(120) {NULL, UNIQUE}
+  fabricante : VARCHAR(120) {NOT NULL}
+  modelo : VARCHAR(120) {NOT NULL}
+  lote : VARCHAR(120) {NULL}
+  data_compra : DATE {NULL}
+  processador_modelo : VARCHAR(160) {NULL}
+  processador_frequencia_ghz : NUMERIC(6, 2) {NULL}
+  placa_mae_modelo : VARCHAR(160) {NULL}
+  memoria_instalada_gb : NUMERIC(6, 2) {NULL}
+  memoria_tecnologia : VARCHAR(80) {NULL}
+  memoria_velocidade_mhz : INT {NULL}
+  memoria_slots_total : INT {NULL}
+  memoria_slots_ocupacao : VARCHAR(120) {NULL}
+  armazenamento_descricao : VARCHAR(255) {NULL}
+  fonte_descricao : VARCHAR(255) {NULL}
+  sistema_operacional : VARCHAR(160) {NULL}
+  situacao_operacional : VARCHAR(40) {NOT NULL}
+  observacao : TEXT {NULL}
+}
+@enduml

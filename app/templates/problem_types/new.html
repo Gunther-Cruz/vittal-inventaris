@@ -1,17 +1,17 @@
-{% extends "base.html" %}
+{% extends "internal/work.html" %}
 
-{% block title %}New problem type - VITTAL Inventaris{% endblock %}
+{% block title %}Novo tipo de problema - VITTAL Inventaris{% endblock %}
 
 {% block content %}
-<h1>New problem type</h1>
+<h1>Novo tipo de problema</h1>
 
-<p>Problem types classify maintenance work internally. They are not shown to the public ticket opener.</p>
+<p>Use o tipo para classificar serviços de manutenção na área técnica.</p>
 
-<form method="post" action="{{ url_for('problem_types.create_problem_type') }}">
+<form class="work-form" method="post" action="{{ url_for('problem_types.create_problem_type') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {% include "problem_types/_form.html" %}
-  <button type="submit">Create problem type</button>
+  <button class="internal-button" type="submit">Criar tipo de problema</button>
 </form>
 
-<p><a href="{{ url_for('problem_types.list_problem_types') }}">Back to problem types</a></p>
+<p><a href="{{ url_for('problem_types.list_problem_types') }}">Voltar aos tipos de problema</a></p>
 {% endblock %}

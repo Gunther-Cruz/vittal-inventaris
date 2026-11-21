@@ -1,195 +1,97 @@
 {% extends "base.html" %}
+{% from "internal/_inventory.html" import asset_status, breadcrumb, movement_history %}
 
-{% block title %}Workstation assets - {{ workstation.code }}{% endblock %}
+{% macro binding_panel(key, label, asset, active_allocation_id, candidates, field, detail_endpoint, assign_endpoint, unassign_endpoint) %}
+  {% set action = key ~ ('-unassign' if asset else '-assign') %}
+  {% set submitted = form_data if failed_action == action else {} %}
+  {% set can_unassign = asset and active_allocation_id %}
+  {% set can_assign = not asset and workstation.active and workstation.laboratory.active and candidates %}
+  <section class="internal-panel" aria-labelledby="titulo-{{ key }}">
+    <h2 id="titulo-{{ key }}">{{ label }}</h2>
+    {% if asset %}
+      <p><a class="asset-code" href="{{ url_for(detail_endpoint, **{field: asset.id}) }}">{{ asset.asset_tag }}</a> · {{ asset.manufacturer }} {{ asset.model }}</p>
+      <p><span class="internal-status">{{ asset_status(asset.operational_status.value) }}</span> · Vinculado à estação</p>
+    {% else %}
+      <p>Nenhum {{ label | lower }} vinculado.</p>
+    {% endif %}
+
+    {% if inventory_access.edit_bindings %}
+      {% if can_unassign or can_assign %}
+        <details class="internal-disclosure"{% if failed_action == action %} open{% endif %}>
+          <summary>{{ 'Desvincular' if asset else 'Vincular' }} {{ label | lower }}</summary>
+          <form class="internal-form" method="post" action="{{ url_for(unassign_endpoint if asset else assign_endpoint, workstation_id=workstation.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% if asset %}
+              <input type="hidden" name="expected_allocation_id" value="{{ active_allocation_id }}">
+              <label for="{{ key }}-status">Situação após a retirada</label>
+              <select name="operational_status" id="{{ key }}-status" required>
+                <option value="">Selecione uma situação</option>
+                {% for status in unassignment_statuses %}
+                  <option value="{{ status.value }}"{% if submitted.get('operational_status') == status.value %} selected{% endif %}>{{ asset_status(status.value) }}</option>
+                {% endfor %}
+              </select>
+            {% else %}
+              <label for="{{ key }}-asset">{{ label }} disponível</label>
+              <select name="{{ field }}" id="{{ key }}-asset" required>
+                <option value="">Selecione pelo patrimônio</option>
+                {% for candidate in candidates %}
+                  <option value="{{ candidate.id }}"{% if submitted.get(field) == candidate.id|string %} selected{% endif %}>{{ candidate.asset_tag }} · {{ candidate.manufacturer }} {{ candidate.model }}</option>
+                {% endfor %}
+              </select>
+            {% endif %}
+            <label for="{{ key }}-reason">Motivo da movimentação</label>
+            <input id="{{ key }}-reason" name="movement_reason" type="text" value="{{ submitted.get('movement_reason', '') }}" required>
+            <label for="{{ key }}-notes">Observações (opcional)</label>
+            <textarea id="{{ key }}-notes" name="notes" rows="2">{{ submitted.get('notes', '') }}</textarea>
+            <button type="submit" class="internal-button">Confirmar {{ 'desvínculo' if asset else 'vínculo' }} de {{ label | lower }}</button>
+          </form>
+        </details>
+      {% elif asset %}
+        <p>Desvínculo indisponível. <a href="{{ url_for('asset_allocations.show_workstation_assets', workstation_id=workstation.id) }}">Recarregue a estação</a> para conferir o vínculo atual.</p>
+      {% elif not workstation.active %}
+        <p>Estações arquivadas ou inativas não podem receber equipamentos.</p>
+      {% elif not workstation.laboratory.active %}
+        <p>Laboratórios inativos não podem receber equipamentos.</p>
+      {% else %}
+        <p>Nenhum {{ label | lower }} funcional e desalocado disponível.</p>
+      {% endif %}
+    {% endif %}
+  </section>
+{% endmacro %}
+
+{% block title %}Estação {{ workstation.code }} | VITTAL Inventaris{% endblock %}
 
 {% block content %}
-<h1>Workstation assets - {{ workstation.code }}</h1>
-
-<p>Laboratory: {{ workstation.laboratory.code }} - {{ workstation.laboratory.name }}</p>
-
-<section aria-label="QA shortcuts">
-  <h2>QA shortcuts</h2>
-  <p>Use this page to bind and unbind assets without typing URLs.</p>
-  <a href="{{ url_for('workstations.list_workstations', laboratory_id=workstation.laboratory_id) }}">Back to workstation list</a>
-  <a href="{{ url_for('laboratories.internal_laboratory_map', laboratory_id=workstation.laboratory_id) }}">Internal map</a>
-  <a href="{{ url_for('computer_cases.list_computer_cases') }}">Computer cases</a>
-  <a href="{{ url_for('monitors.list_monitors') }}">Monitors</a>
-  {% if current_user.perfil.value != "TECNICO" %}
-    <p>Your profile can inspect current bindings but cannot assign or unassign assets.</p>
-  {% endif %}
-</section>
-
-<section>
-  <h2>Current computer case</h2>
-  {% if workstation.current_computer_case %}
-    <p>
-      {{ workstation.current_computer_case.asset_tag }} -
-      {{ workstation.current_computer_case.manufacturer }}
-      {{ workstation.current_computer_case.model }} -
-      {{ workstation.current_computer_case.operational_status.value }}
-    </p>
-    <p><a href="{{ url_for('computer_cases.show_computer_case', computer_case_id=workstation.current_computer_case.id) }}">Computer case details</a></p>
-    {% if current_user.perfil.value == "TECNICO" %}
-      <form method="post" action="{{ url_for('asset_allocations.unassign_computer_case', workstation_id=workstation.id) }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-        <label for="computer_case_status">New status</label>
-        <select id="computer_case_status" name="operational_status" required>
-          {% for status in unassignment_statuses %}
-            <option value="{{ status.value }}">{{ status.value }}</option>
-          {% endfor %}
-        </select>
-
-        <label for="computer_case_unassign_reason">Movement reason</label>
-        <input id="computer_case_unassign_reason" name="movement_reason" type="text" required>
-
-        <label for="computer_case_unassign_notes">Notes</label>
-        <textarea id="computer_case_unassign_notes" name="notes"></textarea>
-
-        <button type="submit">Unassign computer case</button>
-      </form>
-    {% endif %}
-  {% else %}
-    <p>No computer case assigned.</p>
-    {% if current_user.perfil.value == "TECNICO" %}
-      {% if available_computer_cases %}
-        <form method="post" action="{{ url_for('asset_allocations.assign_computer_case', workstation_id=workstation.id) }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-          <label for="computer_case_id">Computer case</label>
-          <select id="computer_case_id" name="computer_case_id" required>
-            {% for computer_case in available_computer_cases %}
-              <option value="{{ computer_case.id }}">{{ computer_case.asset_tag }} - {{ computer_case.manufacturer }} {{ computer_case.model }}</option>
-            {% endfor %}
-          </select>
-
-          <label for="computer_case_assign_reason">Movement reason</label>
-          <input id="computer_case_assign_reason" name="movement_reason" type="text" required>
-
-          <label for="computer_case_assign_notes">Notes</label>
-          <textarea id="computer_case_assign_notes" name="notes"></textarea>
-
-          <button type="submit">Assign computer case</button>
-        </form>
-      {% else %}
-        <p>No unassigned functional computer cases available. Create one or unassign an existing computer case first.</p>
-        <p><a href="{{ url_for('computer_cases.list_computer_cases') }}">Open computer cases</a></p>
+{{ breadcrumb([
+  ('Laboratórios', url_for('laboratories.list_laboratories')),
+  (workstation.laboratory.code, url_for('laboratories.internal_laboratory_map', laboratory_id=workstation.laboratory_id)),
+  ('Estações', url_for('workstations.list_workstations', laboratory_id=workstation.laboratory_id))
+]) }}
+<div class="internal-heading">
+  <div>
+    <h1>Estação {{ workstation.code }}</h1>
+    <p>{{ workstation.laboratory.name }} · {{ 'Ativa' if workstation.active else 'Arquivada' }}{% if not workstation.laboratory.active %} · Laboratório inativo{% endif %}
+      {% if workstation.map_position_x is not none and workstation.map_position_y is not none %}
+        · Linha {{ workstation.map_position_y }}, coluna {{ workstation.map_position_x }}
       {% endif %}
-    {% endif %}
-  {% endif %}
-</section>
-
-<section>
-  <h2>Current monitor</h2>
-  {% if workstation.current_monitor %}
-    <p>
-      {{ workstation.current_monitor.asset_tag }} -
-      {{ workstation.current_monitor.manufacturer }}
-      {{ workstation.current_monitor.model }} -
-      {{ workstation.current_monitor.operational_status.value }}
     </p>
-    <p><a href="{{ url_for('monitors.show_monitor', monitor_id=workstation.current_monitor.id) }}">Monitor details</a></p>
-    {% if current_user.perfil.value == "TECNICO" %}
-      <form method="post" action="{{ url_for('asset_allocations.unassign_monitor', workstation_id=workstation.id) }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  </div>
+</div>
 
-        <label for="monitor_status">New status</label>
-        <select id="monitor_status" name="operational_status" required>
-          {% for status in unassignment_statuses %}
-            <option value="{{ status.value }}">{{ status.value }}</option>
-          {% endfor %}
-        </select>
+<div class="internal-cards">
+  {{ binding_panel('case', 'Gabinete', workstation.current_computer_case, case_active_allocation_id,
+      available_computer_cases, 'computer_case_id',
+      'computer_cases.show_computer_case', 'asset_allocations.assign_computer_case', 'asset_allocations.unassign_computer_case') }}
+  {{ binding_panel('monitor', 'Monitor', workstation.current_monitor, monitor_active_allocation_id,
+      available_monitors, 'monitor_id',
+      'monitors.show_monitor', 'asset_allocations.assign_monitor', 'asset_allocations.unassign_monitor') }}
+</div>
 
-        <label for="monitor_unassign_reason">Movement reason</label>
-        <input id="monitor_unassign_reason" name="movement_reason" type="text" required>
-
-        <label for="monitor_unassign_notes">Notes</label>
-        <textarea id="monitor_unassign_notes" name="notes"></textarea>
-
-        <button type="submit">Unassign monitor</button>
-      </form>
-    {% endif %}
-  {% else %}
-    <p>No monitor assigned.</p>
-    {% if current_user.perfil.value == "TECNICO" %}
-      {% if available_monitors %}
-        <form method="post" action="{{ url_for('asset_allocations.assign_monitor', workstation_id=workstation.id) }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-          <label for="monitor_id">Monitor</label>
-          <select id="monitor_id" name="monitor_id" required>
-            {% for monitor in available_monitors %}
-              <option value="{{ monitor.id }}">{{ monitor.asset_tag }} - {{ monitor.manufacturer }} {{ monitor.model }}</option>
-            {% endfor %}
-          </select>
-
-          <label for="monitor_assign_reason">Movement reason</label>
-          <input id="monitor_assign_reason" name="movement_reason" type="text" required>
-
-          <label for="monitor_assign_notes">Notes</label>
-          <textarea id="monitor_assign_notes" name="notes"></textarea>
-
-          <button type="submit">Assign monitor</button>
-        </form>
-      {% else %}
-        <p>No unassigned functional monitors available. Create one or unassign an existing monitor first.</p>
-        <p><a href="{{ url_for('monitors.list_monitors') }}">Open monitors</a></p>
-      {% endif %}
-    {% endif %}
-  {% endif %}
+<section class="internal-section" aria-labelledby="movimentacoes-estacao">
+  <h2 id="movimentacoes-estacao">Movimentações da estação</h2>
+  <h3>Gabinetes</h3>
+  {{ movement_history(computer_case_history, 'Movimentações de gabinetes', 'computer_case', 'computer_cases.show_computer_case') }}
+  <h3>Monitores</h3>
+  {{ movement_history(monitor_history, 'Movimentações de monitores', 'monitor', 'monitors.show_monitor') }}
 </section>
-
-<section>
-  <h2>Computer case history</h2>
-  <table>
-    <thead>
-      <tr>
-        <th>Asset</th>
-        <th>Technician</th>
-        <th>Start</th>
-        <th>End</th>
-        <th>Reason</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for allocation in computer_case_history %}
-        <tr>
-          <td>{{ allocation.computer_case.asset_tag }}</td>
-          <td>{{ allocation.technician.nome }}</td>
-          <td>{{ allocation.start_at }}</td>
-          <td>{{ allocation.end_at or "Active" }}</td>
-          <td>{{ allocation.movement_reason or "Not defined" }}</td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</section>
-
-<section>
-  <h2>Monitor history</h2>
-  <table>
-    <thead>
-      <tr>
-        <th>Asset</th>
-        <th>Technician</th>
-        <th>Start</th>
-        <th>End</th>
-        <th>Reason</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for allocation in monitor_history %}
-        <tr>
-          <td>{{ allocation.monitor.asset_tag }}</td>
-          <td>{{ allocation.technician.nome }}</td>
-          <td>{{ allocation.start_at }}</td>
-          <td>{{ allocation.end_at or "Active" }}</td>
-          <td>{{ allocation.movement_reason or "Not defined" }}</td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</section>
-
-<p><a href="{{ url_for('workstations.list_workstations', laboratory_id=workstation.laboratory_id) }}">Back to workstations</a></p>
 {% endblock %}

@@ -1,0 +1,112 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam ArrowColor #555555
+skinparam nodesep 42
+skinparam ranksep 62
+skinparam padding 6
+hide circle
+title DER — recepção, cadastro e decisão
+left to right direction
+skinparam linetype polyline
+entity "coleta" as coleta <<ORM parcial; fluxo previsto>> #EAF1FA {
+  id : INT [NN] <<PK>>
+  id_coleta : TEXT [NN]
+  conteudo_hash : VARCHAR(64) [NN]
+  patrimonio : VARCHAR(80) [?]
+  versao_formato : INT [?]
+  coletado_em : TIMESTAMPTZ [?]
+  recebido_em : TIMESTAMPTZ [NN]
+  origem : VARCHAR(16) [?]
+  perfil : VARCHAR(16) [?]
+  valida : BOOLEAN [NN]
+  processamento : VARCHAR(24) [NN]
+  processada_em : TIMESTAMPTZ [?]
+  relatorio : JSONB [?]
+  erros_validacao : JSONB [?]
+  id_gabinete : INT [?] <<FK>>
+  solicitacao_id : INT [?] <<FK>>
+  versao_comparacao : INT [?]
+  assinatura_controlada : VARCHAR(64) [?]
+  cpu_nucleos : INT [?]
+  cpu_threads : INT [?]
+  cpu_arquitetura : TEXT [?]
+  placa_slots_totais : INT [?]
+  kernel_versao : TEXT [?]
+  boot_modo : TEXT [?]
+  secure_boot_estado : VARCHAR(16) [?]
+  aplicacao_automatica : JSONB [?]
+  revisao_estado : VARCHAR(16) [?]
+  revisao_criada_em : TIMESTAMPTZ [?]
+  configuracao_referencia_id : INT [?] <<FK>>
+  proposta_controlada : JSONB [?]
+  componentes_diferentes : JSONB [?]
+  coleta_relevante_conferida_id : INT [?] <<FK>>
+  revisao_conferida_por_id : INT [?] <<FK>>
+  revisao_conferida_em : TIMESTAMPTZ [?]
+  revisao_decidida_por_id : INT [?] <<FK>>
+  revisao_decidida_em : TIMESTAMPTZ [?]
+  revisao_motivo : TEXT [?]
+  configuracao_resultante_id : INT [?] <<FK>>
+  revisao_ultrapassada_em : TIMESTAMPTZ [?]
+  ajustes_observados_na_decisao : JSONB [?]
+  associacao_estado : VARCHAR(24) [?]
+  associacao_contexto : JSONB [?]
+  associacao_definida_por_id : INT [?] <<FK>>
+  associacao_definida_em : TIMESTAMPTZ [?]
+  associacao_motivo : TEXT [?]
+}
+entity "tentativa_coleta" as tentativa_coleta <<ORM parcial; fluxo previsto>> #EAF1FA {
+  id : INT [NN] <<PK>>
+  recebida_em : TIMESTAMPTZ [NN]
+  resultado : VARCHAR(24) [NN]
+  coleta_id : INT [?] <<FK>>
+  id_coleta_informado : TEXT [?]
+  hash_recebido : VARCHAR(64) [?]
+  erros : JSONB [?]
+}
+entity "solicitacao_cadastro" as solicitacao_cadastro <<ORM parcial; fluxo previsto>> #EAF1FA {
+  id : INT [NN] <<PK>>
+  patrimonio : VARCHAR(80) [NN]
+  coleta_base_id : INT [NN] <<FK>>
+  estado : VARCHAR(16) [NN]
+  criada_em : TIMESTAMPTZ [NN]
+  decidido_por_id : INT [?] <<FK>>
+  decidido_em : TIMESTAMPTZ [?]
+  motivo_decisao : TEXT [?]
+  gabinete_criado_id : INT [?] <<FK>>
+}
+entity "usuario" as usuario <<existente>> #FFFFFF {
+  id : INT [NN] <<PK>>
+  nome : VARCHAR(120) [NN]
+  email : VARCHAR(255) [NN]
+  senha_hash : VARCHAR(255) [NN]
+  perfil : VARCHAR(20) [NN]
+  pode_visualizar_dashboard : BOOLEAN [NN]
+  ativo : BOOLEAN [NN]
+  created_at : TIMESTAMPTZ [NN]
+  updated_at : TIMESTAMPTZ [NN]
+}
+solicitacao_cadastro "0..1" <-- "0..*" coleta : solicitacao_id
+coleta "0..1" <-- "0..*" coleta : coleta_relevante_conferida_id
+usuario "0..1" <-- "0..*" coleta : revisao_conferida_por_id
+usuario "0..1" <-- "0..*" coleta : revisao_decidida_por_id
+usuario "0..1" <-- "0..*" coleta : associacao_definida_por_id
+coleta "0..1" <-- "0..*" tentativa_coleta : coleta_id
+coleta "1" <-- "0..1" solicitacao_cadastro : coleta_base_id
+usuario "0..1" <-- "0..*" solicitacao_cadastro : decidido_por_id
+legend bottom left
+Modelo de destino aceito; não é inspeção do banco instalado.
+Cinza: estrutura existente a adaptar. Azul: ORM parcial presente; fluxo previsto.
+Laranja: tabela prevista. Branco: estrutura existente reaproveitada.
+PK/FK = chaves; ? = SQL NULL permitido; NN = NOT NULL.
+FKs compostas e condições de estado: ver matriz de relações e recorte de integridade.
+JSONB guarda composição/fatos; elementos JSONB não têm FK declarativa.
+Cada linha representa um papel de FK; cardinalidade por papel, não total da tabela.
+endlegend
+
+footer VITTAL Inventaris | desenho 6.7 | versão 2026-11-13 | revisão independente pendente
+@enduml

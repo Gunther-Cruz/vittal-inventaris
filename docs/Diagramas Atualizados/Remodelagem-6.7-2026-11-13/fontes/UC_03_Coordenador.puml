@@ -1,0 +1,39 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam ArrowColor #555555
+skinparam nodesep 42
+skinparam ranksep 62
+skinparam padding 6
+title Casos de uso — Coordenador
+left to right direction
+actor "Coordenador" as A
+rectangle "VITTAL Inventaris" {
+  usecase "Autenticar-se e gerenciar usuários" as U0 <<existente>>
+  usecase "Gerenciar permissão de dashboard" as U1 <<existente>>
+  usecase "Gerenciar laboratórios e estações" as U2 <<existente>>
+  usecase "Consultar inventário e alocações" as U3 <<existente>>
+  usecase "Manter tipos de serviço" as U4 <<existente; adaptar>>
+  usecase "Consultar chamados e OSs" as U5 <<existente>>
+  usecase "Alterar status de chamado\nem exceção administrativa" as U6 <<existente>>
+  usecase "Consultar indicadores" as U7 <<previsto>>
+}
+A -- U0
+A -- U1
+A -- U2
+A -- U3
+A -- U4
+A -- U5
+A -- U6
+A -- U7
+legend bottom left
+Coordenador não herda execução técnica de OS/coleta. Exceção administrativa não substitui resolução técnica com solução registrada.
+«existente» = capacidade observada; «previsto» = comportamento aprovado ainda a entregar.
+A presença no diagrama não certifica cobertura uniforme dos guards ou testes.
+endlegend
+
+footer VITTAL Inventaris | desenho 6.7 | versão 2026-11-13 | revisão independente pendente
+@enduml

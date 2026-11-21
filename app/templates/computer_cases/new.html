@@ -1,15 +1,8 @@
 {% extends "base.html" %}
-
-{% block title %}New computer case - VITTAL Inventaris{% endblock %}
-
+{% block title %}Cadastro por coleta{% endblock %}
 {% block content %}
-<h1>New computer case</h1>
-
-<form method="post" action="{{ url_for('computer_cases.create_computer_case') }}">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  {% include "computer_cases/_form.html" %}
-  <button type="submit">Create computer case</button>
-</form>
-
-<p><a href="{{ url_for('computer_cases.list_computer_cases') }}">Back to computer cases</a></p>
+<h1>Cadastro de gabinete por coleta</h1>
+<p>Importe o relatório. Um patrimônio desconhecido gera uma solicitação; o gabinete só será criado após confirmação técnica.</p>
+<a href="{{ url_for('collections.import_form') }}">Importar coleta</a>
+<a href="{{ url_for('registrations.list_requests') }}">Solicitações de cadastro</a>
 {% endblock %}

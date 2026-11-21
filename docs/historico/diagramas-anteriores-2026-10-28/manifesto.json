@@ -1,0 +1,88 @@
+{
+  "capturado_em": "2026-10-28",
+  "branch": "codex/correcoes-revisao",
+  "head": "ac43ba2e8d2f9e84935c6cde6fa728e546eddc8c",
+  "observacao": "Fontes incluem alteracoes locais anteriores. Imagens extraidas do PPTX, nao renderizadas a partir dessas fontes. SHA-256 conferido na copia.",
+  "arquivos": [
+    {
+      "arquivo": "fontes/Caso_Uso_VITTAL_Inventaris_ALUNO.puml",
+      "sha256": "C95E6AA49B44CE0EA2AD0C9DD030673FC9E5616A6123BF1CA690A90829408F1A"
+    },
+    {
+      "arquivo": "fontes/Caso_Uso_VITTAL_Inventaris_COORDENADOR.puml",
+      "sha256": "A43BC55BA67B14BE748C9F2017B4CF123F0996BE83FED9C87EBDB546D4E42A2E"
+    },
+    {
+      "arquivo": "fontes/Caso_Uso_VITTAL_Inventaris_GERAL.puml",
+      "sha256": "5E1B94521E4379AA2EA4A31FB5237E24D6904FE180B3914FC11C33F63F8F7C15"
+    },
+    {
+      "arquivo": "fontes/Caso_Uso_VITTAL_Inventaris_PROFESSOR.puml",
+      "sha256": "C5B7446175E400185E4CC7C203D320FA8BEF49A6D6BFE426D31D8A274A23B259"
+    },
+    {
+      "arquivo": "fontes/Caso_Uso_VITTAL_Inventaris_TECNICO.puml",
+      "sha256": "049D8D2B0D26F7F2FA8CFFF606325F0A18C780A0FE9CB6A42C1835666ADACE1B"
+    },
+    {
+      "arquivo": "fontes/Classes_VITTAL_Inventaris.puml",
+      "sha256": "965764C8B00F1D9DFEB21B051E4BE2D9D79AF685AD9A7DE4BD91E5AD3378358D"
+    },
+    {
+      "arquivo": "fontes/DER_VITTAL_Inventaris.puml",
+      "sha256": "522C9C8394E5BD28A58D1FE7F571A1FAF6043895105C73D4D70052783658264D"
+    },
+    {
+      "arquivo": "imagens/06-casos-uso-geral.png",
+      "sha256": "D728C7D120BAEE557142313D5F2EEF2817C370F9E536B252ABB7E58663321BC9"
+    },
+    {
+      "arquivo": "imagens/07-casos-uso-aluno.png",
+      "sha256": "EF6E77214B641051926897C410ED4827C89FECC5069EB65CD58DE805CF9449C4"
+    },
+    {
+      "arquivo": "imagens/08-casos-uso-professor.png",
+      "sha256": "8BE99A31A1477EF80DC2B7C35939C818EB11F1FA2590B11FF9D996AEABD6E22F"
+    },
+    {
+      "arquivo": "imagens/09-casos-uso-tecnico.png",
+      "sha256": "F8EE34798FB11501B8320E6A162CD8E5862E8D7B44136E8A09F1B5D09ABCBF90"
+    },
+    {
+      "arquivo": "imagens/10-casos-uso-coordenador.png",
+      "sha256": "B0F337A12616718D05A93DE67EC2BE02CCD4895EB4E6BA6496951810840F2FEF"
+    },
+    {
+      "arquivo": "imagens/11-der-geral.png",
+      "sha256": "75ACCD8317215384EA6498B7B1220687A9928A768179121055F73738B6570BD2"
+    },
+    {
+      "arquivo": "imagens/12-der-gabinete.png",
+      "sha256": "3A0FF6EA625EE23ADE648CB001BB7B0CBFAC2C88DEA8787445FDFED8F74B1F8D"
+    },
+    {
+      "arquivo": "imagens/13-der-chamado.png",
+      "sha256": "04FF4DB667CB14FD8FD883FF93E67A1F6A47080B5C048416A8A18E4B37999ADB"
+    },
+    {
+      "arquivo": "imagens/14-der-os.png",
+      "sha256": "F063821DB453E910CDCD9394D13F573FDA913B97044F3E30AB291CA8B2099F5E"
+    },
+    {
+      "arquivo": "imagens/15-classes-dominio.png",
+      "sha256": "117746E0D565CDFB262A74F473641484D149331E712459C274138E5011654791"
+    },
+    {
+      "arquivo": "imagens/16-classes-servicos.png",
+      "sha256": "E5FB266A39CA1BC9B681F83B2E1BEE692F7E33327D789952571E53AF71D9C44A"
+    },
+    {
+      "arquivo": "imagens/17-classes-enums.png",
+      "sha256": "EB51D2A6038404DE64A01E176EFDB25A67C4B4671B045B9FD0E606225909F7C3"
+    },
+    {
+      "arquivo": "imagens/18-estrutural.png",
+      "sha256": "D90DE96924D5DEB1C43B65244A6ABD61372CE457287C23495EA756CF3F097DDE"
+    }
+  ]
+}

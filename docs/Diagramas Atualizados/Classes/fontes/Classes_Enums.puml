@@ -1,0 +1,10 @@
+@startuml
+top to bottom direction
+!include partes/estilo.puml
+skinparam minClassWidth 265
+skinparam nodesep 26
+skinparam ranksep 45
+title Enums - VITTAL Inventaris
+!include partes/enums.puml
+!include partes/layout-enums.puml
+@enduml

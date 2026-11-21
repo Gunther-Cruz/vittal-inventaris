@@ -1,0 +1,19 @@
+{% extends "internal/work.html" %}
+{% block title %}Importar JSON | VITTAL Inventaris{% endblock %}
+{% block content %}
+<h1>Importar coleta por JSON</h1>
+{% include 'collections/_workflow.html' %}
+<section class="internal-panel" aria-labelledby="arquivo-coleta">
+  <h2 id="arquivo-coleta">Arquivo da coleta</h2>
+  <p id="upload-help">Use um JSON em UTF-8, versão 1 da visualização, com até 2 MiB. Confira o patrimônio no arquivo antes de enviar.</p>
+  {% if upload_error %}<p id="upload-error" class="work-error" role="alert">{{ upload_error }}</p>{% endif %}
+  {% if errors %}{% include 'collections/_errors.html' %}{% endif %}
+  <form class="work-form" method="post" enctype="multipart/form-data" action="{{ url_for('collections.import_report') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="report">Selecione o arquivo JSON</label>
+    <input id="report" name="report" type="file" accept=".json,application/json" required
+      aria-describedby="upload-help{% if upload_error %} upload-error{% endif %}"{% if upload_error %} aria-invalid="true"{% endif %}>
+    <button class="internal-button">Validar e receber</button>
+  </form>
+</section>
+{% endblock %}

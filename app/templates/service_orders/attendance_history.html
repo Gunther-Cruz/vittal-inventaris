@@ -1,0 +1,50 @@
+{% extends 'internal/work.html' %}
+{% from 'internal/_work.html' import work_label %}
+{% from "service_orders/_target_selection.html" import choose_target_type, choose_target %}
+{% block title %}Histórico de atendimentos{% endblock %}
+{% block content %}
+<h1>Histórico de atendimentos por alvo</h1>
+{{ choose_target_type(url_for('service_orders.attendance_history'), 'target_type', 'history-target-type', target_types, selected_type) }}
+{% if selected_type and target_choices %}
+  <form class="work-form" method="get" action="{{ url_for('service_orders.attendance_history') }}">
+    <input type="hidden" name="target_type" value="{{ selected_type.value }}">
+    {{ choose_target('target_id', 'history-target', selected_type, target_choices, selected_id) }}
+    <button class="internal-button" type="submit">Consultar histórico</button>
+  </form>
+{% elif selected_type %}
+  <p class="internal-empty">Nenhum alvo cadastrado desse tipo.</p>
+{% endif %}
+<form class="work-form internal-panel" method="get" action="{{ url_for('service_orders.attendance_history') }}" aria-label="Filtrar histórico por local e período">
+  {% if selected_type %}<input type="hidden" name="target_type" value="{{ selected_type.value }}">{% endif %}
+  {% if selected_id %}<input type="hidden" name="target_id" value="{{ selected_id }}">{% endif %}
+  <p>Os filtros usam o local registrado no atendimento (com seu complemento) e a data de conclusão, ou a de registro quando não concluído. Podem ser combinados com o alvo escolhido acima.</p>
+  <label>Laboratório registrado
+    <select name="laboratory_id"><option value="">Qualquer</option>
+      {% for lab in laboratory_choices %}<option value="{{ lab.id }}"{% if form_values.get('laboratory_id') == lab.id|string %} selected{% endif %}>{{ lab.code }} · {{ lab.name }}</option>{% endfor %}
+    </select></label>
+  <label>Estação registrada
+    <select name="workstation_id"><option value="">Qualquer</option>
+      {% for station in workstation_choices %}<option value="{{ station.id }}"{% if form_values.get('workstation_id') == station.id|string %} selected{% endif %}>{{ station.laboratory_code }} / {{ station.code }}</option>{% endfor %}
+    </select></label>
+  <label>De <input type="date" name="start" value="{{ form_values.get('start', '') }}"></label>
+  <label>Até <input type="date" name="end" value="{{ form_values.get('end', '') }}"></label>
+  <button class="internal-button" type="submit">Aplicar filtros</button>
+</form>
+{% if current_context is defined and current_context is not none %}
+<h2>Localização atual</h2>
+<p>{{ current_context.get('laboratorio_nome', 'Sem laboratório associado') }}{% if current_context.get('estacao_codigo') %} · {{ current_context.estacao_codigo }}{% endif %}</p>
+{% endif %}
+{% for row in attendances %}
+<section class="internal-section">
+<a href="{{ url_for('service_orders.show_service_order', service_order_id=row.service_order_id) }}">OS {{ row.service_order_id }}</a>
+{% include 'service_orders/_attendance_record.html' %}
+</section>
+{% else %}
+  {% if filtered and current_context is not none or filtered and filters %}
+    <p class="internal-empty">Nenhum atendimento encontrado para os filtros escolhidos.</p>
+  {% elif not selected_id and (not selected_type or target_choices) %}
+    <p>Escolha o tipo e o alvo para consultar os atendimentos.</p>
+  {% endif %}
+{% endfor %}
+<a href="{{ url_for('service_orders.list_service_orders') }}">Voltar às ordens de serviço</a>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% from "internal/_inventory.html" import asset_status %}
+{% from "internal/_work.html" import work_label %}
+
+{% macro choose_target_type(action, field, control_id, types, selected) %}
+  <form class="work-filters internal-panel work-filter-panel" method="get" action="{{ action }}" aria-label="Escolher tipo de alvo">
+    <label for="{{ control_id }}">Tipo de alvo
+      <select id="{{ control_id }}" name="{{ field }}" required>
+        <option value="">Selecione</option>
+        {% for kind in types %}
+          <option value="{{ kind.value }}"{% if kind == selected %} selected{% endif %}>{{ work_label(kind.value) }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="internal-button" type="submit">Escolher tipo</button>
+  </form>
+{% endmacro %}
+
+{% macro choose_target(field, control_id, kind, choices, selected_id=none) %}
+  {% set unavailable = selected_id and selected_id|string not in (choices | map(attribute='id') | map('string') | list) %}
+  <label for="{{ control_id }}">Alvo · {{ work_label(kind.value) }}</label>
+  <select id="{{ control_id }}" name="{{ field }}" required{% if unavailable %} aria-describedby="{{ control_id }}-state"{% endif %}>
+    <option value="">Selecione</option>
+    {% for choice in choices %}
+      {% set selected = selected_id|string == choice.id|string %}
+      <option value="{{ choice.id }}"{% if selected %} selected{% endif %}>
+        {% if kind.value == 'LABORATORY' %}
+          {{ choice.code }} · {{ choice.name }} · {{ choice.pavilion }}{% if not choice.active %} · Inativo{% endif %}
+        {% elif kind.value == 'WORKSTATION' %}
+          {{ choice.code }} · {{ choice.laboratory_code }} ({{ choice.laboratory_name }})
+          {%- if not choice.active %} · Inativa{% endif %}
+          {%- if not choice.laboratory_active %} · Laboratório inativo{% endif %}
+        {% else %}
+          {{ choice.asset_tag }} · {{ choice.manufacturer }} {{ choice.model }} ·
+          {% if choice.station_code %}{{ choice.laboratory_code }} / {{ choice.station_code }}{% else %}Sem estação{% endif %}
+          · {{ asset_status('DESCARTADO' if choice.disposed else choice.operational_status.value) }}
+        {% endif %}
+      </option>
+    {% endfor %}
+  </select>
+  {% if unavailable %}
+    <small id="{{ control_id }}-state">A escolha anterior está indisponível. Selecione um alvo da lista.</small>
+  {% endif %}
+{% endmacro %}

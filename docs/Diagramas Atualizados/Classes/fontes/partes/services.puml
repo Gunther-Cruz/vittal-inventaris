@@ -1,0 +1,81 @@
+class AuthService {
+  +autenticar(email, senha): Usuario | None
+  +verificar_senha(senha, senha_hash): bool
+  +gerar_hash_senha(senha): str
+  +verificar_permissao_dashboard(usuario): bool
+}
+
+class UsuarioService {
+  +cadastrar_usuario(dados, ator): Usuario
+  +atualizar_usuario(usuario, dados): Usuario
+  +alterar_perfil(usuario, perfil): Usuario
+  +alterar_status_usuario(usuario, ativo, ator): Usuario
+  +definir_permissao_dashboard(usuario, permitido): Usuario
+  +listar_usuarios(filtros): list[Usuario]
+}
+
+class InventoryService {
+  +create_laboratory(data): Laboratory
+  +update_laboratory(laboratory, data): Laboratory
+  +create_workstation(laboratory, data): Workstation
+  +update_workstation(workstation, data): Workstation
+  +create_computer_case(data): ComputerCase
+  +update_computer_case(computer_case, data): ComputerCase
+  +create_monitor(data): Monitor
+  +update_monitor(monitor, data): Monitor
+  +assign_computer_case_to_workstation(computer_case, workstation, technician, data): ComputerCaseAllocation
+  +unassign_computer_case_from_workstation(workstation, technician, data): ComputerCaseAllocation
+  +assign_monitor_to_workstation(monitor, workstation, technician, data): MonitorAllocation
+  +unassign_monitor_from_workstation(workstation, technician, data): MonitorAllocation
+  +list_computer_cases(): list[ComputerCase]
+  +list_monitors(): list[Monitor]
+  +list_computer_case_allocations(computer_case): list[ComputerCaseAllocation]
+  +list_monitor_allocations(monitor): list[MonitorAllocation]
+  +get_asset_history(asset: ITAssetMixin): object
+  +import_computer_case_json(json_data, manual_data): ComputerCase
+  +register_asset_disposal(technician, data): AssetDisposal
+}
+
+class ProblemTypeService {
+  +create_problem_type(data): ProblemType
+  +update_problem_type(problem_type, data): ProblemType
+  +set_problem_type_status(problem_type, active): ProblemType
+  +list_problem_types(filters): list[ProblemType]
+}
+
+class TicketService {
+  +open_public_ticket(data): Ticket
+  +open_authenticated_ticket(data, user): Ticket
+  +get_ticket_by_protocol(protocol): Ticket
+  +list_tickets(filters): list[Ticket]
+  +list_ticket_history(ticket): list[TicketHistory]
+  +assign_ticket(ticket, technician): Ticket
+  +change_status_by_coordinator(ticket, status, coordinator, reason): Ticket
+}
+
+class ServiceOrderService {
+  +create_for_ticket(ticket, technician, data): ServiceOrder
+  +create_standalone(technician, data): ServiceOrder
+  +update_service_order(service_order, data): ServiceOrder
+  +change_status(service_order, status, user, reason): ServiceOrder
+  +finish_service_order(service_order, user, data): ServiceOrder
+  +cancel_service_order(service_order, user, reason): ServiceOrder
+  +list_service_orders(filters): list[ServiceOrder]
+}
+
+class TicketHistoryService {
+  +record_event(ticket, user, description): TicketHistory
+  +record_status_change(ticket, previous_status, new_status, user): TicketHistory
+}
+
+class MaintenanceService {
+  +record_maintenance(service_order, data): MaintenanceRecord
+}
+
+class DashboardService {
+  +generate_ticket_indicators(filters): object
+  +generate_service_order_indicators(filters): object
+  +generate_asset_indicators(filters): object
+  +generate_infrastructure_report(filters): object
+  +generate_maintenance_report(filters): object
+}

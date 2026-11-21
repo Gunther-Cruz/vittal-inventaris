@@ -1,5 +1,6 @@
 from app.domain.enums import ServiceOrderStatus
-from app.domain.models import ServiceOrder
+from app.domain.models import ServiceOrder, ServiceOrderAttendance, ServiceOrderClassificationChange
+from sqlalchemy import select
 from app.extensions import db
 from app.transactions import rollback_preserving_error
 
@@ -9,6 +10,24 @@ class ServiceOrderRepository:
 
     def find_by_id(self, service_order_id: int) -> ServiceOrder | None:
         return db.session.get(ServiceOrder, service_order_id)
+
+    def lock_for_classification(self, identity):
+        return db.session.execute(select(ServiceOrder).where(ServiceOrder.id == identity).with_for_update()
+            .execution_options(populate_existing=True)).scalar_one_or_none()
+
+    def list_attendances(self, identity):
+        # Validation must use persisted actions, not an older identity-map copy.
+        return list(db.session.scalars(select(ServiceOrderAttendance).where(ServiceOrderAttendance.service_order_id == identity)
+            .execution_options(populate_existing=True)))
+
+    def add_classification(self, event):
+        # The enclosing service owns the existing OS repository commit.
+        db.session.add(event)
+
+    def list_classifications(self, identity):
+        return list(db.session.scalars(select(ServiceOrderClassificationChange)
+            .where(ServiceOrderClassificationChange.service_order_id == identity)
+            .order_by(ServiceOrderClassificationChange.changed_at, ServiceOrderClassificationChange.id)))
 
     def list_all(self, filters: dict | None = None) -> list[ServiceOrder]:
         query = ServiceOrder.query.order_by(ServiceOrder.opened_at.desc(), ServiceOrder.id.desc())

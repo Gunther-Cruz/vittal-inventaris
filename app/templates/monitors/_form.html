@@ -1,41 +1,45 @@
+{% from "internal/_inventory.html" import asset_status %}
 {% set data = form_data if form_data is defined and form_data else {} %}
+{% set errors = field_errors if field_errors is defined and field_errors else {} %}
 
-<label for="asset_tag">Asset tag</label>
-<input id="asset_tag" name="asset_tag" type="text" value="{{ data.get('asset_tag', monitor.asset_tag if monitor is defined else '') }}" required>
+<label for="asset_tag">Patrimônio</label>
+<input id="asset_tag" name="asset_tag" type="text" maxlength="80" value="{{ data.get('asset_tag', monitor.asset_tag if monitor is defined else '') }}" required{% if errors.asset_tag %} aria-invalid="true" aria-describedby="asset_tag-error"{% endif %}>
+{% if errors.asset_tag %}<p class="work-error-text" id="asset_tag-error" role="alert">{{ errors.asset_tag }}</p>{% endif %}
 
-<label for="serial_number">Serial number</label>
-<input id="serial_number" name="serial_number" type="text" value="{{ data.get('serial_number', monitor.serial_number if monitor is defined and monitor.serial_number else '') }}">
+<label for="serial_number">Número de série</label>
+<input id="serial_number" name="serial_number" type="text" maxlength="120" value="{{ data.get('serial_number', monitor.serial_number if monitor is defined and monitor.serial_number else '') }}"{% if errors.serial_number %} aria-invalid="true" aria-describedby="serial_number-error"{% endif %}>
+{% if errors.serial_number %}<p class="work-error-text" id="serial_number-error" role="alert">{{ errors.serial_number }}</p>{% endif %}
 
-<label for="manufacturer">Manufacturer</label>
-<input id="manufacturer" name="manufacturer" type="text" value="{{ data.get('manufacturer', monitor.manufacturer if monitor is defined else '') }}" required>
+<label for="manufacturer">Fabricante</label>
+<input id="manufacturer" name="manufacturer" type="text" maxlength="120" value="{{ data.get('manufacturer', monitor.manufacturer if monitor is defined else '') }}" required{% if errors.manufacturer %} aria-invalid="true" aria-describedby="manufacturer-error"{% endif %}>
+{% if errors.manufacturer %}<p class="work-error-text" id="manufacturer-error" role="alert">{{ errors.manufacturer }}</p>{% endif %}
 
-<label for="model">Model</label>
-<input id="model" name="model" type="text" value="{{ data.get('model', monitor.model if monitor is defined else '') }}" required>
+<label for="model">Modelo</label>
+<input id="model" name="model" type="text" maxlength="120" value="{{ data.get('model', monitor.model if monitor is defined else '') }}" required{% if errors.model %} aria-invalid="true" aria-describedby="model-error"{% endif %}>
+{% if errors.model %}<p class="work-error-text" id="model-error" role="alert">{{ errors.model }}</p>{% endif %}
 
-<label for="purchase_date">Purchase date</label>
-<input id="purchase_date" name="purchase_date" type="date" value="{{ data.get('purchase_date', monitor.purchase_date.isoformat() if monitor is defined and monitor.purchase_date else '') }}">
+<label for="screen_size_inches">Tamanho da tela (pol.)</label>
+<input id="screen_size_inches" name="screen_size_inches" type="number" step="0.01" min="0.01" max="999.99" value="{{ data.get('screen_size_inches', monitor.screen_size_inches if monitor is defined and monitor.screen_size_inches is not none else '') }}"{% if errors.screen_size_inches %} aria-invalid="true" aria-describedby="screen_size_inches-error"{% endif %}>
+{% if errors.screen_size_inches %}<p class="work-error-text" id="screen_size_inches-error" role="alert">{{ errors.screen_size_inches }}</p>{% endif %}
 
-<label for="screen_size_inches">Screen size inches</label>
-<input id="screen_size_inches" name="screen_size_inches" type="number" step="0.01" value="{{ data.get('screen_size_inches', monitor.screen_size_inches if monitor is defined and monitor.screen_size_inches is not none else '') }}">
-
-<label for="display_connection">Display connection</label>
+<label for="display_connection">Conexão de vídeo</label>
 {% set selected_connection = data.get('display_connection', monitor.display_connection.value if monitor is defined and monitor.display_connection else '') %}
 <select id="display_connection" name="display_connection">
-  <option value="">Not defined</option>
+  <option value="">Não informada</option>
   {% for connection in display_connections %}
     <option value="{{ connection.value }}" {% if selected_connection == connection.value %}selected{% endif %}>{{ connection.value }}</option>
   {% endfor %}
 </select>
 
 <p>
-  Operational status:
+  Situação:
   {% if monitor is defined and monitor.operational_status %}
-    {{ monitor.operational_status.value }}
+    {{ asset_status(monitor.operational_status.value) }}
   {% else %}
-    FUNCIONAL_DESALOCADO
+    Funcional desalocado
   {% endif %}
 </p>
-<p>Asset status is controlled by assignment, unassignment, or future service orders.</p>
+<p>Vínculos, retiradas e ordens de serviço controlam a situação do ativo.</p>
 
-<label for="notes">Notes</label>
+<label for="notes">Observações</label>
 <textarea id="notes" name="notes">{{ data.get('notes', monitor.notes if monitor is defined and monitor.notes else '') }}</textarea>

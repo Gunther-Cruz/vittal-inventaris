@@ -24,6 +24,8 @@ class ComputerCaseServiceTestCase(unittest.TestCase):
         computer_case = self.inventory_service.create_computer_case(self._computer_case_data())
 
         self.assertIsNotNone(computer_case.id)
+        self.assertFalse(hasattr(computer_case, "purchase_date"))
+        self.assertNotIn("data_compra", computer_case.__table__.columns)
         self.assertEqual("PAT-001", computer_case.asset_tag)
         self.assertEqual("SN-001", computer_case.serial_number)
         self.assertEqual(Decimal("3.70"), computer_case.processor_frequency_ghz)
@@ -78,10 +80,6 @@ class ComputerCaseServiceTestCase(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Asset status must be changed through assignment"):
             self.inventory_service.create_computer_case(self._computer_case_data(operational_status="QUEBRADO"))
 
-    def test_rejects_invalid_purchase_date(self):
-        with self.assertRaisesRegex(ValueError, "Purchase date must use YYYY-MM-DD."):
-            self.inventory_service.create_computer_case(self._computer_case_data(purchase_date="15/03/2022"))
-
     def test_rejects_invalid_decimal_field(self):
         with self.assertRaisesRegex(ValueError, "Processor frequency must be a valid decimal number."):
             self.inventory_service.create_computer_case(self._computer_case_data(processor_frequency_ghz="abc"))
@@ -101,7 +99,6 @@ class ComputerCaseServiceTestCase(unittest.TestCase):
             "manufacturer": "Dell",
             "model": "OptiPlex 3040",
             "batch": "Lote 2022-A",
-            "purchase_date": "2022-03-15",
             "processor_model": "Intel Core i3-6100",
             "processor_frequency_ghz": "3.70",
             "motherboard_model": "Dell 0XJ8C4",

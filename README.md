@@ -4,6 +4,9 @@ Sistema web de apoio a decisao para gestao de inventario e manutencao de computa
 
 ## Organizacao do desenvolvimento
 
+Comece pelo [indice de documentacao](docs/README.md), que separa referencias
+vigentes, decisoes, estado da implementacao e acervo historico.
+
 Consulte [Processo de desenvolvimento](docs/processo-desenvolvimento.md) para as
 diretrizes de planejamento, implementacao, revisao independente, QA e aceite.
 
@@ -21,7 +24,7 @@ O [backlog](docs/backlog.md) separa trabalho existente e frentes futuras.
 - Alembic/Flask-Migrate
 - Flask Templates, HTML, CSS e JavaScript
 - Dash/Plotly e Pandas em etapa futura
-- Integracao futura com GLPI via camada isolada
+- GLPI apenas no estudo comparativo; integracao retirada em 2026-10-28
 
 ## Arquitetura
 
@@ -39,12 +42,26 @@ Camadas principais:
 
 ## Regra central
 
-O PostgreSQL do VITTAL e a fonte de verdade. A adocao do GLPI permanece em avaliacao;
-se integrado, sera um subsistema auxiliar, conforme [decisoes GLPI](docs/decisoes-glpi.md).
+O PostgreSQL do VITTAL e a fonte de verdade. GLPI nao integra a solucao planejada
+desde a decisao de 2026-10-28; permanece no estudo de tecnologias semelhantes.
+O desenho anterior foi preservado em [decisoes GLPI](docs/decisoes-glpi.md).
 
-O fluxo correto para dados do dominio e salvar primeiro no PostgreSQL e sincronizar depois com o GLPI, quando essa integracao existir.
+## Estado documental em 2026-10-26
 
-## Estado observado em 2026-10-22
+Inventario, usuarios, chamados e OSs possuem implementacao. O repositorio esta
+na branch `codex/correcoes-revisao`, checkpoint `ac43ba2`, com a correcao P1 B
+no working tree. QA independente dessa correcao ainda nao foi concluido; ha
+outros achados abertos. Nao se declara aceite integral nem prontidao de producao.
+
+Dashboard real, Google institucional, historico tecnico granular, upgrades,
+descarte, importacao JSON e frontend/mapas finais continuam pendentes. GLPI
+permanece em avaliacao. Consulte [estado e evidencias](docs/estado-e-rastreabilidade.md)
+e [decisoes vigentes](docs/decisoes-vigentes.md), sem precisar reconstruir regras
+atuais lendo todo o progresso local.
+
+## Registro historico: estado observado em 2026-10-22
+
+A fotografia abaixo e preservada com sua data; nao descreve o Git atual.
 
 Ja existem:
 
@@ -78,6 +95,12 @@ nesta verificacao documental. Consulte [execucao local](docs/execucao-local.md) 
 de executar testes, especialmente com PostgreSQL.
 
 ## Execucao local
+
+Leia [configuracao e execucao](docs/configuracao.md) para ambiente, .env,
+segredos e flags. Producao exige chave propria de pelo menos 32 caracteres;
+configuracoes inseguras sao rejeitadas antes das extensoes. A CLI recomendada
+e `.\.venv\Scripts\python.exe -m app.cli`; `python run.py` continua disponivel
+para desenvolvimento. Isso nao declara prontidao de implantacao institucional.
 
 Crie ou atualize o ambiente Python e instale as dependencias:
 

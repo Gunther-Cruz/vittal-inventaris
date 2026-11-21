@@ -1,34 +1,55 @@
+{% from "internal/_work.html" import work_label %}
 {% set data = form_data if form_data is defined and form_data else {} %}
 
 {% if problem_type is defined %}
-  <p>Code: {{ problem_type.code }}</p>
-  <p>Scope: {{ problem_type.scope.value }}</p>
-  <p>Code and scope are stable classification keys and cannot be edited after creation.</p>
+  <p>Código: {{ problem_type.code }}</p>
+  <p>Escopo: {{ work_label(problem_type.scope.value) }}</p>
+  <p>Código e escopo são fixos após o cadastro.</p>
 {% else %}
-  <section aria-label="Code ranges">
-    <h2>Code ranges</h2>
+  <section aria-label="Faixas de código">
+    <h2>Faixas de código</h2>
     <ul>
-      <li>1000-1999: Laboratory</li>
-      <li>2000-2999: Workstation</li>
-      <li>3000-3999: Computer case</li>
-      <li>4000-4999: Monitor</li>
+      <li>1000–1999 · Laboratório</li>
+      <li>2000–2999 · Estação</li>
+      <li>3000–3999 · Gabinete</li>
+      <li>4000–4999 · Monitor</li>
     </ul>
   </section>
 
-  <label for="code">Code</label>
+  <label for="code">Código</label>
   <input id="code" name="code" type="number" value="{{ data.get('code', '') }}" required>
 
-  <label for="scope">Scope</label>
+  <label for="scope">Escopo</label>
   <select id="scope" name="scope" required>
     {% set selected_scope = data.get('scope', '') %}
     {% for scope in scopes %}
-      <option value="{{ scope.value }}" {% if selected_scope == scope.value %}selected{% endif %}>{{ scope.value }}</option>
+      <option value="{{ scope.value }}" {% if selected_scope == scope.value %}selected{% endif %}>{{ work_label(scope.value) }}</option>
     {% endfor %}
   </select>
 {% endif %}
 
-<label for="name">Name</label>
+<label for="name">Nome</label>
 <input id="name" name="name" type="text" value="{{ data.get('name', problem_type.name if problem_type is defined else '') }}" required>
 
-<label for="description">Description</label>
+<label for="description">Descrição</label>
 <textarea id="description" name="description">{{ data.get('description', problem_type.description if problem_type is defined and problem_type.description else '') }}</textarea>
+
+<label for="behavior">Comportamento</label>
+<select id="behavior" name="behavior" required>
+  <option value="">Selecione</option>
+  {% for behavior in behaviors %}
+  <option value="{{ behavior.value }}" {% if data.get('behavior', problem_type.behavior.value if problem_type is defined else '') == behavior.value %}selected{% endif %}>{{ work_label(behavior.value) }}</option>
+  {% endfor %}
+</select>
+<fieldset>
+  <legend>Pares de componente e ação permitidos</legend>
+  <p>Escolha pares compatíveis com o escopo e o comportamento. Peças, sistema, firmware e fonte são serviços distintos.</p>
+  <input type="hidden" name="action_pairs" value="">
+  {% for component, action in pair_options %}
+    {% set token = component ~ ':' ~ action %}
+    {% set submitted = data.getlist('action_pairs') if data.getlist is defined else data.get('action_pairs', []) %}
+    <label class="work-check"><input type="checkbox" name="action_pairs" value="{{ token }}"
+      {% if token in submitted or (not data and problem_type is defined and {'componente': component, 'acao': action} in problem_type.allowed_actions) %}checked{% endif %}>
+      {{ component }} / {{ action }}</label>
+  {% endfor %}
+</fieldset>

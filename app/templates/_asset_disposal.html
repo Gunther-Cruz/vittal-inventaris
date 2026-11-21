@@ -1,0 +1,29 @@
+{% if disposal %}
+  <section class="internal-section" id="descarte" aria-labelledby="descarte-titulo">
+    <h2 id="descarte-titulo">Descarte registrado</h2>
+    <dl class="internal-facts">
+      <div><dt>Data e hora</dt><dd>{{ disposal.disposed_at }}</dd></div>
+      <div><dt>Técnico responsável</dt><dd>{{ disposal.technician.nome }}</dd></div>
+      <div><dt>Motivo</dt><dd>{{ disposal.reason }}</dd></div>
+    </dl>
+  </section>
+{% elif can_dispose %}
+  <section class="internal-section" id="descarte" aria-labelledby="descarte-titulo">
+    <h2 id="descarte-titulo">Descarte do ativo</h2>
+    {% if active_allocation %}
+      <p>Desvincule o ativo da estação antes de registrar o descarte.</p>
+      <a href="{{ url_for('asset_allocations.show_workstation_assets', workstation_id=active_allocation.workstation_id) }}">Abrir estação {{ active_allocation.workstation.code }}</a>
+    {% else %}
+      <details class="internal-disclosure">
+        <summary>Registrar descarte</summary>
+        <p>O descarte é definitivo. Conclua ou cancele as ordens de serviço abertas vinculadas ao ativo antes de continuar.</p>
+        <form class="internal-form" method="post" action="{{ disposal_url }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label for="disposal-reason">Motivo do descarte</label>
+          <textarea name="reason" id="disposal-reason" rows="3" required></textarea>
+          <button class="internal-button internal-danger" type="submit">Confirmar descarte</button>
+        </form>
+      </details>
+    {% endif %}
+  </section>
+{% endif %}

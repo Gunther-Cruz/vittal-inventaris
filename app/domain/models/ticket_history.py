@@ -8,6 +8,13 @@ class TicketHistory(db.Model):
     """Auditable event in the lifecycle of a help request."""
 
     __tablename__ = "historico_chamado"
+    __table_args__ = (
+        db.CheckConstraint(
+            "tipo_evento <> 'RESOLVED' OR (id_usuario_criador IS NOT NULL "
+            "AND length(trim(descricao)) > 0 AND status_novo IS NOT NULL AND status_novo = 'RESOLVIDO')",
+            name="ck_ticket_history_resolution",
+        ),
+    )
 
     id = db.Column("id_historico_chamado", db.Integer, primary_key=True)
     ticket_id = db.Column(

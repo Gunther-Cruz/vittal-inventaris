@@ -14,9 +14,7 @@ from sqlalchemy import event
 from sqlalchemy.orm import SessionTransactionOrigin
 
 from app.extensions import db
-
-
-_WRITES_KEY = "vittal_transaction_has_writes"
+from app.session import WRITE_TRACKING_KEY as _WRITES_KEY
 
 
 @event.listens_for(Session, "before_flush")

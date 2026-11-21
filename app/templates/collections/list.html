@@ -1,0 +1,26 @@
+{% extends "internal/work.html" %}
+{% from "internal/_work.html" import work_status, work_label %}
+{% block title %}Recebimentos de coletas | VITTAL Inventaris{% endblock %}
+{% block content %}
+<h1>Recebimentos de coletas</h1>
+{% include 'collections/_workflow.html' %}
+<p class="work-meta">Até 100 recibos recentes. Consulte a situação para saber se há cadastro, processamento ou revisão pendente.</p>
+{% if receipts %}
+  <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Recibos recentes">
+    <table class="internal-table work-table">
+      <thead><tr><th scope="col">Execução</th><th scope="col">Patrimônio</th><th scope="col">Recebida em</th><th scope="col">Validação</th><th scope="col">Processamento</th></tr></thead>
+      <tbody>{% for receipt in receipts %}
+        <tr>
+          <th scope="row"><a href="{{ url_for('collections.show_receipt', collection_id=receipt.id) }}">{{ receipt.external_collection_id }}</a></th>
+          <td>{{ receipt.asset_tag or 'Não registrado' }}</td><td>{{ receipt.received_at }}</td>
+          <td>{{ 'Válida' if receipt.is_valid else 'Inválida' }}</td><td>{{ work_status(receipt.processing_status.value) }}</td>
+        </tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+{% else %}<p class="internal-empty">Nenhum recibo de coleta encontrado.</p>{% endif %}
+<section class="internal-section" aria-labelledby="tentativas">
+  <h2 id="tentativas">Tentativas de recebimento</h2>
+  {% include 'collections/_attempts.html' %}
+</section>
+{% endblock %}

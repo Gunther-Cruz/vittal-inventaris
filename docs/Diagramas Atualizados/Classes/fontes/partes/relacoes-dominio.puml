@@ -1,0 +1,32 @@
+ITAssetMixin <|-- ComputerCase
+ITAssetMixin <|-- Monitor
+Laboratory "1" -[norank]- "0..*" Workstation
+Workstation "0..1" -[norank]- "0..1" ComputerCase
+Workstation "0..1" -[norank]- "0..1" Monitor
+ComputerCase "1" -[norank]- "0..*" ComputerCaseAllocation
+Workstation "1" -[norank]- "0..*" ComputerCaseAllocation
+Usuario "1" -[norank]- "0..*" ComputerCaseAllocation
+Monitor "1" -[norank]- "0..*" MonitorAllocation
+Workstation "1" -[norank]- "0..*" MonitorAllocation
+Usuario "1" -[norank]- "0..*" MonitorAllocation
+Laboratory "0..1" -[norank]- "0..*" Ticket
+Workstation "0..1" -[norank]- "0..*" Ticket
+ComputerCase "0..1" -[norank]- "0..*" Ticket
+Monitor "0..1" -[norank]- "0..*" Ticket
+Usuario "0..1" -[norank]- "0..*" Ticket : criador\n
+Usuario "0..1" -[norank]- "0..*" Ticket : \nresponsável
+Ticket "1" -[norank]- "0..*" TicketHistory
+Usuario "0..1" -[norank]- "0..*" TicketHistory
+Ticket "0..1" -[norank]- "0..*" ServiceOrder
+Usuario "1" -[norank]- "0..*" ServiceOrder
+ProblemType "1" -[norank]- "0..*" ServiceOrder
+Laboratory "0..1" -[norank]- "0..*" ServiceOrder
+Workstation "0..1" -[norank]- "0..*\n" ServiceOrder
+ComputerCase "0..1" -[norank]- "0..*" ServiceOrder
+Monitor "0..1" -[norank]- "0..*" ServiceOrder
+ComputerCase "0..1" -[norank]- "0..*" AssetDisposal
+Monitor "0..1" -[norank]- "0..*" AssetDisposal
+Usuario "1" -[norank]- "0..*" AssetDisposal
+ServiceOrder "1" -[norank]- "0..*" MaintenanceRecord
+ComputerCase "\n0..1" -[norank]- "0..*\n" MaintenanceRecord
+Monitor "0..1" -[norank]- "0..*" MaintenanceRecord

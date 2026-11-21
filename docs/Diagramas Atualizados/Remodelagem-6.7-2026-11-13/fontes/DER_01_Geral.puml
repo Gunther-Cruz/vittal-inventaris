@@ -1,0 +1,169 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam ArrowColor #555555
+skinparam nodesep 42
+skinparam ranksep 62
+skinparam padding 6
+hide circle
+title DER — 18 tabelas do desenho aceito
+left to right direction
+skinparam linetype polyline
+entity "gabinete" as gabinete <<existente; adaptar>> #F0F0F0 {
+  id_gabinete : INT [NN] <<PK>>
+  --
+  22 atributos no destino
+}
+entity "tipo_problema" as tipo_problema <<existente; adaptar>> #F0F0F0 {
+  id_tipo_problema : INT [NN] <<PK>>
+  --
+  10 atributos no destino
+}
+entity "ordem_servico" as ordem_servico <<existente; adaptar>> #F0F0F0 {
+  id_ordem_servico : INT [NN] <<PK>>
+  --
+  21 atributos no destino
+}
+entity "chamado" as chamado <<existente; adaptar>> #F0F0F0 {
+  id_chamado : INT [NN] <<PK>>
+  --
+  16 atributos no destino
+}
+entity "historico_chamado" as historico_chamado <<existente; adaptar>> #F0F0F0 {
+  id_historico_chamado : INT [NN] <<PK>>
+  --
+  8 atributos no destino
+}
+entity "coleta" as coleta <<ORM parcial; fluxo previsto>> #EAF1FA {
+  id : INT [NN] <<PK>>
+  --
+  45 atributos no destino
+}
+entity "tentativa_coleta" as tentativa_coleta <<ORM parcial; fluxo previsto>> #EAF1FA {
+  id : INT [NN] <<PK>>
+  --
+  7 atributos no destino
+}
+entity "solicitacao_cadastro" as solicitacao_cadastro <<ORM parcial; fluxo previsto>> #EAF1FA {
+  id : INT [NN] <<PK>>
+  --
+  9 atributos no destino
+}
+entity "configuracao_gabinete" as configuracao_gabinete <<ORM parcial; fluxo previsto>> #EAF1FA {
+  id : INT [NN] <<PK>>
+  --
+  19 atributos no destino
+}
+entity "os_atendimento" as os_atendimento <<prevista>> #FFF0D9 {
+  id : INT [NN] <<PK>>
+  --
+  26 atributos no destino
+}
+entity "os_evidencia" as os_evidencia <<prevista>> #FFF0D9 {
+  id : INT [NN] <<PK>>
+  --
+  9 atributos no destino
+}
+entity "os_classificacao_historico" as os_classificacao_historico <<prevista>> #FFF0D9 {
+  id : INT [NN] <<PK>>
+  --
+  10 atributos no destino
+}
+entity "usuario" as usuario <<existente>> #FFFFFF {
+  id : INT [NN] <<PK>>
+  --
+  9 atributos no destino
+}
+entity "laboratorio" as laboratorio <<existente>> #FFFFFF {
+  id_laboratorio : INT [NN] <<PK>>
+  --
+  6 atributos no destino
+}
+entity "estacao_trabalho" as estacao_trabalho <<existente>> #FFFFFF {
+  id_estacao : INT [NN] <<PK>>
+  --
+  9 atributos no destino
+}
+entity "monitor" as monitor <<existente>> #FFFFFF {
+  id_monitor : INT [NN] <<PK>>
+  --
+  9 atributos no destino
+}
+entity "alocacao_gabinete_estacao" as alocacao_gabinete_estacao <<existente>> #FFFFFF {
+  id_alocacao_gabinete : INT [NN] <<PK>>
+  --
+  8 atributos no destino
+}
+entity "alocacao_monitor_estacao" as alocacao_monitor_estacao <<existente>> #FFFFFF {
+  id_alocacao_monitor : INT [NN] <<PK>>
+  --
+  8 atributos no destino
+}
+gabinete --> coleta : 11 papel(is) FK
+ordem_servico --> chamado : 1 papel(is) FK
+ordem_servico --> usuario : 2 papel(is) FK
+ordem_servico --> tipo_problema : 1 papel(is) FK
+ordem_servico --> gabinete : 1 papel(is) FK
+ordem_servico --> monitor : 1 papel(is) FK
+ordem_servico --> laboratorio : 1 papel(is) FK
+ordem_servico --> estacao_trabalho : 1 papel(is) FK
+chamado --> laboratorio : 1 papel(is) FK
+chamado --> estacao_trabalho : 1 papel(is) FK
+chamado --> gabinete : 1 papel(is) FK
+chamado --> monitor : 1 papel(is) FK
+chamado --> usuario : 2 papel(is) FK
+historico_chamado --> chamado : 1 papel(is) FK
+historico_chamado --> usuario : 1 papel(is) FK
+coleta --> gabinete : 1 papel(is) FK
+coleta --> solicitacao_cadastro : 1 papel(is) FK
+coleta --> configuracao_gabinete : 2 papel(is) FK
+coleta --> coleta : 1 papel(is) FK
+coleta --> usuario : 3 papel(is) FK
+tentativa_coleta --> coleta : 1 papel(is) FK
+solicitacao_cadastro --> coleta : 1 papel(is) FK
+solicitacao_cadastro --> usuario : 1 papel(is) FK
+solicitacao_cadastro --> gabinete : 1 papel(is) FK
+configuracao_gabinete --> gabinete : 1 papel(is) FK
+configuracao_gabinete --> coleta : 3 papel(is) FK
+configuracao_gabinete --> usuario : 1 papel(is) FK
+os_atendimento --> ordem_servico : 1 papel(is) FK
+os_atendimento --> gabinete : 1 papel(is) FK
+os_atendimento --> monitor : 1 papel(is) FK
+os_atendimento --> estacao_trabalho : 1 papel(is) FK
+os_atendimento --> laboratorio : 1 papel(is) FK
+os_atendimento --> configuracao_gabinete : 1 papel(is) FK
+os_atendimento --> coleta : 2 papel(is) FK
+os_atendimento --> usuario : 1 papel(is) FK
+os_evidencia --> os_atendimento : 1 papel(is) FK
+os_evidencia --> gabinete : 1 papel(is) FK
+os_evidencia --> coleta : 1 papel(is) FK
+os_evidencia --> configuracao_gabinete : 1 papel(is) FK
+os_classificacao_historico --> ordem_servico : 1 papel(is) FK
+os_classificacao_historico --> tipo_problema : 2 papel(is) FK
+os_classificacao_historico --> usuario : 1 papel(is) FK
+estacao_trabalho --> laboratorio : 1 papel(is) FK
+estacao_trabalho --> gabinete : 1 papel(is) FK
+estacao_trabalho --> monitor : 1 papel(is) FK
+alocacao_gabinete_estacao --> gabinete : 1 papel(is) FK
+alocacao_gabinete_estacao --> estacao_trabalho : 1 papel(is) FK
+alocacao_gabinete_estacao --> usuario : 1 papel(is) FK
+alocacao_monitor_estacao --> monitor : 1 papel(is) FK
+alocacao_monitor_estacao --> estacao_trabalho : 1 papel(is) FK
+alocacao_monitor_estacao --> usuario : 1 papel(is) FK
+os_atendimento --> os_evidencia : conclusão: (id, coleta_conclusao_id)
+
+legend bottom left
+Modelo de destino aceito; não é inspeção do banco instalado.
+Cinza: estrutura existente a adaptar. Azul: ORM parcial presente; fluxo previsto.
+Laranja: tabela prevista. Branco: estrutura existente reaproveitada.
+PK/FK = chaves; ? = SQL NULL permitido; NN = NOT NULL.
+FKs compostas e condições de estado: ver matriz de relações e recorte de integridade.
+JSONB guarda composição/fatos; elementos JSONB não têm FK declarativa.
+Visão geral: setas agrupam papéis de FK; cardinalidades estão nos recortes.
+endlegend
+
+footer VITTAL Inventaris | desenho 6.7 | versão 2026-11-13 | revisão independente pendente
+@enduml

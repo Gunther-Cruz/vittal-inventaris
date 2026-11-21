@@ -1,0 +1,59 @@
+{% macro asset_status(value) -%}
+  {{ {
+    'EM_FUNCIONAMENTO': 'Em funcionamento',
+    'EM_MANUTENCAO': 'Em manutenção',
+    'DESATIVADO': 'Desativado',
+    'FUNCIONAL_DESALOCADO': 'Funcional desalocado',
+    'DESCARTADO': 'Descartado'
+  }.get(value, value) }}
+{%- endmacro %}
+
+{% macro breadcrumb(items) %}
+  <nav aria-label="Caminho de navegação" class="internal-breadcrumb">
+    <ol role="list">
+      {% for label, target in items %}
+        <li><a href="{{ target }}">{{ label }}</a></li>
+      {% endfor %}
+    </ol>
+  </nav>
+{% endmacro %}
+
+{% macro movement_history(allocations, label, asset_field=None, detail_endpoint=None) %}
+  {% if allocations %}
+    <div class="internal-table-scroll" tabindex="0" role="region" aria-label="{{ label }}">
+      <table class="internal-table internal-table--readable">
+        <caption>{{ label }}</caption>
+        <thead><tr><th scope="col">{{ 'Patrimônio' if asset_field else 'Estação' }}</th><th scope="col">Técnico da alocação</th><th scope="col">Início</th><th scope="col">Fim</th><th scope="col">Motivo da entrada</th><th scope="col">Observações da entrada</th><th scope="col">Técnico da retirada</th><th scope="col">Motivo da retirada</th><th scope="col">Observações da retirada</th></tr></thead>
+        <tbody>
+          {% for allocation in allocations %}
+            <tr>
+              <th scope="row">
+                {% if asset_field %}
+                  {% set asset = allocation[asset_field] %}
+                  <a href="{{ url_for(detail_endpoint, **{asset_field ~ '_id': asset.id}) }}">{{ asset.asset_tag }}</a>
+                {% else %}
+                  {{ allocation.workstation.laboratory.code }} / {{ allocation.workstation.code }}
+                {% endif %}
+              </th>
+              <td>{{ allocation.technician.nome }}</td>
+              <td>{{ allocation.start_at }}</td>
+              <td>{{ allocation.end_at or 'Em aberto' }}</td>
+              <td>{{ allocation.movement_reason or '—' }}</td>
+              <td>{{ allocation.notes or '—' }}</td>
+              {% if allocation.legacy_closure %}
+                <td>Não registrado</td>
+                <td colspan="2">Texto de origem incerta (entrada ou retirada): {{ allocation.legacy_closure_reason or '—' }}{% if allocation.legacy_closure_notes %} · {{ allocation.legacy_closure_notes }}{% endif %}</td>
+              {% else %}
+                <td>{{ allocation.withdrawal_technician.nome if allocation.withdrawal_technician else '—' }}</td>
+                <td>{{ allocation.withdrawal_reason or '—' }}</td>
+                <td>{{ allocation.withdrawal_notes or '—' }}</td>
+              {% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="internal-empty">Nenhuma movimentação registrada.</p>
+  {% endif %}
+{% endmacro %}

@@ -1,0 +1,14 @@
+PerfilUsuario -[hidden]down- TicketScope
+TicketScope -[hidden]down- TicketStatus
+TicketStatus -[hidden]down- TicketHistoryEvent
+TicketHistoryEvent -[hidden]down- Priority
+OperationalStatus -[hidden]down- DisplayConnection
+DisplayConnection -[hidden]down- ProblemScope
+ProblemScope -[hidden]down- ServiceOrderTargetType
+ServiceOrderTargetType -[hidden]down- ServiceOrderStatus
+ServiceOrderStatus -[hidden]down- MaintenanceType
+PerfilUsuario -[hidden]right- OperationalStatus
+TicketScope -[hidden]right- DisplayConnection
+TicketStatus -[hidden]right- ProblemScope
+TicketHistoryEvent -[hidden]right- ServiceOrderTargetType
+Priority -[hidden]right- ServiceOrderStatus

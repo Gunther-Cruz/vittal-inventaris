@@ -22,9 +22,9 @@ class ProblemTypeCommandsTestCase(unittest.TestCase):
         second = self.runner.invoke(args=["problem-types", "seed"])
 
         self.assertEqual(0, first.exit_code)
-        self.assertIn("15 created, 0 skipped", first.output)
+        self.assertIn("22 created, 0 skipped", first.output)
         self.assertEqual(0, second.exit_code)
-        self.assertIn("0 created, 15 skipped", second.output)
+        self.assertIn("0 created, 22 skipped", second.output)
 
 
 if __name__ == "__main__":

@@ -1,62 +1,56 @@
 {% extends "base.html" %}
+{% from "internal/_inventory.html" import breadcrumb %}
 
-{% block title %}Workstations - {{ laboratory.code }}{% endblock %}
+{% block title %}Estações de {{ laboratory.code }} | VITTAL Inventaris{% endblock %}
 
 {% block content %}
-<h1>Workstations - {{ laboratory.code }}</h1>
+{{ breadcrumb([('Laboratórios', url_for('laboratories.list_laboratories'))]) }}
+<div class="internal-heading">
+  <div><h1>Estações de {{ laboratory.code }}</h1><p>{{ laboratory.name }}</p></div>
+  <div class="internal-actions">
+    <a href="{{ url_for('laboratories.internal_laboratory_map', laboratory_id=laboratory.id) }}">Ver no mapa</a>
+    {% if can_manage_workstations %}<a class="internal-button" href="{{ url_for('workstations.new_workstation', laboratory_id=laboratory.id) }}">Nova estação</a>{% endif %}
+  </div>
+</div>
 
-<section aria-label="QA shortcuts">
-  <h2>QA shortcuts</h2>
-  <p>Use this page to create/edit workstations, open the internal map, and jump to asset binding.</p>
-  <a href="{{ url_for('laboratories.list_laboratories') }}">Back to laboratories</a>
-  <a href="{{ url_for('laboratories.internal_laboratory_map', laboratory_id=laboratory.id) }}">Internal map</a>
-  <a href="{{ url_for('public.public_workstations', laboratory_id=laboratory.id) }}">Public station view</a>
-  {% if can_manage_workstations %}
-    <a href="{{ url_for('workstations.new_workstation', laboratory_id=laboratory.id) }}">Create workstation</a>
-  {% else %}
-    <p>Your profile can view workstations but cannot manage them.</p>
-  {% endif %}
-</section>
-
-<table>
-  <thead>
-    <tr>
-      <th>Code</th>
-      <th>Position</th>
-      <th>Status</th>
-      <th>Actions</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for workstation in workstations %}
-      <tr>
-        <td>{{ workstation.code }}</td>
-        <td>
-          {% if workstation.map_position_x is not none and workstation.map_position_y is not none %}
-            {{ workstation.map_position_x }}, {{ workstation.map_position_y }}
-          {% else %}
-            Not defined
-          {% endif %}
-        </td>
-        <td>{% if workstation.active %}Active{% else %}Inactive{% endif %}</td>
-        <td>
-          <a href="{{ url_for('asset_allocations.show_workstation_assets', workstation_id=workstation.id) }}">Assets</a>
-          {% if can_manage_workstations %}
-            <a href="{{ url_for('workstations.edit_workstation', workstation_id=workstation.id) }}">Edit</a>
-            <form method="post" action="{{ url_for('workstations.update_workstation_status', workstation_id=workstation.id) }}">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              {% if workstation.active %}
-                <input type="hidden" name="active" value="false">
-                <button type="submit">Deactivate</button>
-              {% else %}
-                <input type="hidden" name="active" value="true">
-                <button type="submit">Reactivate</button>
-              {% endif %}
-            </form>
-          {% endif %}
-        </td>
-      </tr>
-    {% endfor %}
-  </tbody>
-</table>
+{% if workstations %}
+  <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Lista de estações">
+    <table class="internal-table">
+      <thead><tr><th scope="col">Estação</th><th scope="col">Posição</th><th scope="col">Situação</th>{% if can_manage_workstations %}<th scope="col">Ações</th>{% endif %}</tr></thead>
+      <tbody>
+        {% set positioned = workstations
+          | selectattr('map_position_x', 'in', range(1, 5))
+          | rejectattr('map_position_y', 'none')
+          | selectattr('map_position_y', 'gt', 0)
+          | sort(attribute='map_position_y,map_position_x') %}
+        {% set unplaced = workstations | reject('in', positioned) | list %}
+        {% for workstation in positioned + unplaced %}
+          <tr>
+            <th scope="row">
+              {% if inventory_access.bindings %}
+                <a href="{{ url_for('asset_allocations.show_workstation_assets', workstation_id=workstation.id) }}">{{ workstation.code }}</a>
+              {% else %}{{ workstation.code }}{% endif %}
+            </th>
+            <td>{% if workstation in positioned %}Linha {{ workstation.map_position_y }}, coluna {{ workstation.map_position_x }}{% else %}Não definida{% endif %}</td>
+            <td>{{ 'Ativa' if workstation.active else 'Inativa' }}</td>
+            {% if can_manage_workstations %}
+              <td>
+                <div class="internal-actions">
+                  <a href="{{ url_for('workstations.edit_workstation', workstation_id=workstation.id) }}">Editar<span class="internal-sr"> {{ workstation.code }}</span></a>
+                  <form method="post" action="{{ url_for('workstations.update_workstation_status', workstation_id=workstation.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="active" value="{{ 'false' if workstation.active else 'true' }}">
+                    <button type="submit">{{ 'Desativar' if workstation.active else 'Reativar' }}<span class="internal-sr"> {{ workstation.code }}</span></button>
+                  </form>
+                </div>
+              </td>
+            {% endif %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="internal-empty">Nenhuma estação cadastrada neste laboratório.</p>
+{% endif %}
 {% endblock %}

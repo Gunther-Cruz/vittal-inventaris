@@ -1,0 +1,14 @@
+{% if attempts %}
+  <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Tentativas de recebimento">
+    <table class="internal-table work-table">
+      <thead><tr><th scope="col">Recebida em</th><th scope="col">Execução</th><th scope="col">Resultado</th><th scope="col">Recibo</th><th scope="col">Diagnóstico</th></tr></thead>
+      <tbody>{% for attempt in attempts %}<tr>
+        <td>{{ attempt.received_at }}</td>
+        <th scope="row">{{ attempt.reported_collection_id or 'Não identificada' }}</th>
+        <td>{{ work_label(attempt.result.value) }}</td>
+        <td>{% if attempt.collection_id %}<a href="{{ url_for('collections.show_receipt', collection_id=attempt.collection_id) }}">Coleta {{ attempt.collection_id }}</a>{% else %}Sem recibo{% endif %}</td>
+        <td>{% if attempt.errors %}{% with errors=attempt.errors %}{% include 'collections/_errors.html' %}{% endwith %}{% else %}—{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+{% else %}<p>Nenhuma tentativa registrada.</p>{% endif %}

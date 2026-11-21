@@ -1,0 +1,363 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam ArrowColor #555555
+skinparam nodesep 42
+skinparam ranksep 62
+skinparam padding 6
+hide circle
+title Classes de domínio — modelo de destino
+left to right direction
+class "ComputerCase\n(gabinete)" as gabinete <<existente; adaptar>> #F0F0F0 {
+  asset_tag : VARCHAR(80)
+  serial_number : VARCHAR(120)
+  manufacturer : VARCHAR(120)
+  model : VARCHAR(120)
+  operational_status : VARCHAR(40)
+  notes : TEXT
+  id : INTEGER
+  batch : VARCHAR(120)
+  power_supply_model : TEXT
+  power_supply_watts : INTEGER
+  power_supply_dual_voltage : BOOLEAN
+  latest_eligible_collection_id : INTEGER
+  latest_relevant_collection_id : INTEGER
+  cpu_details_collection_id : INTEGER
+  motherboard_details_collection_id : INTEGER
+  kernel_collection_id : INTEGER
+  boot_collection_id : INTEGER
+  secure_boot_collection_id : INTEGER
+  video_collection_id : INTEGER
+  audio_collection_id : INTEGER
+  network_collection_id : INTEGER
+  usb_collection_id : INTEGER
+}
+class "ProblemType\n(tipo_problema)" as tipo_problema <<existente; adaptar>> #F0F0F0 {
+  id : INTEGER
+  code : INTEGER
+  name : VARCHAR(160)
+  description : TEXT
+  scope : VARCHAR(40)
+  active : BOOLEAN
+  created_at : TIMESTAMPTZ
+  updated_at : TIMESTAMPTZ
+  behavior : VARCHAR(16)
+  allowed_actions : JSONB
+}
+class "ServiceOrder\n(ordem_servico)" as ordem_servico <<existente; adaptar>> #F0F0F0 {
+  id : INTEGER
+  ticket_id : INTEGER
+  technician_id : INTEGER
+  problem_type_id : INTEGER
+  target_type : VARCHAR(40)
+  computer_case_id : INTEGER
+  monitor_id : INTEGER
+  laboratory_id : INTEGER
+  workstation_id : INTEGER
+  status : VARCHAR(40)
+  maintenance_type : VARCHAR(40)
+  opened_at : TIMESTAMPTZ
+  closed_at : TIMESTAMPTZ
+  diagnosis : TEXT
+  performed_service : TEXT
+  notes : TEXT
+  origin : VARCHAR(16)
+  required_behavior : VARCHAR(16)
+  classification_rules : JSONB
+  closed_by_id : INTEGER
+  cancellation_reason : TEXT
+}
+class "Ticket\n(chamado)" as chamado <<existente; adaptar>> #F0F0F0 {
+  id : INTEGER
+  protocol : VARCHAR(20)
+  scope : VARCHAR(40)
+  status : VARCHAR(40)
+  requester_name : VARCHAR(160)
+  requester_email : VARCHAR(255)
+  description : TEXT
+  laboratory_id : INTEGER
+  workstation_id : INTEGER
+  computer_case_id : INTEGER
+  monitor_id : INTEGER
+  created_by_user_id : INTEGER
+  assigned_to_user_id : INTEGER
+  created_at : TIMESTAMPTZ
+  updated_at : TIMESTAMPTZ
+  closed_at : TIMESTAMPTZ
+}
+class "TicketHistory\n(historico_chamado)" as historico_chamado <<existente; adaptar>> #F0F0F0 {
+  id : INTEGER
+  ticket_id : INTEGER
+  event_type : VARCHAR(40)
+  previous_status : VARCHAR(40)
+  new_status : VARCHAR(40)
+  description : TEXT
+  created_by_user_id : INTEGER
+  created_at : TIMESTAMPTZ
+}
+class "Collection\n(coleta)" as coleta <<ORM parcial; fluxo previsto>> #EAF1FA {
+  id : INTEGER
+  external_collection_id : TEXT
+  content_hash : VARCHAR(64)
+  asset_tag : VARCHAR(80)
+  format_version : INTEGER
+  collected_at : TIMESTAMPTZ
+  received_at : TIMESTAMPTZ
+  origin : VARCHAR(16)
+  profile : VARCHAR(16)
+  is_valid : BOOLEAN
+  processing_status : VARCHAR(24)
+  processed_at : TIMESTAMPTZ
+  report : JSONB
+  validation_errors : JSONB
+  computer_case_id : INTEGER
+  registration_request_id : INTEGER
+  comparison_version : INTEGER
+  controlled_signature : VARCHAR(64)
+  cpu_cores : INTEGER
+  cpu_threads : INTEGER
+  cpu_architecture : TEXT
+  motherboard_total_memory_slots : INTEGER
+  kernel_version : TEXT
+  boot_mode : TEXT
+  secure_boot_state : VARCHAR(16)
+  automatic_application : JSONB
+  review_status : VARCHAR(16)
+  review_created_at : TIMESTAMPTZ
+  reference_configuration_id : INTEGER
+  controlled_proposal : JSONB
+  different_components : JSONB
+  reviewed_relevant_collection_id : INTEGER
+  review_checked_by_id : INTEGER
+  review_checked_at : TIMESTAMPTZ
+  review_decided_by_id : INTEGER
+  review_decided_at : TIMESTAMPTZ
+  review_reason : TEXT
+  resulting_configuration_id : INTEGER
+  review_superseded_at : TIMESTAMPTZ
+  observation_adjustments_on_decision : JSONB
+  association_status : VARCHAR(24)
+  association_context : JSONB
+  association_decided_by_id : INTEGER
+  association_decided_at : TIMESTAMPTZ
+  association_reason : TEXT
+}
+class "CollectionAttempt\n(tentativa_coleta)" as tentativa_coleta <<ORM parcial; fluxo previsto>> #EAF1FA {
+  id : INTEGER
+  received_at : TIMESTAMPTZ
+  result : VARCHAR(24)
+  collection_id : INTEGER
+  reported_collection_id : TEXT
+  received_hash : VARCHAR(64)
+  errors : JSONB
+}
+class "RegistrationRequest\n(solicitacao_cadastro)" as solicitacao_cadastro <<ORM parcial; fluxo previsto>> #EAF1FA {
+  id : INTEGER
+  asset_tag : VARCHAR(80)
+  base_collection_id : INTEGER
+  status : VARCHAR(16)
+  created_at : TIMESTAMPTZ
+  decided_by_id : INTEGER
+  decided_at : TIMESTAMPTZ
+  decision_reason : TEXT
+  created_computer_case_id : INTEGER
+}
+class "CaseConfiguration\n(configuracao_gabinete)" as configuracao_gabinete <<ORM parcial; fluxo previsto>> #EAF1FA {
+  id : INTEGER
+  computer_case_id : INTEGER
+  version_number : INTEGER
+  source_collection_id : INTEGER
+  confirmed_by_id : INTEGER
+  confirmed_at : TIMESTAMPTZ
+  cpu_manufacturer : TEXT
+  cpu_model : TEXT
+  motherboard_manufacturer : TEXT
+  motherboard_model : TEXT
+  bios_manufacturer : TEXT
+  bios_version : TEXT
+  bios_date : DATE
+  os_identifier : TEXT
+  os_version : TEXT
+  memory_modules : JSONB
+  storage_devices : JSONB
+  cpu_anchor_collection_id : INTEGER
+  motherboard_anchor_collection_id : INTEGER
+}
+class "ServiceOrderAttendance\n(os_atendimento)" as os_atendimento <<prevista>> #FFF0D9 {
+  id : INTEGER
+  service_order_id : INTEGER
+  target_type : VARCHAR(40)
+  computer_case_id : INTEGER
+  monitor_id : INTEGER
+  workstation_id : INTEGER
+  laboratory_id : INTEGER
+  registered_at : TIMESTAMPTZ
+  context : JSONB
+  required_behavior : VARCHAR(16)
+  reference_configuration_id : INTEGER
+  divergence_source_collection_id : INTEGER
+  actions : JSONB
+  result_code : VARCHAR(24)
+  result_description : TEXT
+  responsible_technician_id : INTEGER
+  serviced_at : TIMESTAMPTZ
+  intervention_at : TIMESTAMPTZ
+  completed_at : TIMESTAMPTZ
+  completion_collection_id : INTEGER
+  completion_decision_at : TIMESTAMPTZ
+  proposed_power_supply_model : TEXT
+  proposed_power_supply_watts : INTEGER
+  proposed_power_supply_dual_voltage : BOOLEAN
+  previous_power_supply : JSONB
+  resulting_power_supply : JSONB
+}
+class "ServiceOrderEvidence\n(os_evidencia)" as os_evidencia <<prevista>> #FFF0D9 {
+  id : INTEGER
+  attendance_id : INTEGER
+  computer_case_id : INTEGER
+  collection_id : INTEGER
+  compared_configuration_id : INTEGER
+  related_components : JSONB
+  detected_components : JSONB
+  comparison_version : INTEGER
+  linked_at : TIMESTAMPTZ
+}
+class "ServiceOrderClassificationChange\n(os_classificacao_historico)" as os_classificacao_historico <<prevista>> #FFF0D9 {
+  id : INTEGER
+  service_order_id : INTEGER
+  previous_service_type_id : INTEGER
+  new_service_type_id : INTEGER
+  changed_by_id : INTEGER
+  changed_at : TIMESTAMPTZ
+  reason : TEXT
+  previous_rules : JSONB
+  new_rules : JSONB
+  adjustment_context : JSONB
+}
+class "Usuario\n(usuario)" as usuario <<existente>> #FFFFFF {
+  id : INTEGER
+  nome : VARCHAR(120)
+  email : VARCHAR(255)
+  senha_hash : VARCHAR(255)
+  perfil : VARCHAR(20)
+  pode_visualizar_dashboard : BOOLEAN
+  ativo : BOOLEAN
+  created_at : TIMESTAMPTZ
+  updated_at : TIMESTAMPTZ
+}
+class "Laboratory\n(laboratorio)" as laboratorio <<existente>> #FFFFFF {
+  id : INTEGER
+  code : VARCHAR(80)
+  name : VARCHAR(160)
+  pavilion : VARCHAR(80)
+  active : BOOLEAN
+  notes : TEXT
+}
+class "Workstation\n(estacao_trabalho)" as estacao_trabalho <<existente>> #FFFFFF {
+  id : INTEGER
+  laboratory_id : INTEGER
+  code : VARCHAR(80)
+  map_position_x : INTEGER
+  map_position_y : INTEGER
+  current_computer_case_id : INTEGER
+  current_monitor_id : INTEGER
+  active : BOOLEAN
+  notes : TEXT
+}
+class "Monitor\n(monitor)" as monitor <<existente>> #FFFFFF {
+  asset_tag : VARCHAR(80)
+  serial_number : VARCHAR(120)
+  manufacturer : VARCHAR(120)
+  model : VARCHAR(120)
+  operational_status : VARCHAR(40)
+  notes : TEXT
+  id : INTEGER
+  screen_size_inches : NUMERIC(5,2)
+  display_connection : VARCHAR(40)
+}
+class "ComputerCaseAllocation\n(alocacao_gabinete_estacao)" as alocacao_gabinete_estacao <<existente>> #FFFFFF {
+  id : INTEGER
+  computer_case_id : INTEGER
+  workstation_id : INTEGER
+  technician_id : INTEGER
+  start_at : TIMESTAMPTZ
+  end_at : TIMESTAMPTZ
+  movement_reason : VARCHAR(255)
+  notes : TEXT
+}
+class "MonitorAllocation\n(alocacao_monitor_estacao)" as alocacao_monitor_estacao <<existente>> #FFFFFF {
+  id : INTEGER
+  monitor_id : INTEGER
+  workstation_id : INTEGER
+  technician_id : INTEGER
+  start_at : TIMESTAMPTZ
+  end_at : TIMESTAMPTZ
+  movement_reason : VARCHAR(255)
+  notes : TEXT
+}
+alocacao_gabinete_estacao --> estacao_trabalho
+alocacao_gabinete_estacao --> gabinete
+alocacao_gabinete_estacao --> usuario
+alocacao_monitor_estacao --> estacao_trabalho
+alocacao_monitor_estacao --> monitor
+alocacao_monitor_estacao --> usuario
+chamado --> estacao_trabalho
+chamado --> gabinete
+chamado --> laboratorio
+chamado --> monitor
+chamado --> usuario
+coleta --> coleta
+coleta --> configuracao_gabinete
+coleta --> gabinete
+coleta --> solicitacao_cadastro
+coleta --> usuario
+configuracao_gabinete --> coleta
+configuracao_gabinete --> gabinete
+configuracao_gabinete --> usuario
+estacao_trabalho --> gabinete
+estacao_trabalho --> laboratorio
+estacao_trabalho --> monitor
+gabinete --> coleta
+historico_chamado --> chamado
+historico_chamado --> usuario
+ordem_servico --> chamado
+ordem_servico --> estacao_trabalho
+ordem_servico --> gabinete
+ordem_servico --> laboratorio
+ordem_servico --> monitor
+ordem_servico --> tipo_problema
+ordem_servico --> usuario
+os_atendimento --> coleta
+os_atendimento --> configuracao_gabinete
+os_atendimento --> estacao_trabalho
+os_atendimento --> gabinete
+os_atendimento --> laboratorio
+os_atendimento --> monitor
+os_atendimento --> ordem_servico
+os_atendimento --> usuario
+os_classificacao_historico --> ordem_servico
+os_classificacao_historico --> tipo_problema
+os_classificacao_historico --> usuario
+os_evidencia --> coleta
+os_evidencia --> configuracao_gabinete
+os_evidencia --> gabinete
+os_evidencia --> os_atendimento
+solicitacao_cadastro --> coleta
+solicitacao_cadastro --> gabinete
+solicitacao_cadastro --> usuario
+tentativa_coleta --> coleta
+legend bottom left
+Modelo de destino aceito; não é inspeção do banco instalado.
+Cinza: estrutura existente a adaptar. Azul: ORM parcial presente; fluxo previsto.
+Laranja: tabela prevista. Branco: estrutura existente reaproveitada.
+PK/FK = chaves; ? = SQL NULL permitido; NN = NOT NULL.
+FKs compostas e condições de estado: ver matriz de relações e recorte de integridade.
+JSONB guarda composição/fatos; elementos JSONB não têm FK declarativa.
+Atributos herdados aparecem materializados; não existe tabela ITAssetMixin.
+endlegend
+
+footer VITTAL Inventaris | desenho 6.7 | versão 2026-11-13 | revisão independente pendente
+@enduml

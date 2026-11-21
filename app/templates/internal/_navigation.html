@@ -1,0 +1,41 @@
+<a class="internal-skip" href="#conteudo-interno">Ir para o conteúdo</a>
+<header class="internal-header">
+  <div class="internal-container">
+    <div class="internal-masthead">
+      <a class="internal-brand" href="{{ url_for('auth.perfil') }}">VITTAL Inventaris</a>
+      <div class="internal-actions">
+        <a href="{{ url_for('public.home') }}">Área pública</a>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit">Sair</button>
+        </form>
+      </div>
+    </div>
+    <nav class="internal-nav" aria-label="Navegação interna">
+      {% for allowed, endpoint, label in [
+        (inventory_access.laboratories, 'laboratories.list_laboratories', 'Laboratórios'),
+        (inventory_access.cases, 'computer_cases.list_computer_cases', 'Gabinetes'),
+        (inventory_access.monitors, 'monitors.list_monitors', 'Monitores'),
+        (inventory_access.tickets, 'tickets.list_tickets', 'Chamados'),
+        (inventory_access.orders, 'service_orders.list_service_orders', 'Ordens de serviço'),
+        (inventory_access.collections, 'collections.pending_collections', 'Coletas pendentes'),
+        (inventory_access.dashboard, 'dashboard.index', 'Indicadores')
+      ] %}
+        {% if allowed %}
+          <a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>
+        {% endif %}
+      {% endfor %}
+      {% if inventory_access.collections or inventory_access.registrations or inventory_access.problem_types or inventory_access.users %}
+        <details>
+          <summary>Mais opções</summary>
+          <div class="internal-menu">
+            {% if inventory_access.collections %}<a href="{{ url_for('collections.list_receipts') }}">Recebimentos de coletas</a>{% endif %}
+            {% if inventory_access.registrations %}<a href="{{ url_for('registrations.list_requests') }}">Solicitações de cadastro</a>{% endif %}
+            {% if inventory_access.problem_types %}<a href="{{ url_for('problem_types.list_problem_types') }}">Tipos de problema</a>{% endif %}
+            {% if inventory_access.users %}<a href="{{ url_for('usuarios.listar_usuarios') }}">Usuários</a>{% endif %}
+          </div>
+        </details>
+      {% endif %}
+    </nav>
+  </div>
+</header>

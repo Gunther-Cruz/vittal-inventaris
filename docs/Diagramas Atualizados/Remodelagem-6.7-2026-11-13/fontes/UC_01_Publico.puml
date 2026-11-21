@@ -1,0 +1,29 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam ArrowColor #555555
+skinparam nodesep 42
+skinparam ranksep 62
+skinparam padding 6
+title Casos de uso — Aluno / visitante
+left to right direction
+actor "Aluno / visitante" as A
+rectangle "VITTAL Inventaris" {
+  usecase "Consultar laboratórios e estações" as U0 <<existente>>
+  usecase "Registrar chamado" as U1 <<existente>>
+  usecase "Consultar chamado por protocolo" as U2 <<existente>>
+}
+A -- U0
+A -- U1
+A -- U2
+legend bottom left
+Aluno/visitante não é perfil persistido. Consulta por protocolo não libera histórico técnico completo.
+«existente» = capacidade observada; «previsto» = comportamento aprovado ainda a entregar.
+A presença no diagrama não certifica cobertura uniforme dos guards ou testes.
+endlegend
+
+footer VITTAL Inventaris | desenho 6.7 | versão 2026-11-13 | revisão independente pendente
+@enduml

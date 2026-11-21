@@ -1,0 +1,147 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam ArrowColor #555555
+skinparam nodesep 42
+skinparam ranksep 62
+skinparam padding 6
+hide circle
+title DER — evidência de acompanhamento e conclusão
+left to right direction
+skinparam linetype polyline
+entity "os_evidencia" as os_evidencia <<prevista>> #FFF0D9 {
+  id : INT [NN] <<PK>>
+  atendimento_id : INT [NN] <<FK>>
+  id_gabinete : INT [NN] <<FK>>
+  coleta_id : INT [NN] <<FK>>
+  configuracao_comparada_id : INT [NN] <<FK>>
+  componentes_relacionados : JSONB [NN]
+  componentes_detectados : JSONB [NN]
+  versao_comparacao : INT [NN]
+  vinculada_em : TIMESTAMPTZ [NN]
+}
+entity "os_atendimento" as os_atendimento <<prevista>> #FFF0D9 {
+  id : INT [NN] <<PK>>
+  os_id : INT [NN] <<FK>>
+  alvo_tipo : VARCHAR(40) [NN]
+  id_gabinete : INT [?] <<FK>>
+  id_monitor : INT [?] <<FK>>
+  id_estacao : INT [?] <<FK>>
+  id_laboratorio : INT [?] <<FK>>
+  registrado_em : TIMESTAMPTZ [NN]
+  contexto : JSONB [NN]
+  comportamento_exigido : VARCHAR(16) [NN]
+  configuracao_referencia_id : INT [?] <<FK>>
+  coleta_origem_divergencia_id : INT [?] <<FK>>
+  acoes : JSONB [NN]
+  resultado_codigo : VARCHAR(24) [?]
+  resultado_relato : TEXT [?]
+  responsavel_id : INT [?] <<FK>>
+  atendido_em : TIMESTAMPTZ [?]
+  intervencao_em : TIMESTAMPTZ [?]
+  concluido_em : TIMESTAMPTZ [?]
+  coleta_conclusao_id : INT [?] <<FK>>
+  decisao_conclusao_em : TIMESTAMPTZ [?]
+  fonte_modelo_proposto : TEXT [?]
+  fonte_watts_propostos : INT [?]
+  fonte_bivolt_proposto : BOOLEAN [?]
+  fonte_antes : JSONB [?]
+  fonte_depois : JSONB [?]
+}
+entity "coleta" as coleta <<ORM parcial; fluxo previsto>> #EAF1FA {
+  id : INT [NN] <<PK>>
+  id_coleta : TEXT [NN]
+  conteudo_hash : VARCHAR(64) [NN]
+  patrimonio : VARCHAR(80) [?]
+  versao_formato : INT [?]
+  coletado_em : TIMESTAMPTZ [?]
+  recebido_em : TIMESTAMPTZ [NN]
+  origem : VARCHAR(16) [?]
+  perfil : VARCHAR(16) [?]
+  valida : BOOLEAN [NN]
+  processamento : VARCHAR(24) [NN]
+  processada_em : TIMESTAMPTZ [?]
+  relatorio : JSONB [?]
+  erros_validacao : JSONB [?]
+  id_gabinete : INT [?] <<FK>>
+  solicitacao_id : INT [?] <<FK>>
+  versao_comparacao : INT [?]
+  assinatura_controlada : VARCHAR(64) [?]
+  cpu_nucleos : INT [?]
+  cpu_threads : INT [?]
+  cpu_arquitetura : TEXT [?]
+  placa_slots_totais : INT [?]
+  kernel_versao : TEXT [?]
+  boot_modo : TEXT [?]
+  secure_boot_estado : VARCHAR(16) [?]
+  aplicacao_automatica : JSONB [?]
+  revisao_estado : VARCHAR(16) [?]
+  revisao_criada_em : TIMESTAMPTZ [?]
+  configuracao_referencia_id : INT [?] <<FK>>
+  proposta_controlada : JSONB [?]
+  componentes_diferentes : JSONB [?]
+  coleta_relevante_conferida_id : INT [?] <<FK>>
+  revisao_conferida_por_id : INT [?] <<FK>>
+  revisao_conferida_em : TIMESTAMPTZ [?]
+  revisao_decidida_por_id : INT [?] <<FK>>
+  revisao_decidida_em : TIMESTAMPTZ [?]
+  revisao_motivo : TEXT [?]
+  configuracao_resultante_id : INT [?] <<FK>>
+  revisao_ultrapassada_em : TIMESTAMPTZ [?]
+  ajustes_observados_na_decisao : JSONB [?]
+  associacao_estado : VARCHAR(24) [?]
+  associacao_contexto : JSONB [?]
+  associacao_definida_por_id : INT [?] <<FK>>
+  associacao_definida_em : TIMESTAMPTZ [?]
+  associacao_motivo : TEXT [?]
+}
+entity "configuracao_gabinete" as configuracao_gabinete <<ORM parcial; fluxo previsto>> #EAF1FA {
+  id : INT [NN] <<PK>>
+  id_gabinete : INT [NN] <<FK>>
+  numero : INT [NN]
+  coleta_origem_id : INT [NN] <<FK>>
+  confirmada_por_id : INT [NN] <<FK>>
+  confirmada_em : TIMESTAMPTZ [NN]
+  cpu_fabricante : TEXT [NN]
+  cpu_modelo : TEXT [NN]
+  placa_fabricante : TEXT [NN]
+  placa_modelo : TEXT [NN]
+  bios_fabricante : TEXT [NN]
+  bios_versao : TEXT [NN]
+  bios_data : DATE [NN]
+  so_identificador : TEXT [NN]
+  so_versao : TEXT [NN]
+  ram : JSONB [NN]
+  discos : JSONB [NN]
+  cpu_coleta_base_id : INT [NN] <<FK>>
+  placa_coleta_base_id : INT [NN] <<FK>>
+}
+configuracao_gabinete "0..1" <-- "0..*" coleta : configuracao_referencia_id
+configuracao_gabinete "0..1" <-- "0..*" coleta : configuracao_resultante_id
+coleta "0..1" <-- "0..*" coleta : coleta_relevante_conferida_id
+coleta "1" <-- "0..1" configuracao_gabinete : coleta_origem_id
+coleta "1" <-- "0..*" configuracao_gabinete : cpu_coleta_base_id
+coleta "1" <-- "0..*" configuracao_gabinete : placa_coleta_base_id
+configuracao_gabinete "0..1" <-- "0..*" os_atendimento : configuracao_referencia_id
+coleta "0..1" <-- "0..*" os_atendimento : coleta_origem_divergencia_id
+coleta "0..1" <-- "0..*" os_atendimento : coleta_conclusao_id
+os_atendimento "1" <-- "0..*" os_evidencia : atendimento_id
+coleta "1" <-- "0..*" os_evidencia : coleta_id
+configuracao_gabinete "1" <-- "0..*" os_evidencia : configuracao_comparada_id
+os_atendimento --> os_evidencia : conclusão: (id, coleta_conclusao_id)
+
+legend bottom left
+Modelo de destino aceito; não é inspeção do banco instalado.
+Cinza: estrutura existente a adaptar. Azul: ORM parcial presente; fluxo previsto.
+Laranja: tabela prevista. Branco: estrutura existente reaproveitada.
+PK/FK = chaves; ? = SQL NULL permitido; NN = NOT NULL.
+FKs compostas e condições de estado: ver matriz de relações e recorte de integridade.
+JSONB guarda composição/fatos; elementos JSONB não têm FK declarativa.
+Cada linha representa um papel de FK; cardinalidade por papel, não total da tabela.
+endlegend
+
+footer VITTAL Inventaris | desenho 6.7 | versão 2026-11-13 | revisão independente pendente
+@enduml

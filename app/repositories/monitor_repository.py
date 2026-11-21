@@ -1,4 +1,7 @@
-from app.domain.models import Monitor
+from sqlalchemy import select, update
+
+from app.domain.enums import OperationalStatus
+from app.domain.models import Monitor, MonitorAllocation, Workstation
 from app.extensions import db
 from app.transactions import rollback_preserving_error
 
@@ -25,6 +28,22 @@ class MonitorRepository:
     def save(self, monitor: Monitor) -> Monitor:
         db.session.add(monitor)
         return self.commit(monitor)
+
+    def set_unassigned_status_if_operating(self, monitor_id: int, status: OperationalStatus) -> bool:
+        """Reject stale status updates when the monitor remains allocated."""
+        has_open_history = select(MonitorAllocation.id).where(
+            MonitorAllocation.monitor_id == monitor_id,
+            MonitorAllocation.end_at.is_(None),
+        ).exists()
+        has_binding = select(Workstation.id).where(Workstation.current_monitor_id == monitor_id).exists()
+        result = db.session.execute(
+            update(Monitor).where(
+                Monitor.id == monitor_id,
+                Monitor.operational_status == OperationalStatus.EM_FUNCIONAMENTO,
+                ~has_open_history, ~has_binding,
+            ).values(operational_status=status).execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
 
     def commit(self, monitor: Monitor | None = None):
         try:

@@ -1,5 +1,10 @@
 from app.domain.enums import PerfilUsuario
 
+
+def can_manage_registrations(user) -> bool:
+    """Only an active authenticated technician can operate registration requests."""
+    return bool(user and user.is_authenticated and user.ativo and user.perfil==PerfilUsuario.TECNICO)
+
 PERFIS_CRIAVEIS_POR_COORDENADOR = (
     PerfilUsuario.PROFESSOR,
     PerfilUsuario.TECNICO,
@@ -90,7 +95,7 @@ def can_view_problem_types(usuario) -> bool:
 
 def can_manage_problem_types(usuario) -> bool:
     """Problem type maintenance is restricted to technical and coordination roles."""
-    return usuario_tem_perfil(usuario, PerfilUsuario.TECNICO, PerfilUsuario.COORDENADOR)
+    return bool(usuario and usuario.ativo and usuario_tem_perfil(usuario, PerfilUsuario.TECNICO, PerfilUsuario.COORDENADOR))
 
 
 def can_view_tickets(usuario) -> bool:
@@ -101,6 +106,11 @@ def can_view_tickets(usuario) -> bool:
 def can_assign_tickets(usuario) -> bool:
     """Technicians start the operational handling by assuming a ticket."""
     return usuario_tem_perfil(usuario, PerfilUsuario.TECNICO)
+
+
+def can_resolve_tickets(user) -> bool:
+    """Technical resolution belongs to active technicians, not administration."""
+    return bool(user and user.is_authenticated and user.ativo and user.perfil == PerfilUsuario.TECNICO)
 
 
 def can_change_ticket_status_manually(usuario) -> bool:
@@ -115,7 +125,7 @@ def can_view_service_orders(usuario) -> bool:
 
 def can_manage_service_orders(usuario) -> bool:
     """Only technicians execute service orders in the operational flow."""
-    return usuario_tem_perfil(usuario, PerfilUsuario.TECNICO)
+    return bool(usuario and usuario.ativo and usuario_tem_perfil(usuario, PerfilUsuario.TECNICO))
 
 
 def perfis_criaveis_por(usuario) -> tuple[PerfilUsuario, ...]:

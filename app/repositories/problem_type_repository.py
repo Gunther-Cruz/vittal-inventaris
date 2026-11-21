@@ -1,6 +1,7 @@
 from app.domain.enums import ProblemScope
 from app.domain.models import ProblemType
 from app.extensions import db
+from sqlalchemy import select
 
 
 class ProblemTypeRepository:
@@ -8,6 +9,13 @@ class ProblemTypeRepository:
 
     def find_by_id(self, problem_type_id: int) -> ProblemType | None:
         return db.session.get(ProblemType, problem_type_id)
+
+    def find_current_by_id(self, identity: int) -> ProblemType | None:
+        return db.session.get(ProblemType, identity, populate_existing=True)
+
+    def save_all(self, rows):
+        db.session.add_all(rows)
+        self.commit()
 
     def find_by_code(self, code: int) -> ProblemType | None:
         return ProblemType.query.filter_by(code=code).first()

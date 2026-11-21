@@ -16,7 +16,7 @@ class Monitor(ITAssetMixin, db.Model):
         nullable=True,
     )
 
-    allocations = db.relationship("MonitorAllocation", back_populates="monitor")
+    allocations = db.relationship("MonitorAllocation", back_populates="monitor", passive_deletes="all")
 
     def __repr__(self) -> str:
         return (

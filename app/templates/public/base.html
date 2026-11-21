@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='public.css') }}">
+{% endblock %}
+
+{% block header %}
+<a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+<header class="public-header">
+  <nav class="public-container public-nav" aria-label="Navegação principal">
+    <a class="public-brand" href="{{ url_for('public.home') }}">VITTAL Inventaris</a>
+    <div class="public-nav-links">
+      <a href="{{ url_for('public_tickets.lookup_ticket_form') }}">Consultar protocolo</a>
+      {% if current_user.is_authenticated %}
+        <a href="{{ url_for('auth.perfil') }}">Minha conta</a>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}">Entrar</a>
+      {% endif %}
+    </div>
+  </nav>
+</header>
+{% endblock %}
+
+{% block content %}
+<div class="public-container public-content" id="conteudo" tabindex="-1">
+  {% block public_content %}{% endblock %}
+</div>
+{% endblock %}

@@ -1,32 +1,37 @@
-{% extends "base.html" %}
+{% extends "public/form_base.html" %}
 
-{% block title %}Chamado {{ ticket.protocol }} - VITTAL Inventaris{% endblock %}
+{% block title %}Chamado {{ protocol }} | VITTAL Inventaris{% endblock %}
 
-{% block content %}
-<h1>Chamado {{ ticket.protocol }}</h1>
+{% block head %}
+  {{ super() }}
+  <script src="{{ url_for('static', filename='public_protocol.js') }}" defer></script>
+{% endblock %}
 
-<section aria-label="Ticket summary">
-  <p>Status: {{ ticket.status.value }}</p>
-  <p>Escopo: {{ ticket.scope.value }}</p>
-  <p>Solicitante: {{ ticket.requester_name }}</p>
-  <p>Email: {{ ticket.requester_email }}</p>
-  <p>Aberto em: {{ ticket.created_at }}</p>
-  {% if ticket.laboratory %}
-    <p>Laboratorio: {{ ticket.laboratory.code }} - {{ ticket.laboratory.name }}</p>
-  {% endif %}
-  {% if ticket.workstation %}
-    <p>Estacao: {{ ticket.workstation.code }}</p>
-  {% endif %}
-  {% if ticket.computer_case %}
-    <p>Gabinete: {{ ticket.computer_case.asset_tag }}</p>
-  {% endif %}
-  {% if ticket.monitor %}
-    <p>Monitor: {{ ticket.monitor.asset_tag }}</p>
-  {% endif %}
-  <p>Descricao: {{ ticket.description }}</p>
+{% block public_content %}
+{% set statuses = {'ABERTO': 'Aberto', 'EM_ATENDIMENTO': 'Em atendimento', 'RESOLVIDO': 'Resolvido', 'CANCELADO': 'Cancelado'} %}
+<header class="page-heading">
+  <h1>Chamado registrado</h1>
+  <p>Guarde o protocolo para consultar o andamento.</p>
+</header>
+
+<section class="public-panel" aria-label="Protocolo e andamento">
+  <div class="public-field">
+    <label for="ticket-protocol">Número do protocolo</label>
+    <div class="public-copy">
+      <input class="public-protocol" id="ticket-protocol" value="{{ protocol }}" readonly aria-describedby="protocol-copy-help">
+      <button class="primary-action" id="copy-protocol" type="button" hidden>Copiar protocolo</button>
+    </div>
+    <p class="public-field-hint" id="protocol-copy-help">Você também pode selecionar o número e copiá-lo manualmente.</p>
+    <p class="public-copy-result" id="protocol-copy-result" role="status"></p>
+  </div>
+  <dl class="public-facts">
+    <div><dt>Situação</dt><dd class="public-status">{{ statuses.get(status, status) }}</dd></div>
+    <div><dt>Data de abertura</dt><dd><time datetime="{{ opened_on.isoformat() }}">{{ opened_on.strftime('%d/%m/%Y') }}</time></dd></div>
+  </dl>
 </section>
 
-<p>Guarde este protocolo para consultar o andamento do chamado.</p>
-<p><a href="{{ url_for('public_tickets.lookup_ticket_form') }}">Consultar outro chamado</a></p>
-<p><a href="{{ url_for('public.home') }}">Voltar ao inicio</a></p>
+<div class="public-form-actions">
+  <a class="primary-action" href="{{ url_for('public_tickets.lookup_ticket_form') }}">Consultar chamado por protocolo</a>
+  <a href="{{ url_for('public.home') }}">Voltar aos laboratórios</a>
+</div>
 {% endblock %}

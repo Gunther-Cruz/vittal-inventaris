@@ -1,15 +1,32 @@
-{% extends "base.html" %}
+{% extends "internal/work.html" %}
+{% from "internal/_inventory.html" import asset_status %}
 
-{% block title %}Edit monitor - {{ monitor.asset_tag }}{% endblock %}
+{% block title %}Editar monitor - {{ monitor.asset_tag }}{% endblock %}
 
 {% block content %}
-<h1>Edit monitor - {{ monitor.asset_tag }}</h1>
+{% set data = form_data if form_data is defined and form_data else {} %}
+{% set errors = field_errors if field_errors is defined and field_errors else {} %}
+<h1>Editar monitor - {{ monitor.asset_tag }}</h1>
 
-<form method="post" action="{{ url_for('monitors.update_monitor', monitor_id=monitor.id) }}">
+<p>Depois do cadastro, apenas o modelo pode ser corrigido. Os demais dados abaixo são só para consulta: reparos são feitos na ordem de serviço e a substituição do monitor, pela movimentação.</p>
+
+<dl class="internal-facts">
+  <div><dt>Patrimônio</dt><dd>{{ monitor.asset_tag }}</dd></div>
+  <div><dt>Número de série</dt><dd>{{ monitor.serial_number or '—' }}</dd></div>
+  <div><dt>Fabricante</dt><dd>{{ monitor.manufacturer }}</dd></div>
+  <div><dt>Tamanho da tela (pol.)</dt><dd>{{ monitor.screen_size_inches if monitor.screen_size_inches is not none else '—' }}</dd></div>
+  <div><dt>Conexão de vídeo</dt><dd>{{ monitor.display_connection.value if monitor.display_connection else 'Não informada' }}</dd></div>
+  <div><dt>Situação</dt><dd>{{ asset_status(monitor.operational_status.value) }}</dd></div>
+  <div><dt>Observações</dt><dd>{{ monitor.notes or '—' }}</dd></div>
+</dl>
+
+<form class="work-form" method="post" action="{{ url_for('monitors.update_monitor', monitor_id=monitor.id) }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  {% include "monitors/_form.html" %}
-  <button type="submit">Update monitor</button>
+  <label for="model">Modelo</label>
+  <input id="model" name="model" type="text" maxlength="120" value="{{ data.get('model', monitor.model) }}" required{% if errors.model %} aria-invalid="true" aria-describedby="model-error"{% endif %}>
+  {% if errors.model %}<p class="work-error-text" id="model-error" role="alert">{{ errors.model }}</p>{% endif %}
+  <button class="internal-button" type="submit">Salvar modelo</button>
 </form>
 
-<p><a href="{{ url_for('monitors.show_monitor', monitor_id=monitor.id) }}">Back to details</a></p>
+<p><a href="{{ url_for('monitors.show_monitor', monitor_id=monitor.id) }}">Voltar à ficha</a></p>
 {% endblock %}

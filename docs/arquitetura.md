@@ -2,19 +2,40 @@
 
 O VITTAL Inventaris segue uma arquitetura de monolito modular em camadas.
 
-## Estado da arquitetura em 2026-10-22
+Atualizacao em 2026-10-28: GLPI foi retirado da integracao planejada pelo
+responsavel; ver [decisao e desenho historico](decisoes-glpi.md). As mencoes
+condicionais a GLPI nas secoes abaixo preservam o planejamento anterior e nao
+autorizam implementacao. A camada integrations pode permanecer como estrutura
+existente, sem integracao real; esta revisao nao altera codigo ou persistencia.
+
+## Leitura vigente em 2026-10-26
+
+Ver o [indice documental](README.md), o [catalogo de decisoes](decisoes-vigentes.md)
+e a [matriz de rastreabilidade](estado-e-rastreabilidade.md). A estrutura e um
+monolito em camadas, organizado principalmente por responsabilidades tecnicas,
+nao modulos de negocio independentes. Nao se declara DDD completo, Clean
+Architecture pura, arquitetura hexagonal ou API REST completa. Rotas HTTP e
+templates nao bastam para caracterizar uma API REST.
+
+Separacao de responsabilidades, Service Layer, repositories, app factory,
+blueprints e autorizacao centralizada sao mecanismos concretos. Nao se afirma
+aderencia integral a SOLID, ausencia de acoplamento ou desempenho medido.
+
+## Contexto da qualificacao de 2026-10-22
 
 Este documento combina principios vigentes e planejamento inicial. Bootstrap,
 persistencia e varios modulos ja existem; as secoes de fases futuras nao devem
 ser lidas como tarefas ainda pendentes. O processo de desenvolvimento e o direcionamento
 atual estao em [processo-desenvolvimento.md](processo-desenvolvimento.md).
 
-GLPI permanece em avaliacao: as regras abaixo valem se a integracao for adotada.
+Na avaliacao anterior, as regras abaixo condicionavam a eventual integracao GLPI;
+essa adocao foi retirada em 2026-10-28, conforme a nota de vigencia acima.
 O monolito observado inclui `commands/` (entrada CLI), `security/` (autorizacao)
 e `extensions.py` (extensoes Flask), alem das camadas originalmente listadas.
-Ha uma divergencia a revisar: o principio de dominio independente de Flask versus
-models vinculados a Flask-SQLAlchemy/Flask-Login e services usando db.session.
-Essa observacao nao altera a arquitetura nem autoriza reescrita do dominio.
+A declaracao antiga de dominio independente de Flask foi qualificada nesta
+consolidacao: models combinam dominio e ORM, Usuario oferece o contrato do
+Flask-Login e alguns services usam db.session. Isso descreve a escolha pragmatica
+registrada no Bloco 1; nao autoriza reescrita nem certifica todas as dependencias.
 
 O sistema sera implementado como uma aplicacao web Flask, com PostgreSQL como fonte de verdade para os dados do dominio. O GLPI sera tratado apenas como subsistema integrado de apoio, sem assumir o papel de base principal do VITTAL.
 
@@ -127,7 +148,10 @@ Ela deve conter:
 - enums;
 - estruturas de apoio do dominio.
 
-O dominio nao deve depender de Flask, Dash ou GLPI.
+Os models atuais dependem do Flask-SQLAlchemy por app.extensions; nao sao
+entidades puras independentes do framework. O dominio nao deve conter fluxo
+HTTP, templates, dashboards ou chamadas externas ao GLPI. Independencia total
+do ORM nao e uma propriedade da implementacao atual nem tarefa aprovada.
 
 ### Repositories
 
@@ -141,6 +165,36 @@ Repositories devem concentrar:
 - uso do ORM.
 
 Services nao devem depender de SQL bruto ou de detalhes de driver.
+
+### Fronteiras e limites atuais
+
+O fluxo principal e controller/command -> service -> repository -> ORM/banco.
+Models/enums participam como representacao dos dados; nao constituem uma etapa
+HTTP independente. Controllers cuidam tambem da sessao web; commands oferecem
+entrada CLI para bootstrap administrativo e seed, sem duplicar regras.
+
+security/permissions.py centraliza politicas; security/decorators.py aplica
+protecao as views. extensions.py permite init_app sem instancia Flask global
+rigida. Esses modulos sao suporte transversal, nao novos subsistemas distribuidos.
+
+O acesso ao banco e sincrono. Repositories ainda confirmam transacoes; alguns
+services coordenam alteracoes pela mesma Session. app/transactions.py protege
+oito caminhos delimitados, nao todo caso de uso. O complemento TrackedSession
+do P1 B esta no working tree, com testes DEV e QA independente pendente.
+Nao compor arbitrariamente services que confirmam internamente. Coordenacao
+uniforme/Unit of Work foi adiada; ver catalogo de decisoes.
+
+Complemento do pacote 3 (2026-10-27): as duas atribuicoes de ativos tambem usam
+a admissao do P1 B, totalizando dez caminhos delimitados. Vinculo, status e
+historico continuam na mesma Session e no unico commit final do repository.
+O service traduz apenas SQLSTATE 23505 dos indices conhecidos de alocacao e
+vinculo atual em ValueError controlado; outros erros conservam seu diagnostico.
+Os quatro indices parciais sao a arbitragem de duplicidades da opcao A, sem
+FOR UPDATE ou controle otimista. Desvinculo antigo sobreposto a nova vinculacao
+permanece limite reproduzido para triagem, nao garantia encerrada pelos indices.
+
+A separacao de InventoryService deve ser avaliada por responsabilidades e
+mudancas concretas, nao so por tamanho. Nao ha refatoracao aprovada nesta etapa.
 
 ### Integrations
 
@@ -188,7 +242,10 @@ O fluxo correto para dados do dominio e:
 
 O GLPI nao deve ser requisito para que o PostgreSQL funcione, nem para que o VITTAL execute seus fluxos principais.
 
-## Implicacoes para as proximas tarefas
+## Registro historico: implicacoes para o bootstrap
+
+As orientacoes abaixo pertencem ao planejamento inicial, ja materializado.
+Nao representam a proxima tarefa; consultar backlog e rastreabilidade.
 
 Na fase inicial do backend:
 

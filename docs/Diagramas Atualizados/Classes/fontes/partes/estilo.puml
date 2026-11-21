@@ -1,0 +1,14 @@
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 22
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam nodesep 35
+skinparam ranksep 50
+skinparam class {
+  BackgroundColor #F8F8F8
+  BorderColor #555555
+}
+hide empty members

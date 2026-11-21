@@ -1,24 +1,16 @@
-{% extends "base.html" %}
+{% extends "internal/work.html" %}
 
-{% block title %}Novo usuario - VITTAL Inventaris{% endblock %}
+{% block title %}Novo usuário - VITTAL Inventaris{% endblock %}
 
 {% block content %}
-<h1>Novo usuario</h1>
-<section aria-label="QA shortcuts">
-  <h2>QA shortcuts</h2>
-  <p>Allowed persisted profiles: PROFESSOR, TECNICO, COORDENADOR.</p>
-  <p>ALUNO is intentionally not offered because students are not persisted as system users.</p>
-  <p>Use an email outside @ifrs.edu.br to validate institutional email rejection.</p>
-  <a href="{{ url_for('usuarios.listar_usuarios') }}">Back to users</a>
-</section>
-
-<form method="post" action="{{ url_for('usuarios.criar_usuario') }}">
+<h1>Novo usuário</h1>
+<form class="work-form" method="post" action="{{ url_for('usuarios.criar_usuario') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
   <label for="nome">Nome</label>
   <input id="nome" name="nome" type="text" autocomplete="name" required>
 
-  <label for="email">Email</label>
+  <label for="email">E-mail institucional</label>
   <input id="email" name="email" type="email" autocomplete="email" required>
 
   <label for="perfil">Perfil</label>
@@ -31,6 +23,7 @@
   <label for="senha">Senha inicial</label>
   <input id="senha" name="senha" type="password" autocomplete="new-password" required>
 
-  <button type="submit">Criar usuario</button>
+  <button class="internal-button" type="submit">Criar usuário</button>
 </form>
+<p><a href="{{ url_for('usuarios.listar_usuarios') }}">Voltar aos usuários</a></p>
 {% endblock %}

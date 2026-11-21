@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title desc">
+  <title id="title">Arquitetura estrutural do VITTAL Inventaris</title>
+  <desc id="desc">Diagrama 16 por 9 de uma aplicação Flask em monólito modular. Atores acessam a apresentação no navegador, que envia requisições aos controllers, services, repositories e SQLAlchemy até o PostgreSQL. Domínio e segurança dão suporte transversal. Google institucional, importação JSON e CLI administrativa são entradas complementares.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1 1 11 6 1 11" fill="none" stroke="#344c5a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="thinArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M1 1 9 5 1 9" fill="none" stroke="#70828b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      text { font-family: 'Segoe UI', Arial, sans-serif; fill: #18313d; }
+      .title { font-size: 53px; font-weight: 750; }
+      .subtitle { font-size: 23px; fill: #50656e; }
+      .app-title { font-size: 32px; font-weight: 750; }
+      .app-sub { font-size: 21px; font-weight: 650; fill: #366373; }
+      .card-title { font-size: 27px; font-weight: 750; }
+      .card-copy { font-size: 22px; fill: #38515c; }
+      .small { font-size: 20px; fill: #46606a; }
+      .actor { font-size: 20px; font-weight: 650; }
+      .pill-title { font-size: 24px; font-weight: 700; }
+      .flow { fill: none; stroke: #344c5a; stroke-width: 4; marker-end: url(#arrow); }
+      .assist { fill: none; stroke: #70828b; stroke-width: 2.5; stroke-dasharray: 8 8; marker-end: url(#thinArrow); }
+    </style>
+  </defs>
+
+  <rect width="1920" height="1080" fill="#f5f7f7"/>
+  <rect x="0" y="0" width="1920" height="12" fill="#087e80"/>
+  <text x="62" y="73" class="title">VITTAL Inventaris</text>
+  <text x="63" y="112" class="subtitle">Arquitetura estrutural da solução</text>
+  <path d="M62 136 H1858" stroke="#d5dfe1" stroke-width="2"/>
+
+  <!-- Actors and the browser are intentionally outside the application boundary. -->
+  <rect x="54" y="194" width="226" height="615" rx="12" fill="#ffffff" stroke="#b9cbd0" stroke-width="2"/>
+  <text x="82" y="241" class="card-title">Atores</text>
+  <path d="M78 257 H256" stroke="#e0e8e9" stroke-width="2"/>
+  <g fill="none" stroke="#087e80" stroke-width="4" stroke-linecap="round">
+    <circle cx="101" cy="317" r="15"/><path d="M70 365 Q70 339 101 339 Q132 339 132 365"/>
+    <circle cx="101" cy="430" r="15"/><path d="M70 478 Q70 452 101 452 Q132 452 132 478"/>
+    <circle cx="101" cy="543" r="15"/><path d="M70 591 Q70 565 101 565 Q132 565 132 591"/>
+    <circle cx="101" cy="656" r="15"/><path d="M70 704 Q70 678 101 678 Q132 678 132 704"/>
+  </g>
+  <text x="143" y="344" class="actor"><tspan x="143">Aluno /</tspan><tspan x="143" dy="25">visitante</tspan></text>
+  <text x="143" y="459" class="actor">Professor</text>
+  <text x="143" y="572" class="actor">Técnico</text>
+  <text x="143" y="685" class="actor">Coordenador</text>
+  <path d="M78 738 H256" stroke="#e0e8e9" stroke-width="2"/>
+  <text x="78" y="771" class="small">Aluno: sem conta</text>
+  <path d="M280 491 H332" class="flow"/>
+
+  <!-- All inner modules share the same Flask application boundary. -->
+  <rect x="324" y="164" width="1252" height="756" rx="16" fill="#ffffff" stroke="#087e80" stroke-width="3"/>
+  <rect x="325" y="165" width="1250" height="78" rx="14" fill="#e6f3f1"/>
+  <path d="M325 229 H1575" stroke="#c3dedb" stroke-width="2"/>
+  <circle cx="359" cy="203" r="15" fill="#087e80"/>
+  <circle cx="376" cy="203" r="15" fill="#dd745c"/>
+  <circle cx="393" cy="203" r="15" fill="#e8b752"/>
+  <text x="426" y="199" class="app-title">VITTAL Inventaris</text>
+  <text x="426" y="223" class="app-sub">Monólito modular em camadas — Python + Flask</text>
+
+  <!-- Presentation -->
+  <rect x="350" y="285" width="232" height="365" rx="10" fill="#f5fbfa" stroke="#9ccbc5" stroke-width="2"/>
+  <rect x="368" y="303" width="43" height="35" rx="4" fill="none" stroke="#087e80" stroke-width="3"/>
+  <path d="M369 314 H410 M376 309 H379 M384 309 H387" stroke="#087e80" stroke-width="2"/>
+  <text x="423" y="331" style="font-size:23px;font-weight:750">Apresentação</text>
+  <text x="370" y="370" style="font-size:18px">Flask Templates / Jinja</text>
+  <text x="370" y="394" style="font-size:18px">HTML / CSS / JavaScript</text>
+  <path d="M368 409 H564" stroke="#d2e4e1" stroke-width="2"/>
+  <circle cx="383" cy="439" r="11" fill="#d5ece8"/>
+  <text x="406" y="446" style="font-size:21px;font-weight:700">Área pública</text>
+  <text x="370" y="475" style="font-size:18px">Laboratórios / estações</text>
+  <text x="370" y="499" style="font-size:18px">e chamados</text>
+  <path d="M368 513 H564" stroke="#d2e4e1" stroke-width="2"/>
+  <circle cx="383" cy="541" r="11" fill="#d5ece8"/>
+  <text x="406" y="548" style="font-size:20px;font-weight:700">Área autenticada</text>
+  <text x="370" y="574" style="font-size:17px">Operação conforme perfil</text>
+  <path d="M368 585 H564" stroke="#d2e4e1" stroke-width="2"/>
+  <circle cx="383" cy="611" r="11" fill="#d5ece8"/>
+  <text x="406" y="618" style="font-size:20px;font-weight:700">Dashboards</text>
+  <text x="370" y="639" style="font-size:16px">Dash / Plotly · por permissão</text>
+
+  <!-- Controllers -->
+  <rect x="629" y="285" width="225" height="354" rx="10" fill="#f3f7fb" stroke="#a6c3d7" stroke-width="2"/>
+  <rect x="648" y="304" width="42" height="34" rx="4" fill="none" stroke="#39729b" stroke-width="3"/>
+  <path d="M649 314 H689 M654 323 H681" stroke="#39729b" stroke-width="2"/>
+  <text x="699" y="331" class="card-title">Controllers</text>
+  <text x="649" y="376" class="small">Blueprints · HTTP</text>
+  <path d="M648 400 H835" stroke="#d8e6ef" stroke-width="2"/>
+  <text x="649" y="444" class="card-copy">Acesso e usuários</text>
+  <text x="649" y="486" class="card-copy">Inventário</text>
+  <text x="649" y="528" class="card-copy">Chamados</text>
+  <text x="649" y="570" class="card-copy">Ordens de serviço</text>
+  <text x="649" y="615" class="small">Entrada / saída</text>
+
+  <!-- Services -->
+  <rect x="901" y="285" width="280" height="354" rx="10" fill="#fff8f1" stroke="#e3bd98" stroke-width="2"/>
+  <circle cx="928" cy="322" r="18" fill="none" stroke="#ba7148" stroke-width="3"/>
+  <path d="M928 310 V334 M917 322 H939" stroke="#ba7148" stroke-width="3"/>
+  <text x="959" y="331" class="card-title">Services</text>
+  <text x="921" y="376" class="small">Casos de uso e regras</text>
+  <path d="M919 400 H1162" stroke="#eddccd" stroke-width="2"/>
+  <text x="922" y="441" class="card-copy">Usuários / autenticação</text>
+  <text x="922" y="483" class="card-copy">Inventário</text>
+  <text x="922" y="525" class="card-copy">Chamados / OSs</text>
+  <text x="922" y="567" style="font-size:20px">Classificação / manutenção</text>
+  <text x="922" y="609" class="card-copy">Históricos / indicadores</text>
+
+  <!-- Repositories and ORM -->
+  <rect x="1227" y="285" width="319" height="354" rx="10" fill="#f7f6fb" stroke="#beb5d3" stroke-width="2"/>
+  <path d="M1249 311 L1268 301 1287 311 1287 332 1268 342 1249 332 Z M1249 311 L1268 322 1287 311 M1268 322 V342" fill="none" stroke="#756295" stroke-width="3" stroke-linejoin="round"/>
+  <text x="1301" y="331" class="card-title">Persistência</text>
+  <text x="1247" y="385" class="card-copy">Repositories</text>
+  <text x="1247" y="432" class="card-copy">SQLAlchemy / ORM</text>
+  <path d="M1247 458 H1525" stroke="#e2ddec" stroke-width="2"/>
+  <text x="1247" y="503" class="small">Consultas e gravação</text>
+  <text x="1247" y="535" class="small">dos dados do VITTAL</text>
+  <text x="1247" y="611" class="small">Acesso síncrono ao banco</text>
+
+  <!-- Primary request flow. -->
+  <path d="M582 465 H624" class="flow"/>
+  <path d="M854 465 H896" class="flow"/>
+  <path d="M1181 465 H1222" class="flow"/>
+  <path d="M1546 465 H1623" class="flow"/>
+
+  <!-- Domain and security support the flow, not an extra request hop. -->
+  <rect x="350" y="669" width="755" height="109" rx="10" fill="#fff9e9" stroke="#dfc983" stroke-width="2"/>
+  <path d="M373 694 L389 686 405 694 405 714 389 723 373 714 Z M373 694 L389 704 405 694 M389 704 V723" fill="none" stroke="#af8e36" stroke-width="2.8"/>
+  <text x="425" y="715" class="card-title">Domínio · models e enums</text>
+  <text x="371" y="746" class="small">Usuários · laboratórios · estações · ativos · chamados · OSs</text>
+  <text x="371" y="763" class="small">Históricos · manutenção · descarte</text>
+  <path d="M748 668 V645" class="assist"/>
+  <path d="M1007 668 V645" class="assist"/>
+
+  <rect x="1132" y="669" width="414" height="109" rx="10" fill="#fdf1ef" stroke="#dcb1aa" stroke-width="2"/>
+  <path d="M1155 699 L1171 690 1187 699 V712 Q1187 724 1171 732 Q1155 724 1155 712 Z" fill="none" stroke="#b45d51" stroke-width="2.8"/>
+  <text x="1200" y="715" class="card-title">Segurança transversal</text>
+  <text x="1152" y="750" class="small">Sessão · CSRF · autorização por perfil</text>
+  <path d="M1355 668 V645" class="assist"/>
+
+  <!-- Other entry points stay inside the monolith and reach use cases. -->
+  <rect x="350" y="807" width="365" height="87" rx="9" fill="#eff6f8" stroke="#bed1d7" stroke-width="2"/>
+  <circle cx="382" cy="841" r="12" fill="none" stroke="#39729b" stroke-width="3"/>
+  <path d="M382 829 V853 M370 841 H394" stroke="#39729b" stroke-width="2"/>
+  <text x="407" y="845" class="pill-title">Google institucional</text>
+  <text x="370" y="876" class="small">→ fluxo de acesso</text>
+
+  <rect x="736" y="807" width="390" height="87" rx="9" fill="#eff6f8" stroke="#bed1d7" stroke-width="2"/>
+  <path d="M758 827 H785 V852 H758 Z M764 834 H779 M764 841 H779" fill="none" stroke="#39729b" stroke-width="2.7"/>
+  <text x="800" y="845" class="pill-title">Importação JSON</text>
+  <text x="757" y="876" class="small">→ caso de uso de inventário</text>
+
+  <rect x="1147" y="807" width="399" height="87" rx="9" fill="#eff6f8" stroke="#bed1d7" stroke-width="2"/>
+  <rect x="1168" y="827" width="29" height="23" rx="2" fill="none" stroke="#39729b" stroke-width="2.7"/>
+  <path d="M1173 835 L1178 839 1173 843 M1182 845 H1190" fill="none" stroke="#39729b" stroke-width="2.5"/>
+  <text x="1211" y="845" class="pill-title">CLI administrativa</text>
+  <text x="1167" y="876" class="small">→ primeiro coordenador</text>
+
+  <!-- The DB and schema tool are external to the application box. -->
+  <rect x="1633" y="337" width="237" height="235" rx="12" fill="#e9f0f6" stroke="#8daec5" stroke-width="2.5"/>
+  <ellipse cx="1751" cy="392" rx="53" ry="20" fill="none" stroke="#39729b" stroke-width="4"/>
+  <path d="M1698 392 V447 Q1698 468 1751 468 Q1804 468 1804 447 V392 M1698 419 Q1698 441 1751 441 Q1804 441 1804 419" fill="none" stroke="#39729b" stroke-width="4"/>
+  <text x="1751" y="521" text-anchor="middle" class="card-title">PostgreSQL</text>
+  <text x="1751" y="551" text-anchor="middle" class="small">Fonte de verdade</text>
+  <rect x="1633" y="615" width="237" height="108" rx="10" fill="#ffffff" stroke="#c6d1d5" stroke-width="2"/>
+  <text x="1751" y="659" text-anchor="middle" class="pill-title">Alembic /</text>
+  <text x="1751" y="687" text-anchor="middle" class="pill-title">Flask-Migrate</text>
+  <text x="1751" y="710" text-anchor="middle" class="small">Evolução do schema</text>
+  <path d="M1751 615 V580" class="assist"/>
+
+  <path d="M62 973 H1858" stroke="#d5dfe1" stroke-width="2"/>
+  <rect x="61" y="1003" width="11" height="11" fill="#087e80"/>
+  <text x="84" y="1016" class="small">Navegador → aplicação → PostgreSQL</text>
+</svg>

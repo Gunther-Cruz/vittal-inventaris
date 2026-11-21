@@ -5,98 +5,14 @@ from app.domain.models import ProblemType
 from app.repositories.problem_type_repository import ProblemTypeRepository
 
 
-INITIAL_PROBLEM_TYPES: tuple[dict[str, object], ...] = (
-    {
-        "code": 1110,
-        "scope": ProblemScope.LABORATORY,
-        "name": "Falha eletrica geral do laboratorio",
-        "description": "Classificacao tecnica para falhas eletricas que afetam o laboratorio como ambiente.",
-    },
-    {
-        "code": 1210,
-        "scope": ProblemScope.LABORATORY,
-        "name": "Indisponibilidade de rede no laboratorio",
-        "description": "Classificacao tecnica para indisponibilidade ou instabilidade de rede geral.",
-    },
-    {
-        "code": 1310,
-        "scope": ProblemScope.LABORATORY,
-        "name": "Reorganizacao de equipamentos",
-        "description": "Classificacao tecnica para reorganizacao fisica ou redistribuicao de equipamentos.",
-    },
-    {
-        "code": 2110,
-        "scope": ProblemScope.WORKSTATION,
-        "name": "Falha no ponto de rede da estacao",
-        "description": "Classificacao tecnica para falhas ligadas ao ponto de rede da estacao.",
-    },
-    {
-        "code": 2210,
-        "scope": ProblemScope.WORKSTATION,
-        "name": "Falha eletrica na estacao",
-        "description": "Classificacao tecnica para falhas eletricas localizadas na estacao.",
-    },
-    {
-        "code": 2330,
-        "scope": ProblemScope.WORKSTATION,
-        "name": "Estacao incompleta ou indisponivel",
-        "description": "Classificacao tecnica para estacoes sem ativo necessario ou sem condicao de uso.",
-    },
-    {
-        "code": 3010,
-        "scope": ProblemScope.COMPUTER_CASE,
-        "name": "Falha de energia do gabinete",
-        "description": "Classificacao tecnica para falhas de energia associadas ao gabinete.",
-    },
-    {
-        "code": 3020,
-        "scope": ProblemScope.COMPUTER_CASE,
-        "name": "Falha de inicializacao",
-        "description": "Classificacao tecnica para gabinete que nao conclui inicializacao.",
-    },
-    {
-        "code": 3110,
-        "scope": ProblemScope.COMPUTER_CASE,
-        "name": "Correcao de sistema operacional",
-        "description": "Classificacao tecnica para manutencoes de sistema operacional.",
-    },
-    {
-        "code": 3210,
-        "scope": ProblemScope.COMPUTER_CASE,
-        "name": "Falha de armazenamento",
-        "description": "Classificacao tecnica para falhas em SSD, HD ou armazenamento do gabinete.",
-    },
-    {
-        "code": 3320,
-        "scope": ProblemScope.COMPUTER_CASE,
-        "name": "Baixo desempenho",
-        "description": "Classificacao tecnica para lentidao ou desempenho insuficiente do gabinete.",
-    },
-    {
-        "code": 4010,
-        "scope": ProblemScope.MONITOR,
-        "name": "Falha de energia do monitor",
-        "description": "Classificacao tecnica para falhas de ligamento ou energia do monitor.",
-    },
-    {
-        "code": 4110,
-        "scope": ProblemScope.MONITOR,
-        "name": "Ausencia de imagem",
-        "description": "Classificacao tecnica para monitor sem exibicao de imagem.",
-    },
-    {
-        "code": 4210,
-        "scope": ProblemScope.MONITOR,
-        "name": "Cabo de video",
-        "description": "Classificacao tecnica para falha, ausencia ou troca de cabo de video.",
-    },
-    {
-        "code": 4310,
-        "scope": ProblemScope.MONITOR,
-        "name": "Resolucao ou escala incorreta",
-        "description": "Classificacao tecnica para ajustes de resolucao, escala ou configuracao de video.",
-    },
-)
+from copy import deepcopy
+from app.domain.enums import PerfilUsuario, ServiceBehavior
+from app.domain.service_rules import SERVICE_CATALOG, RESERVED_CODES, LEGACY_CODES, validate_rules
+from app.services.service_authorization import require_actor
+from app.transactions import atomic_service_operation
+
+INITIAL_PROBLEM_TYPES = tuple({'code': code, 'scope': ProblemScope(scope), 'name': name,
+    'behavior': behavior, 'allowed_actions': deepcopy(actions)} for code,scope,name,behavior,actions in SERVICE_CATALOG)
 
 
 class ProblemTypeService:
@@ -114,22 +30,44 @@ class ProblemTypeService:
     def __init__(self, problem_type_repository: ProblemTypeRepository | None = None) -> None:
         self.problem_type_repository = problem_type_repository or ProblemTypeRepository()
 
-    def create_problem_type(self, data: Mapping[str, object]) -> ProblemType:
+    @atomic_service_operation
+    def create_problem_type(self, data: Mapping[str, object], user=None) -> ProblemType:
+        require_actor(user, (PerfilUsuario.TECNICO, PerfilUsuario.COORDENADOR))
+        code = self._normalize_code(data.get('code'))
+        if code in RESERVED_CODES or code in LEGACY_CODES:
+            raise ValueError('Code is reserved for the service catalogue or historical meanings.')
         problem_type = self._build_problem_type(data)
         self._ensure_code_matches_scope(problem_type.code, problem_type.scope)
         self._ensure_unique_code(problem_type.code)
         return self.problem_type_repository.save(problem_type)
 
-    def update_problem_type(self, problem_type: ProblemType, data: Mapping[str, object]) -> ProblemType:
+    @atomic_service_operation
+    def update_problem_type(self, problem_type: ProblemType, data: Mapping[str, object], user=None) -> ProblemType:
         """Update only descriptive fields so historical statistics keep their original meaning."""
+        require_actor(user, (PerfilUsuario.TECNICO, PerfilUsuario.COORDENADOR))
         self._ensure_stable_fields_were_not_submitted(data)
-        problem_type.name = self._normalize_required_text(data.get("name", ""), "Name is required.")
-        problem_type.description = self._normalize_optional_text(data.get("description", ""))
-        return self.problem_type_repository.commit(problem_type)
+        current = self.problem_type_repository.find_current_by_id(problem_type.id)
+        if current is None:
+            raise ValueError('Service no longer exists.')
+        name = self._normalize_required_text(data.get('name', current.name), 'Name is required.')
+        description = self._normalize_optional_text(data.get('description', current.description))
+        behavior = ServiceBehavior(data.get('behavior', current.behavior))
+        actions = self._actions(data, current.allowed_actions)
+        actions = validate_rules(current.scope, behavior, actions)
+        current.name, current.description = name, description
+        current.behavior, current.allowed_actions = behavior, actions
+        return self.problem_type_repository.commit(current)
 
-    def set_problem_type_status(self, problem_type: ProblemType, active: bool) -> ProblemType:
-        problem_type.active = bool(active)
-        return self.problem_type_repository.commit(problem_type)
+    @atomic_service_operation
+    def set_problem_type_status(self, problem_type: ProblemType, active: bool, user=None) -> ProblemType:
+        require_actor(user, (PerfilUsuario.TECNICO, PerfilUsuario.COORDENADOR))
+        if not isinstance(active, bool):
+            raise ValueError('Active must be boolean.')
+        current = self.problem_type_repository.find_current_by_id(problem_type.id)
+        if current is None:
+            raise ValueError('Service no longer exists.')
+        current.active = active
+        return self.problem_type_repository.commit(current)
 
     def list_problem_types(self, filters: dict | None = None) -> list[ProblemType]:
         normalized_filters = self._normalize_filters(filters or {})
@@ -145,23 +83,52 @@ class ProblemTypeService:
 
         return problem_type
 
+    @atomic_service_operation
     def seed_initial_problem_types(self) -> dict[str, int]:
-        """Create the starter taxonomy without overwriting user-maintained classifications."""
-        created = 0
+        """Trusted CLI entry: reserved numeric identity, never mutable name matching.
+
+        Normal service creation cannot claim these or historical codes. Existing
+        reserved identity+scope rows may be maintained legitimately; validate but
+        never replace their mutable names, activity, behavior or permissions.
+        """
+        candidates = [self._build_problem_type(item) for item in INITIAL_PROBLEM_TYPES]
+        if len({row.code for row in candidates}) != 22 or RESERVED_CODES & LEGACY_CODES:
+            raise ValueError('Catalogue codes must be distinct and not historical.')
+        pending = []
         skipped = 0
-
-        for item in INITIAL_PROBLEM_TYPES:
-            code = self._normalize_code(item["code"])
-            existing = self.problem_type_repository.find_by_code(code)
-            if existing is not None:
-                self._ensure_code_matches_scope(existing.code, existing.scope)
+        for row in candidates:
+            self._ensure_code_matches_scope(row.code, row.scope)
+            existing = self.problem_type_repository.find_by_code(row.code)
+            if existing is None:
+                pending.append(row)
+            else:
+                if existing.scope != row.scope:
+                    raise ValueError(f'Incompatible catalogue collision at code {row.code}.')
+                validate_rules(existing.scope, existing.behavior, existing.allowed_actions)
                 skipped += 1
-                continue
+        self.problem_type_repository.save_all(pending)
+        return {'created': len(pending), 'skipped': skipped}
 
-            self.create_problem_type(item)
-            created += 1
-
-        return {"created": created, "skipped": skipped}
+    @staticmethod
+    def _actions(data, fallback=None):
+        if 'allowed_actions' in data:
+            return data['allowed_actions']
+        if 'action_pairs' in data:
+            values = data.getlist('action_pairs') if hasattr(data, 'getlist') else data['action_pairs']
+            if not isinstance(values, list):
+                raise ValueError('Select explicit action pairs.')
+            result = []
+            for value in values:
+                if value == '':
+                    continue
+                if not isinstance(value, str) or value.count(':') != 1:
+                    raise ValueError('Invalid action pair.')
+                component, action = value.split(':')
+                result.append({'componente': component, 'acao': action})
+            return result
+        if fallback is None:
+            raise ValueError('Select explicit action pairs (an empty array is permitted).')
+        return deepcopy(fallback)
 
     def _build_problem_type(self, data: Mapping[str, object]) -> ProblemType:
         code = self._normalize_code(data.get("code", ""))
@@ -172,6 +139,8 @@ class ProblemTypeService:
             name=self._normalize_required_text(data.get("name", ""), "Name is required."),
             description=self._normalize_optional_text(data.get("description", "")),
             active=True,
+            behavior=ServiceBehavior(data.get('behavior')),
+            allowed_actions=validate_rules(scope, ServiceBehavior(data.get('behavior')), self._actions(data)),
         )
 
     def _normalize_filters(self, filters: dict) -> dict:
@@ -191,7 +160,7 @@ class ProblemTypeService:
 
     @staticmethod
     def _normalize_required_text(value: object, message: str) -> str:
-        normalized = str(value).strip()
+        normalized = str(value).strip() if value is not None else ""
         if not normalized:
             raise ValueError(message)
 
@@ -199,7 +168,7 @@ class ProblemTypeService:
 
     @staticmethod
     def _normalize_optional_text(value: object) -> str | None:
-        normalized = str(value).strip()
+        normalized = str(value).strip() if value is not None else ""
         return normalized or None
 
     @staticmethod
@@ -219,7 +188,7 @@ class ProblemTypeService:
         if isinstance(value, ProblemScope):
             return value
 
-        normalized = str(value).strip().upper()
+        normalized = (str(value).strip() if value is not None else "").upper()
         try:
             return ProblemScope(normalized)
         except ValueError as exc:

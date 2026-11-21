@@ -1,0 +1,24 @@
+@startuml
+top to bottom direction
+!include partes/estilo.puml
+skinparam linetype ortho
+skinparam nodesep 65
+skinparam ranksep 75
+skinparam ArrowFontSize 12
+title Classes de domínio - VITTAL Inventaris
+!include partes/dominio.puml
+Laboratory -[hidden]down- Workstation
+Workstation -[hidden]down- ComputerCaseAllocation
+ComputerCaseAllocation -[hidden]down- MonitorAllocation
+ITAssetMixin -[hidden]down- ComputerCase
+ComputerCase -[hidden]down- Monitor
+Usuario -[hidden]down- Ticket
+Ticket -[hidden]down- TicketHistory
+ProblemType -[hidden]down- ServiceOrder
+ServiceOrder -[hidden]down- AssetDisposal
+AssetDisposal -[hidden]down- MaintenanceRecord
+Laboratory -[hidden]right- ITAssetMixin
+ITAssetMixin -[hidden]right- Usuario
+Usuario -[hidden]right- ProblemType
+!include partes/relacoes-dominio.puml
+@enduml

@@ -1,64 +1,104 @@
-{% extends "base.html" %}
-
-{% block title %}Service order {{ service_order.id }} - VITTAL Inventaris{% endblock %}
-
+{% extends "internal/work.html" %}
+{% from "internal/_inventory.html" import breadcrumb %}
+{% from "internal/_work.html" import work_label, work_status, work_context %}
+{% block title %}OS {{ service_order.id }} | VITTAL Inventaris{% endblock %}
 {% block content %}
-<h1>Service order {{ service_order.id }}</h1>
-
-<section aria-label="Service order detail">
-  <p>Status: {{ service_order.status.value }}</p>
-  <p>Maintenance type: {{ service_order.maintenance_type.value }}</p>
-  <p>Target type: {{ service_order.target_type.value }}</p>
-  <p>Problem type: {{ service_order.problem_type.code }} - {{ service_order.problem_type.name }}</p>
-  <p>Technician: {{ service_order.technician.email }}</p>
-  {% if service_order.ticket %}<p>Ticket: <a href="{{ url_for('tickets.show_ticket', ticket_id=service_order.ticket.id) }}">{{ service_order.ticket.protocol }}</a></p>{% endif %}
-  {% if service_order.laboratory %}<p>Laboratory: {{ service_order.laboratory.code }} - {{ service_order.laboratory.name }}</p>{% endif %}
-  {% if service_order.workstation %}<p>Workstation: {{ service_order.workstation.code }}</p>{% endif %}
-  {% if service_order.computer_case %}<p>Computer case: {{ service_order.computer_case.asset_tag }}</p>{% endif %}
-  {% if service_order.monitor %}<p>Monitor: {{ service_order.monitor.asset_tag }}</p>{% endif %}
-  <p>Diagnosis: {{ service_order.diagnosis or "-" }}</p>
-  <p>Performed service: {{ service_order.performed_service or "-" }}</p>
-  <p>Notes: {{ service_order.notes or "-" }}</p>
-  <p>Opened at: {{ service_order.opened_at }}</p>
-  <p>Closed at: {{ service_order.closed_at or "-" }}</p>
+{% set behavior = service_order.required_behavior.value %}
+{% set editable_order = can_manage and service_order.status.value not in ['FINALIZADA', 'CANCELADA'] %}
+{{ breadcrumb([('Ordens de serviço', url_for('service_orders.list_service_orders'))]) }}
+<div class="internal-heading">
+  <div><h1>OS {{ service_order.id }}</h1><p>{{ service_order.historical_service_label }}</p></div>
+  {{ work_status(service_order.status.value) }}
+</div>
+<section class="internal-panel" aria-labelledby="os-contexto">
+  <h2 id="os-contexto">Contexto da ordem</h2>
+  <dl class="internal-facts">
+    <div><dt>Alvo</dt><dd>{{ work_label(service_order.target_type.value) }} · {{ work_context(service_order, true) }}</dd></div>
+    <div><dt>Comportamento</dt><dd>{{ work_label(behavior) }}</dd></div>
+    <div><dt>Tipo de manutenção</dt><dd>{{ work_label(service_order.maintenance_type.value) if service_order.maintenance_type else 'Aguardando classificação' }}</dd></div>
+    <div><dt>Origem</dt><dd>{{ work_label(service_order.origin.value) }}</dd></div>
+    <div><dt>Técnico</dt><dd>{{ service_order.technician.nome if service_order.technician else 'Sem responsável' }}</dd></div>
+    <div><dt>Chamado</dt><dd>{% if service_order.ticket %}<a href="{{ url_for('tickets.show_ticket', ticket_id=service_order.ticket.id) }}">{{ service_order.ticket.protocol }}</a>{% else %}Sem chamado vinculado{% endif %}</dd></div>
+    <div><dt>Abertura</dt><dd>{{ service_order.opened_at }}</dd></div>
+    {% if service_order.closed_at %}
+      <div><dt>Encerramento</dt><dd>{{ service_order.closed_at }}{% if service_order.closed_by %} · {{ service_order.closed_by.nome }}{% endif %}</dd></div>
+    {% endif %}
+  </dl>
 </section>
+<nav class="internal-section-links" aria-label="Seções da ordem de serviço">
+  {% if editable_order %}<a href="#preparar-os">Preparar OS</a>{% endif %}
+  <a href="#atendimentos">Atendimentos</a>
+  {% if editable_order %}<a href="#concluir-os">Conclusão manual</a>{% endif %}
+  <a href="#historico-os">Registro da ordem</a>
+</nav>
 
-{% if can_manage and service_order.status.value not in ["FINALIZADA", "CANCELADA"] %}
-  <section aria-label="Service order actions">
-    <h2>Actions</h2>
-    <p><a href="{{ url_for('service_orders.edit_service_order', service_order_id=service_order.id) }}">Edit narrative fields</a></p>
-
-    <form method="post" action="{{ url_for('service_orders.change_service_order_status', service_order_id=service_order.id) }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label for="status">Status</label>
-      <select id="status" name="status">
-        <option value="EM_EXECUCAO">EM_EXECUCAO</option>
-        <option value="AGUARDANDO_MANUTENCAO">AGUARDANDO_MANUTENCAO</option>
-      </select>
-      <label for="reason">Reason</label>
-      <input id="reason" name="reason" required>
-      <button type="submit">Change status</button>
+{% if editable_order %}
+<section class="internal-section" id="preparar-os" aria-labelledby="preparar-os-titulo">
+  <h2 id="preparar-os-titulo">Preparar OS</h2>
+  {% if service_order.origin.value == 'COLETA' and not service_order.technician_id %}
+    <form class="work-flow" method="post" action="{{ url_for('service_orders.assume_service_order', service_order_id=service_order.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="internal-button">Assumir esta OS</button>
     </form>
-
-    <form method="post" action="{{ url_for('service_orders.finish_service_order', service_order_id=service_order.id) }}">
+  {% endif %}
+  <details class="internal-disclosure"{% if not service_order.maintenance_type %} open{% endif %}>
+    <summary>Classificar ou corrigir classificação</summary>
+    <form class="work-form" method="post" action="{{ url_for('service_orders.classify_service_order', service_order_id=service_order.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label for="finish_diagnosis">Diagnosis</label>
-      <textarea id="finish_diagnosis" name="diagnosis" required>{{ service_order.diagnosis or "" }}</textarea>
-      <label for="finish_performed_service">Performed service</label>
-      <textarea id="finish_performed_service" name="performed_service" required>{{ service_order.performed_service or "" }}</textarea>
-      <label for="finish_notes">Notes</label>
-      <textarea id="finish_notes" name="notes">{{ service_order.notes or "" }}</textarea>
-      <button type="submit">Finish service order</button>
+      <label>Serviço
+        <select name="problem_type_id" required>
+          <option value="">Selecione o serviço</option>
+          {% for item in available_services %}<option value="{{ item.id }}"{% if item.id == service_order.problem_type_id %} selected{% endif %}>{{ item.code }} · {{ item.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Tipo de manutenção
+        <select name="maintenance_type">
+          <option value="">Sem classificação</option>
+          {% for item in maintenance_types %}<option value="{{ item.value }}"{% if service_order.maintenance_type == item %} selected{% endif %}>{{ work_label(item.value) }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Motivo <input name="reason" required></label>
+      <button class="internal-button">Salvar classificação</button>
     </form>
-
-    <form method="post" action="{{ url_for('service_orders.cancel_service_order', service_order_id=service_order.id) }}">
+  </details>
+  <details class="internal-disclosure">
+    <summary>Alterar situação de trabalho</summary>
+    <form class="work-form" method="post" action="{{ url_for('service_orders.change_service_order_status', service_order_id=service_order.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label for="cancel_reason">Cancel reason</label>
-      <input id="cancel_reason" name="reason" required>
-      <button type="submit">Cancel service order</button>
+      <label>Situação
+        <select name="status">
+          <option value="EM_EXECUCAO">Em execução</option>
+          <option value="AGUARDANDO_MANUTENCAO">Aguardando manutenção</option>
+        </select>
+      </label>
+      <label>Motivo <input name="reason" required></label>
+      <button class="internal-button">Registrar situação</button>
     </form>
-  </section>
+  </details>
+  <p><a href="{{ url_for('service_orders.edit_service_order', service_order_id=service_order.id) }}">Editar diagnóstico, serviço e observações</a></p>
+</section>
 {% endif %}
 
-<p><a href="{{ url_for('service_orders.list_service_orders') }}">Back to service orders</a></p>
+{% if current_user.ativo %}{% include 'service_orders/_attendances.html' %}{% endif %}
+{% if editable_order %}{% include 'service_orders/_completion.html' %}{% endif %}
+
+<section class="internal-section" id="historico-os" aria-labelledby="historico-os-titulo">
+  <h2 id="historico-os-titulo">Registro da ordem</h2>
+  <dl class="internal-facts">
+    <div><dt>Diagnóstico</dt><dd class="work-block">{{ service_order.diagnosis or '—' }}</dd></div>
+    <div><dt>Serviço realizado</dt><dd class="work-block">{{ service_order.performed_service or '—' }}</dd></div>
+    <div><dt>Observações</dt><dd class="work-block">{{ service_order.notes or '—' }}</dd></div>
+    {% if service_order.cancellation_reason %}<div><dt>Motivo do cancelamento</dt><dd>{{ service_order.cancellation_reason }}</dd></div>{% endif %}
+  </dl>
+  <h3>Histórico da classificação</h3>
+  <ol class="work-history">
+    {% for event in classification_history %}
+      <li>{{ event.changed_at }} · {{ event.changed_by.nome }} · {{ event.reason }}<br>
+        {{ event.previous_rules.nome if event.previous_rules else 'Sem classificação' }} → {{ event.new_rules.nome }}
+        {% if event.adjustment_context and 'previous_maintenance_type' in event.adjustment_context and 'new_maintenance_type' in event.adjustment_context %}
+          <div>Tipo de manutenção: {{ work_label(event.adjustment_context.previous_maintenance_type) or 'Sem classificação' }} → {{ work_label(event.adjustment_context.new_maintenance_type) or 'Sem classificação' }}</div>
+        {% endif %}
+      </li>
+    {% else %}<li>Nenhuma alteração de classificação registrada.</li>{% endfor %}
+  </ol>
+</section>
 {% endblock %}

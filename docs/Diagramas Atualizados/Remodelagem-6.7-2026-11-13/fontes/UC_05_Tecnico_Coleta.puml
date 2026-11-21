@@ -1,0 +1,37 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam ArrowColor #555555
+skinparam nodesep 42
+skinparam ranksep 62
+skinparam padding 6
+title Casos de uso — Técnico — coleta e configuração
+left to right direction
+actor "Técnico — coleta e configuração" as A
+rectangle "VITTAL Inventaris" {
+  usecase "Importar arquivo JSON" as U0 <<previsto>>
+  usecase "Aprovar ou recusar cadastro\ncom dados manuais" as U1 <<previsto>>
+  usecase "Consultar erros e pendências técnicas" as U2 <<previsto>>
+  usecase "Definir associação incerta\ncoleta–atendimento" as U3 <<previsto>>
+  usecase "Conferir e decidir proposta controlada" as U4 <<previsto>>
+  usecase "Consultar coletas e evidências" as U5 <<previsto>>
+  usecase "Editar série, lote e observação" as U6 <<previsto>>
+}
+A -- U0
+A -- U1
+A -- U2
+A -- U3
+A -- U4
+A -- U5
+A -- U6
+legend bottom left
+Somente técnico ativo nos novos atos. Relatório técnico não é consulta pública. Não existe editor livre de JSON ou componentes.
+«existente» = capacidade observada; «previsto» = comportamento aprovado ainda a entregar.
+A presença no diagrama não certifica cobertura uniforme dos guards ou testes.
+endlegend
+
+footer VITTAL Inventaris | desenho 6.7 | versão 2026-11-13 | revisão independente pendente
+@enduml

@@ -1,0 +1,83 @@
+<section class="internal-section" aria-labelledby="processamento-coleta">
+<h2 id="processamento-coleta">Processamento e associação</h2>
+<p>Processada em: {{ receipt.processed_at or 'Não processada' }}. Associação: {{ work_label(receipt.association_status.value) if receipt.association_status else 'Não avaliada' }}.</p>
+<p>Proposta e evidência são observações pendentes; não constituem troca executada, configuração confirmada ou conclusão de OS.</p>
+{% if receipt.is_valid and not asset_disposed and receipt.processing_status.value not in ['PROCESSADA', 'HISTORICA'] %}
+<form class="work-form" method="post" action="{{ url_for('collections.process_collection', collection_id=receipt.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="internal-button">Processar / retomar esta coleta</button></form>
+{% endif %}
+{% if processing %}
+<p>Comparação: {{ processing.binding.name if processing.binding else 'Não avaliada' }} / {{ processing.binding.version if processing.binding else '-' }}. Versão registrada: {{ receipt.association_context.versao_comparacao if receipt.association_context else '-' }}.</p>
+{% if processing.diagnostics_historical %}<p>Uma coleta posterior já estabeleceu marco elegível. Diagnósticos temporais anteriores deste recibo permanecem como histórico; não impedem processar coletas posteriores.</p>{% endif %}
+{% endif %}
+{% set group_labels = {'KERNEL': 'Kernel', 'BOOT': 'Modo de boot', 'SECURE_BOOT': 'Secure Boot', 'VIDEO': 'Vídeo', 'AUDIO': 'Áudio', 'REDE': 'Rede', 'USB': 'USB', 'CPU_DETALHES': 'Detalhes da CPU', 'PLACA_DETALHES': 'Detalhes da placa-mãe'} %}
+{% set observed_changes = (receipt.automatic_application.eventos | selectattr('coleta_anterior_id') | list) if receipt.automatic_application else [] %}
+{% if observed_changes %}
+<aside class="internal-panel" role="status" aria-label="Alterações de observação desta coleta">
+  <strong>Alterações registradas nesta coleta:</strong>
+  {% for event in observed_changes %}{{ group_labels.get(event.grupo, event.grupo) }}{{ ', ' if not loop.last else '' }}{% endfor %}.
+  Aviso interno apenas: nenhuma OS foi criada por esses grupos e nenhuma mensagem foi enviada. <a href="#transicoes-automaticas">Ver detalhes das transições</a>.
+</aside>
+{% endif %}
+{% if receipt.automatic_application %}
+<h3 id="transicoes-automaticas">Transições automáticas efetivas</h3>
+{% for event in receipt.automatic_application.eventos %}<p>{{ event.grupo }} — {{ event.aplicada_em }}: coleta {{ event.coleta_anterior_id or 'sem referência' }} → {{ event.coleta_nova_id }}</p>{% else %}<p>Nenhuma transição automática registrada.</p>{% endfor %}
+{% endif %}
+{% if receipt.review_status %}
+<h3><a href="{{ url_for('collections.show_review', collection_id=receipt.id) }}">Revisão integral</a> · {{ work_label(receipt.review_status.value) }}</h3>
+<p>Base confirmada {{ receipt.reference_configuration_id }}; proposta criada em {{ receipt.review_created_at }}; diferenças provadas: {{ receipt.different_components | join(', ') or 'Nenhuma; acompanhamento de OS' }}.</p>
+
+{% endif %}
+{% set context = receipt.association_context %}
+{% if context and context.versao_comparacao in [2, 3] %}
+<h3>Conferência e cobertura</h3>
+{% for item in context.indeterminacoes %}<p>Pendente: {{ item.grupo }} — {{ item.estado }} / {{ item.codigo }} / {{ item.disponibilidade }}. Associação não força equivalência; confira a origem e obtenha nova leitura quando necessário.</p>{% endfor %}
+{% for item in context.avisos %}<p>Aviso: {{ item.group }} — {{ item.code }}: {{ item.message }}</p>{% endfor %}
+{% for candidate in context.candidatos %}<p>Candidato: <a href="{{ url_for('service_orders.show_service_order', service_order_id=candidate.os_id, _anchor='atendimento-' ~ candidate.atendimento_id) }}">OS {{ candidate.os_id }}</a>, atendimento {{ candidate.atendimento_id }} — {{ candidate.particao }} / {{ candidate.avaliacao }}: {{ candidate.motivo }}</p>{% endfor %}
+{% for partition, state in context.particoes.items() %}
+<h4>{{ partition }} — {{ 'Definição pendente' if state.pendente else 'Coberta' }}</h4>
+<p>Componentes considerados: {{ state.componentes | join(', ') }}; atendimentos: {{ state.atendimentos | join(', ') or 'Nenhum' }}.</p>
+<p>Novas diferenças: {{ state.get('novas_diferencas', context.componentes) | join(', ') or 'Nenhuma' }}. Acompanhamento existente: {{ state.get('acompanhamento', []) | join(', ') or 'Nenhum' }}. Cobertura ainda pendente: {{ state.get('componentes_pendentes', []) | join(', ') or 'Nenhuma diferença sem cobertura' }}.</p>
+{% for item in state.get('pendencias_atendimentos', []) %}<p>Atendimento {{ item.atendimento_id }}: {{ item.componentes | join(', ') }} — {{ item.motivo }}</p>{% endfor %}
+{% if not state.componentes %}<p>O serviço existente ainda não informa componentes previstos. Planeje suas ações na OS antes de escolher a cobertura.</p>{% endif %}
+{% if not asset_disposed %}
+<details class="internal-disclosure"><summary>Definir associação · {{ partition }}</summary>
+<form class="work-form" method="post" action="{{ url_for('collections.define_association', collection_id=receipt.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="partition" value="{{ partition }}">
+  {% set partition_choices = {'PECAS':['CPU','PLACA_MAE','RAM','DISCO'], 'SO':['SO'], 'BIOS_FIRMWARE':['BIOS','FIRMWARE_DISCO']} %}
+  {% for component in state.componentes or partition_choices[partition] %}<label class="work-check"><input type="checkbox" name="components" value="{{ component }}">{{ component }}</label>{% endfor %}
+  <label>Atendimento a vincular
+  <select name="attendance_id">
+    <option value="">Nenhum (criar OS própria quando houver diferença comprovada)</option>
+    {% for option in (processing.eligible_attendances if processing else []) %}
+      {% if not option.partition or option.partition == partition %}
+        <option value="{{ option.attendance_id }}">OS {{ option.order_id }} · atendimento {{ option.attendance_id }}{% if option.partition %} · {{ option.partition }}{% endif %} · {{ option.order_status }}</option>
+      {% endif %}
+    {% endfor %}
+  </select>
+  <small>Somente atendimentos observáveis abertos deste gabinete. O sistema confere novamente a elegibilidade ao confirmar.</small>
+</label>
+  <label>Motivo técnico <textarea name="reason" required></textarea></label><button class="internal-button">Confirmar associação dos componentes</button>
+</form>
+</details>
+{% endif %}
+{% endfor %}
+{% for definition in context.get('definicoes', []) %}<p>Definição {{ definition.registrado_em }} por usuário {{ definition.autor_id }}: {{ definition.motivo }}; atendimento {{ definition.resultado.atendimento_id }}, cobertura {{ definition.resultado.componentes | join(', ') }}.</p>{% endfor %}
+{% for extension in context.get('ampliacoes_planejamento', []) %}<p>Ampliação de planejamento {{ extension.registrado_em }}, usuário {{ extension.autor_id }}, atendimento {{ extension.atendimento_id }}: {{ extension.motivo }}. Cobertura sustentada {{ extension.cobertura_sustentada | join(', ') or 'Nenhuma' }}; componentes ainda pendentes {{ extension.componentes_pendentes | join(', ') or 'Nenhum' }}. Não constitui execução.</p>{% endfor %}
+{% endif %}
+{% if processing %}{% for evidence in processing.evidences %}
+{% set attendance = evidence.attendance %}{% set order = attendance.service_order %}
+<article><h4>Evidência {{ evidence.id }} — <a href="{{ url_for('service_orders.show_service_order', service_order_id=order.id, _anchor='atendimento-' ~ attendance.id) }}">OS {{ order.id }}</a> / atendimento {{ attendance.id }}</h4>
+<p>Vínculo inicial {{ evidence.linked_at }}; base {{ evidence.compared_configuration_id }}; versão de comparação {{ evidence.comparison_version }}; relacionada {{ evidence.related_components | join(', ') }}; detectada {{ evidence.detected_components | join(', ') or 'Nenhuma' }}.</p>
+{% if not asset_disposed and context and context.versao_comparacao in [2, 3] and order.status.value not in ['FINALIZADA', 'CANCELADA'] and attendance.context.get('servico_coleta') %}
+{% set partition = attendance.context.servico_coleta.particao %}
+<details class="internal-disclosure"><summary>Ampliar cobertura da evidência {{ evidence.id }}</summary>
+<form class="work-form" method="post" action="{{ url_for('collections.extend_coverage', collection_id=receipt.id, evidence_id=evidence.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% set choices = {'PECAS':['CPU','PLACA_MAE','RAM','DISCO'], 'SO':['SO'], 'BIOS_FIRMWARE':['BIOS','FIRMWARE_DISCO']} %}
+  {% for component in choices[partition] %}<label class="work-check"><input type="checkbox" name="components" value="{{ component }}">{{ component }}</label>{% endfor %}
+  {% if order.classification_rules %}<fieldset><legend>Ações previstas explícitas para ampliação do serviço (não executadas)</legend>{% for pair in order.classification_rules.acoes_permitidas %}<label class="work-check"><input type="checkbox" name="planned_pairs" value="{{ pair.componente }}:{{ pair.acao }}">{{ pair.componente }} / {{ pair.acao }}</label>{% endfor %}</fieldset>{% else %}<p>Classifique a OS antes de ampliar sua obrigação.</p>{% endif %}
+  <label>Motivo <textarea name="reason" required></textarea></label><button class="internal-button">Acrescentar cobertura compatível</button>
+</form></details>{% endif %}</article>
+{% endfor %}{% endif %}
+<a href="{{ url_for('collections.pending_collections') }}">Fila paginada e diagnósticos</a>
+</section>

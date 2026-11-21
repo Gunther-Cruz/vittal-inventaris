@@ -1,0 +1,72 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam ArrowColor #555555
+skinparam nodesep 42
+skinparam ranksep 62
+skinparam padding 6
+hide circle
+title DER — gabinete e configuração confirmada
+left to right direction
+skinparam linetype polyline
+entity "gabinete" as gabinete <<existente; adaptar>> #F0F0F0 {
+  id_gabinete : INT [NN] <<PK>>
+  num_patrimonio : VARCHAR(80) [NN]
+  numero_serie : VARCHAR(120) [?]
+  fabricante : VARCHAR(120) [NN]
+  modelo : VARCHAR(120) [NN]
+  situacao_operacional : VARCHAR(40) [NN]
+  observacao : TEXT [?]
+  lote : VARCHAR(120) [?]
+  fonte_modelo : TEXT [NN]
+  fonte_potencia_watts : INT [NN]
+  fonte_bivolt : BOOLEAN [?]
+  ultima_coleta_elegivel_id : INT [?] <<FK>>
+  ultima_coleta_relevante_id : INT [?] <<FK>>
+  coleta_cpu_detalhes_id : INT [?] <<FK>>
+  coleta_placa_detalhes_id : INT [?] <<FK>>
+  coleta_kernel_id : INT [?] <<FK>>
+  coleta_boot_id : INT [?] <<FK>>
+  coleta_secure_boot_id : INT [?] <<FK>>
+  coleta_video_id : INT [?] <<FK>>
+  coleta_audio_id : INT [?] <<FK>>
+  coleta_rede_id : INT [?] <<FK>>
+  coleta_usb_id : INT [?] <<FK>>
+}
+entity "configuracao_gabinete" as configuracao_gabinete <<ORM parcial; fluxo previsto>> #EAF1FA {
+  id : INT [NN] <<PK>>
+  id_gabinete : INT [NN] <<FK>>
+  numero : INT [NN]
+  coleta_origem_id : INT [NN] <<FK>>
+  confirmada_por_id : INT [NN] <<FK>>
+  confirmada_em : TIMESTAMPTZ [NN]
+  cpu_fabricante : TEXT [NN]
+  cpu_modelo : TEXT [NN]
+  placa_fabricante : TEXT [NN]
+  placa_modelo : TEXT [NN]
+  bios_fabricante : TEXT [NN]
+  bios_versao : TEXT [NN]
+  bios_data : DATE [NN]
+  so_identificador : TEXT [NN]
+  so_versao : TEXT [NN]
+  ram : JSONB [NN]
+  discos : JSONB [NN]
+  cpu_coleta_base_id : INT [NN] <<FK>>
+  placa_coleta_base_id : INT [NN] <<FK>>
+}
+gabinete "1" <-- "0..*" configuracao_gabinete : id_gabinete
+legend bottom left
+Modelo de destino aceito; não é inspeção do banco instalado.
+Cinza: estrutura existente a adaptar. Azul: ORM parcial presente; fluxo previsto.
+Laranja: tabela prevista. Branco: estrutura existente reaproveitada.
+PK/FK = chaves; ? = SQL NULL permitido; NN = NOT NULL.
+FKs compostas e condições de estado: ver matriz de relações e recorte de integridade.
+JSONB guarda composição/fatos; elementos JSONB não têm FK declarativa.
+Cada linha representa um papel de FK; cardinalidade por papel, não total da tabela.
+endlegend
+
+footer VITTAL Inventaris | desenho 6.7 | versão 2026-11-13 | revisão independente pendente
+@enduml

@@ -1,0 +1,137 @@
+abstract class ITAssetMixin {
+  +asset_tag: str
+  +serial_number: str
+  +manufacturer: str
+  +model: str
+  +purchase_date: date
+  +operational_status: OperationalStatus
+  +notes: str
+}
+
+class ComputerCase {
+  +id: int
+  +batch: str
+  +processor_model: str
+  +processor_frequency_ghz: Decimal
+  +motherboard_model: str
+  +installed_memory_gb: Decimal
+  +memory_technology: str
+  +memory_speed_mhz: int
+  +memory_slots_total: int
+  +memory_slots_usage: str
+  +storage_description: str
+  +power_supply_description: str
+  +operating_system: str
+}
+
+class ComputerCaseAllocation {
+  +id: int
+  +start_at: datetime
+  +end_at: datetime
+  +movement_reason: str
+  +notes: str
+}
+
+class Laboratory {
+  +id: int
+  +code: str
+  +name: str
+  +pavilion: str
+  +active: bool
+  +notes: str
+}
+
+class Monitor {
+  +id: int
+  +screen_size_inches: Decimal
+  +display_connection: DisplayConnection
+}
+
+class MonitorAllocation {
+  +id: int
+  +start_at: datetime
+  +end_at: datetime
+  +movement_reason: str
+  +notes: str
+}
+
+class ProblemType {
+  +id: int
+  +code: int
+  +name: str
+  +description: str
+  +scope: ProblemScope
+  +active: bool
+  +created_at: datetime
+  +updated_at: datetime
+}
+
+class ServiceOrder {
+  +id: int
+  +target_type: ServiceOrderTargetType
+  +status: ServiceOrderStatus
+  +maintenance_type: MaintenanceType
+  +opened_at: datetime
+  +closed_at: datetime
+  +diagnosis: str
+  +performed_service: str
+  +notes: str
+}
+
+class Ticket {
+  +id: int
+  +protocol: str
+  +scope: TicketScope
+  +status: TicketStatus
+  +requester_name: str
+  +requester_email: str
+  +description: str
+  +created_at: datetime
+  +updated_at: datetime
+  +closed_at: datetime
+  +title: str
+  +priority: Priority
+  +urgency: str
+  +closing_notes: str
+}
+
+class TicketHistory {
+  +id: int
+  +event_type: TicketHistoryEvent
+  +previous_status: TicketStatus
+  +new_status: TicketStatus
+  +description: str
+  +created_at: datetime
+}
+
+class Usuario {
+  +id: int
+  +nome: str
+  +email: str
+  +senha_hash: str
+  +perfil: PerfilUsuario
+  +pode_visualizar_dashboard: bool
+  +ativo: bool
+  +created_at: datetime
+  +updated_at: datetime
+}
+
+class Workstation {
+  +id: int
+  +code: str
+  +map_position_x: int
+  +map_position_y: int
+  +active: bool
+  +notes: str
+}
+
+class AssetDisposal {
+  +id: int
+  +asset_type: str
+  +part_description: str
+  +disposed_at: datetime
+  +reason: str
+  +notes: str
+}
+
+class MaintenanceRecord

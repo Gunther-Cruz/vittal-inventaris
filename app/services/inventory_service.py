@@ -1,8 +1,8 @@
 from collections.abc import Mapping
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 
-from app.domain.enums import DisplayConnection, OperationalStatus
+from app.domain.enums import DisplayConnection, OperationalStatus, PerfilUsuario
 from app.domain.models import (
     ComputerCase,
     ComputerCaseAllocation,
@@ -15,11 +15,23 @@ from app.domain.models import (
 from app.extensions import db
 from app.repositories.computer_case_allocation_repository import ComputerCaseAllocationRepository
 from app.repositories.computer_case_repository import ComputerCaseRepository
+from app.repositories.case_configuration_repository import CaseConfigurationRepository
 from app.repositories.laboratory_repository import LaboratoryRepository
 from app.repositories.monitor_allocation_repository import MonitorAllocationRepository
 from app.repositories.monitor_repository import MonitorRepository
 from app.repositories.workstation_repository import WorkstationRepository
 from app.transactions import atomic_service_operation
+from app.services.allocation_errors import (
+    AllocationConflictError,
+    WorkstationOccupiedError,
+    translate_allocation_conflict,
+)
+from app.services.asset_field_errors import AssetFieldError, translate_identifier_conflict
+from app.services.service_authorization import require_actor
+from app.services.asset_disposal_service import AssetDisposalService
+from app.domain.field_limits import (
+    ASSET_TAG_MAX, BATCH_MAX, MANUFACTURER_MAX, MODEL_MAX, SCREEN_SIZE_MAX, SERIAL_NUMBER_MAX,
+)
 
 
 class InventoryService:
@@ -32,6 +44,27 @@ class InventoryService:
         "Asset status must be changed through assignment, unassignment, or service order."
     )
     WORKSTATION_MAP_COLUMNS = 4
+    COMPUTER_CASE_ADMINISTRATIVE_FIELDS = frozenset({"serial_number", "batch", "notes"})
+    COMPUTER_CASE_TRANSPORT_FIELDS = frozenset({"csrf_token"})
+    MONITOR_EDITABLE_FIELDS = frozenset({"model"})
+    MONITOR_TRANSPORT_FIELDS = frozenset({"csrf_token"})
+    FIXED_MONITOR_MESSAGE = (
+        "Depois do cadastro, apenas o modelo do monitor pode ser corrigido. "
+        "Reparos são feitos na ordem de serviço e a substituição do monitor, pela movimentação."
+    )
+    # Authorization matrix of 2026-11-20, re-checked against the persisted user
+    # inside every writing use case so that it also holds outside the routes.
+    STRUCTURE_ROLES = (PerfilUsuario.TECNICO, PerfilUsuario.COORDENADOR)
+    ASSET_ROLES = (PerfilUsuario.TECNICO,)
+    INVALID_ACTIVITY_MESSAGE = "Informe um valor de atividade válido (verdadeiro ou falso). A situação não foi alterada."
+    WORKSTATION_EDITABLE_FIELDS = frozenset({"notes", "code"})  # "code" accepted only if unchanged
+    WORKSTATION_TRANSPORT_FIELDS = frozenset({"csrf_token"})
+    FIXED_WORKSTATION_MESSAGE = (
+        "A estação é um posto físico fixo: código, laboratório e posição não podem ser alterados na edição comum."
+    )
+    OCCUPIED_WORKSTATION_MESSAGE = (
+        "A estação está ocupada. Retire ou realoque o gabinete e o monitor antes de arquivá-la."
+    )
 
     def __init__(
         self,
@@ -41,6 +74,7 @@ class InventoryService:
         monitor_repository: MonitorRepository | None = None,
         computer_case_allocation_repository: ComputerCaseAllocationRepository | None = None,
         monitor_allocation_repository: MonitorAllocationRepository | None = None,
+        case_configuration_repository: CaseConfigurationRepository | None = None,
     ) -> None:
         self.laboratory_repository = laboratory_repository or LaboratoryRepository()
         self.workstation_repository = workstation_repository or WorkstationRepository()
@@ -50,12 +84,14 @@ class InventoryService:
             computer_case_allocation_repository or ComputerCaseAllocationRepository()
         )
         self.monitor_allocation_repository = monitor_allocation_repository or MonitorAllocationRepository()
+        self.case_configuration_repository = case_configuration_repository or CaseConfigurationRepository()
 
     # -------------------------------------------------------------------------
     # Laboratories
     # -------------------------------------------------------------------------
 
-    def create_laboratory(self, data: Mapping[str, object]) -> Laboratory:
+    def create_laboratory(self, data: Mapping[str, object], actor=None) -> Laboratory:
+        require_actor(actor, self.STRUCTURE_ROLES)
         laboratory = self._build_laboratory(data)
         if self.laboratory_repository.find_by_code(laboratory.code) is not None:
             raise ValueError("Laboratory code already exists.")
@@ -63,7 +99,8 @@ class InventoryService:
         return self.laboratory_repository.save(laboratory)
 
     @atomic_service_operation
-    def update_laboratory(self, laboratory: Laboratory, data: Mapping[str, object]) -> Laboratory:
+    def update_laboratory(self, laboratory: Laboratory, data: Mapping[str, object], actor=None) -> Laboratory:
+        require_actor(actor, self.STRUCTURE_ROLES)
         code = self._normalize_required_text(data.get("code", ""), "Code is required.").upper()
         existing = self.laboratory_repository.find_by_code(code)
         if existing is not None and existing.id != laboratory.id:
@@ -81,9 +118,21 @@ class InventoryService:
         laboratory.notes = notes
         return self.laboratory_repository.commit(laboratory)
 
-    def set_laboratory_status(self, laboratory: Laboratory, active: bool) -> Laboratory:
-        laboratory.active = bool(active)
-        return self.laboratory_repository.commit(laboratory)
+    @atomic_service_operation
+    def set_laboratory_status(self, laboratory: Laboratory, active: bool, actor=None) -> Laboratory:
+        """Deactivate or reactivate a laboratory; its record is always retained.
+
+        The row lock serializes this change with allocations, which hold the
+        same row in shared mode while they check that the laboratory is active.
+        """
+        require_actor(actor, self.STRUCTURE_ROLES)
+        if not isinstance(active, bool):
+            raise ValueError(self.INVALID_ACTIVITY_MESSAGE)
+        locked = self.laboratory_repository.lock_for_update(laboratory.id)
+        if locked is None:
+            raise ValueError("Laboratório não encontrado.")
+        locked.active = active
+        return self.laboratory_repository.commit(locked)
 
     def list_laboratories(self) -> list[Laboratory]:
         return self.laboratory_repository.list_all()
@@ -114,29 +163,53 @@ class InventoryService:
     # Workstations
     # -------------------------------------------------------------------------
 
-    def create_workstation(self, laboratory: Laboratory, data: Mapping[str, object]) -> Workstation:
+    def create_workstation(self, laboratory: Laboratory, data: Mapping[str, object], actor=None) -> Workstation:
+        require_actor(actor, self.STRUCTURE_ROLES)
         workstation = self._build_workstation(laboratory, data)
         if self.workstation_repository.find_by_code_in_laboratory(laboratory.id, workstation.code):
             raise ValueError("Workstation code already exists in this laboratory.")
 
         return self.workstation_repository.save(workstation)
 
-    def update_workstation(self, workstation: Workstation, data: Mapping[str, object]) -> Workstation:
-        code = self._normalize_required_text(data.get("code", ""), "Code is required.").upper()
-        existing = self.workstation_repository.find_by_code_in_laboratory(
-            workstation.laboratory_id,
-            code,
-        )
-        if existing is not None and existing.id != workstation.id:
-            raise ValueError("Workstation code already exists in this laboratory.")
+    def update_workstation(self, workstation: Workstation, data: Mapping[str, object], actor=None) -> Workstation:
+        """Common edition changes only the notes: a workstation is a fixed physical post.
 
-        workstation.code = code
+        Code, laboratory and the calculated map position keep the identity that
+        movement records and tickets reference, so they cannot be edited here.
+        Creation and archiving are separate operations and are not affected.
+        """
+        require_actor(actor, self.STRUCTURE_ROLES)
+        if set(data) - self.WORKSTATION_EDITABLE_FIELDS - self.WORKSTATION_TRANSPORT_FIELDS:
+            raise ValueError(self.FIXED_WORKSTATION_MESSAGE)
+        if "code" in data and str(data["code"]).strip().upper() != workstation.code:
+            raise ValueError(self.FIXED_WORKSTATION_MESSAGE)
         workstation.notes = self._normalize_optional_text(data.get("notes", ""))
         return self.workstation_repository.commit(workstation)
 
-    def set_workstation_status(self, workstation: Workstation, active: bool) -> Workstation:
-        workstation.active = bool(active)
-        return self.workstation_repository.commit(workstation)
+    @atomic_service_operation
+    def set_workstation_status(self, workstation: Workstation, active: bool, actor=None) -> Workstation:
+        """Archive (active=False) or reactivate a workstation, retaining its record.
+
+        Archiving is the only way a workstation leaves use, even if it was never
+        used, and it requires the case and monitor to be withdrawn first. The
+        station row lock is the one allocations take, so an allocation and an
+        archive of the same station cannot both succeed.
+        """
+        require_actor(actor, self.STRUCTURE_ROLES)
+        if not isinstance(active, bool):
+            raise ValueError(self.INVALID_ACTIVITY_MESSAGE)
+        locked = self.workstation_repository.lock_for_allocation(workstation.id)
+        if locked is None:
+            raise ValueError("Estação não encontrada.")
+        if not active and (
+            locked.current_computer_case_id is not None
+            or locked.current_monitor_id is not None
+            or self.computer_case_allocation_repository.find_active_by_workstation(locked.id) is not None
+            or self.monitor_allocation_repository.find_active_by_workstation(locked.id) is not None
+        ):
+            raise WorkstationOccupiedError(self.OCCUPIED_WORKSTATION_MESSAGE)
+        locked.active = active
+        return self.workstation_repository.commit(locked)
 
     def list_workstations_by_laboratory(self, laboratory: Laboratory) -> list[Workstation]:
         return self.workstation_repository.list_by_laboratory(laboratory.id)
@@ -176,25 +249,82 @@ class InventoryService:
     # Computer cases
     # -------------------------------------------------------------------------
 
+    @atomic_service_operation
     def create_computer_case(self, data: Mapping[str, object]) -> ComputerCase:
-        self._reject_manual_operational_status(data)
-        computer_case = self._build_computer_case(data)
-        self._ensure_unique_computer_case_identifiers(computer_case)
-        return self.computer_case_repository.save(computer_case)
+        raise ValueError('Importe uma coleta e confirme sua solicitação de cadastro; cadastro direto de gabinete não é permitido.')
 
     @atomic_service_operation
+    @translate_identifier_conflict
     def update_computer_case(
         self,
         computer_case: ComputerCase,
         data: Mapping[str, object],
+        actor=None,
     ) -> ComputerCase:
+        require_actor(actor, self.ASSET_ROLES)
         self._reject_manual_operational_status(data)
-        values = self._prepare_computer_case_data(data)
-        candidate = ComputerCase(id=computer_case.id, **values)
-        self._ensure_unique_computer_case_identifiers(candidate)
-        for attribute, value in values.items():
-            setattr(computer_case, attribute, value)
+        # Admission happens in the outer guard before locking/querying. Lock
+        # the case first, then recheck versions in this write transaction, even
+        # if the GET rendered a legacy form before a confirmation appeared.
+        computer_case = self.computer_case_repository.lock_for_update(computer_case.id)
+        if computer_case is None:
+            raise ValueError("Computer case no longer exists. Refresh and try again.")
+        AssetDisposalService().require_eligible('COMPUTER_CASE', computer_case.id)
+        return self._update_computer_case_administration(computer_case, data)
+
+    def _update_computer_case_administration(
+        self, computer_case: ComputerCase, data: Mapping[str, object],
+    ) -> ComputerCase:
+        allowed = self.COMPUTER_CASE_ADMINISTRATIVE_FIELDS | self.COMPUTER_CASE_TRANSPORT_FIELDS
+        if set(data) - allowed:
+            raise ValueError(
+                "A confirmed configuration exists. Only serial number, batch and notes can be edited here."
+            )
+        # Explicit empty/None clears the optional field; omitted fields remain
+        # unchanged. Validate the candidate serial before any tracked mutation.
+        values = {
+            name: self._normalize_optional_text(
+                data[name] if data[name] is not None else "", uppercase=name == "serial_number",
+            )
+            for name in self.COMPUTER_CASE_ADMINISTRATIVE_FIELDS if name in data
+        }
+        serial = values.get("serial_number", computer_case.serial_number)
+        for name, label, limit in (("serial_number", "Número de série", SERIAL_NUMBER_MAX), ("batch", "Lote", BATCH_MAX)):
+            value = values.get(name)
+            if value is not None and ("\x00" in value or any(0xD800 <= ord(c) <= 0xDFFF for c in value)):
+                raise AssetFieldError(name, f"{label}: contém caracteres inválidos.")
+            if value is not None and len(value) > limit:
+                raise AssetFieldError(name, f"{label}: no máximo {limit} caracteres (informado: {len(value)}).")
+        existing = self.computer_case_repository.find_by_serial_number(serial)
+        if existing is not None and existing.id != computer_case.id:
+            raise AssetFieldError("serial_number", "Serial number already exists.")
+        for name, value in values.items():
+            setattr(computer_case, name, value)
         return self.computer_case_repository.commit(computer_case)
+
+    def has_confirmed_computer_case_configuration(self, computer_case: ComputerCase) -> bool:
+        # Resolving an expired ORM identity can itself trigger autoflush before
+        # entering the repository. Keep that lazy load read-only as well.
+        with db.session.no_autoflush:
+            return self.case_configuration_repository.exists_for_computer_case(computer_case.id)
+
+    def get_computer_case_configuration_details(self, computer_case: ComputerCase) -> dict[str, object]:
+        with db.session.no_autoflush:
+            current = self.case_configuration_repository.find_current_by_computer_case(computer_case.id)
+            if current is None:
+                return {"current": None, "history": [], "memory_bytes": None, "storage_bytes": None}
+            totals = self.case_configuration_repository.capacity_totals(current["configuration_id"]) or {}
+            stored_case = self.case_configuration_repository.case_snapshot(computer_case.id)
+            return {
+                "current": current,
+                "history": self.case_configuration_repository.list_by_computer_case(computer_case.id),
+                "memory_bytes": totals.get("memory_bytes"),
+                "storage_bytes": totals.get("storage_bytes"),
+                "cpu_details": self.case_configuration_repository.observation_snapshot(stored_case['cpu_details_collection_id'])
+                    if stored_case and stored_case['cpu_details_collection_id'] else None,
+                "motherboard_details": self.case_configuration_repository.observation_snapshot(stored_case['motherboard_details_collection_id'])
+                    if stored_case and stored_case['motherboard_details_collection_id'] else None,
+            }
 
     def set_computer_case_status(
         self,
@@ -206,11 +336,15 @@ class InventoryService:
     def list_computer_cases(self) -> list[ComputerCase]:
         return self.computer_case_repository.list_all()
 
+    def find_computer_case_by_asset_tag(self, asset_tag: str) -> ComputerCase | None:
+        return self.computer_case_repository.find_by_asset_tag(asset_tag)
+
     def list_available_computer_cases(self) -> list[ComputerCase]:
+        disposed = AssetDisposalService().repository.disposed_ids('COMPUTER_CASE')
         return [
             computer_case
             for computer_case in self.computer_case_repository.list_all()
-            if computer_case.operational_status == OperationalStatus.FUNCIONAL_DESALOCADO
+            if computer_case.id not in disposed and computer_case.operational_status == OperationalStatus.FUNCIONAL_DESALOCADO
             and self.computer_case_allocation_repository.find_active_by_computer_case(computer_case.id) is None
         ]
 
@@ -224,84 +358,34 @@ class InventoryService:
 
         return computer_case
 
-    def _build_computer_case(self, data: Mapping[str, object]) -> ComputerCase:
-        return ComputerCase(
-            **self._prepare_computer_case_data(data),
-            operational_status=OperationalStatus.FUNCIONAL_DESALOCADO,
-        )
-
-    def _prepare_computer_case_data(self, data: Mapping[str, object]) -> dict[str, object]:
-        values = {}
-        values["asset_tag"] = self._normalize_required_text(
-            data.get("asset_tag", ""),
-            "Asset tag is required.",
-        ).upper()
-        values["serial_number"] = self._normalize_optional_text(
-            data.get("serial_number", ""),
-            uppercase=True,
-        )
-        values["manufacturer"] = self._normalize_required_text(
-            data.get("manufacturer", ""),
-            "Manufacturer is required.",
-        )
-        values["model"] = self._normalize_required_text(data.get("model", ""), "Model is required.")
-        values["batch"] = self._normalize_optional_text(data.get("batch", ""))
-        values["purchase_date"] = self._normalize_optional_date(data.get("purchase_date", ""))
-        values["processor_model"] = self._normalize_optional_text(data.get("processor_model", ""))
-        values["processor_frequency_ghz"] = self._normalize_optional_decimal(
-            data.get("processor_frequency_ghz", ""),
-            "Processor frequency must be a valid decimal number.",
-        )
-        values["motherboard_model"] = self._normalize_optional_text(data.get("motherboard_model", ""))
-        values["installed_memory_gb"] = self._normalize_optional_decimal(
-            data.get("installed_memory_gb", ""),
-            "Installed memory must be a valid decimal number.",
-        )
-        values["memory_technology"] = self._normalize_optional_text(data.get("memory_technology", ""))
-        values["memory_speed_mhz"] = self._normalize_optional_int(
-            data.get("memory_speed_mhz", ""),
-            "Memory speed must be an integer.",
-        )
-        values["memory_slots_total"] = self._normalize_optional_int(
-            data.get("memory_slots_total", ""),
-            "Memory slot total must be an integer.",
-        )
-        values["memory_slots_usage"] = self._normalize_optional_text(data.get("memory_slots_usage", ""))
-        values["storage_description"] = self._normalize_optional_text(data.get("storage_description", ""))
-        values["power_supply_description"] = self._normalize_optional_text(
-            data.get("power_supply_description", ""),
-        )
-        values["operating_system"] = self._normalize_optional_text(data.get("operating_system", ""))
-        values["notes"] = self._normalize_optional_text(data.get("notes", ""))
-        return values
-
-    def _ensure_unique_computer_case_identifiers(self, computer_case: ComputerCase) -> None:
-        existing_asset = self.computer_case_repository.find_by_asset_tag(computer_case.asset_tag)
-        if existing_asset is not None and existing_asset.id != computer_case.id:
-            raise ValueError("Asset tag already exists.")
-
-        existing_serial = self.computer_case_repository.find_by_serial_number(computer_case.serial_number)
-        if existing_serial is not None and existing_serial.id != computer_case.id:
-            raise ValueError("Serial number already exists.")
-
     # -------------------------------------------------------------------------
     # Monitors
     # -------------------------------------------------------------------------
 
-    def create_monitor(self, data: Mapping[str, object]) -> Monitor:
+    @atomic_service_operation
+    @translate_identifier_conflict
+    def create_monitor(self, data: Mapping[str, object], actor=None) -> Monitor:
+        require_actor(actor, self.ASSET_ROLES)
         self._reject_manual_operational_status(data)
         monitor = self._build_monitor(data)
         self._ensure_unique_monitor_identifiers(monitor)
         return self.monitor_repository.save(monitor)
 
     @atomic_service_operation
-    def update_monitor(self, monitor: Monitor, data: Mapping[str, object]) -> Monitor:
+    def update_monitor(self, monitor: Monitor, data: Mapping[str, object], actor=None) -> Monitor:
+        """After registration only the model can be corrected.
+
+        Every other registration field is refused here, so the rule also holds
+        for requests that bypass the form. Repair belongs to the service order
+        and replacing the whole monitor belongs to the movement flow.
+        """
+        require_actor(actor, self.ASSET_ROLES)
         self._reject_manual_operational_status(data)
-        values = self._prepare_monitor_data(data)
-        candidate = Monitor(id=monitor.id, **values)
-        self._ensure_unique_monitor_identifiers(candidate)
-        for attribute, value in values.items():
-            setattr(monitor, attribute, value)
+        if set(data) - self.MONITOR_EDITABLE_FIELDS - self.MONITOR_TRANSPORT_FIELDS:
+            raise ValueError(self.FIXED_MONITOR_MESSAGE)
+        model = self._checked_text(data.get("model", ""), "model", "Modelo", MODEL_MAX)
+        monitor = AssetDisposalService().lock_eligible('MONITOR', monitor.id)
+        monitor.model = model
         return self.monitor_repository.commit(monitor)
 
     def set_monitor_status(self, monitor: Monitor, operational_status: object) -> Monitor:
@@ -311,10 +395,11 @@ class InventoryService:
         return self.monitor_repository.list_all()
 
     def list_available_monitors(self) -> list[Monitor]:
+        disposed = AssetDisposalService().repository.disposed_ids('MONITOR')
         return [
             monitor
             for monitor in self.monitor_repository.list_all()
-            if monitor.operational_status == OperationalStatus.FUNCIONAL_DESALOCADO
+            if monitor.id not in disposed and monitor.operational_status == OperationalStatus.FUNCIONAL_DESALOCADO
             and self.monitor_allocation_repository.find_active_by_monitor(monitor.id) is None
         ]
 
@@ -336,24 +421,20 @@ class InventoryService:
 
     def _prepare_monitor_data(self, data: Mapping[str, object]) -> dict[str, object]:
         values = {}
-        values["asset_tag"] = self._normalize_required_text(
-            data.get("asset_tag", ""),
-            "Asset tag is required.",
-        ).upper()
-        values["serial_number"] = self._normalize_optional_text(
-            data.get("serial_number", ""),
-            uppercase=True,
+        # Limits are checked on the value that will be stored (upper-casing can
+        # lengthen text), before anything is written, and name the field.
+        values["asset_tag"] = self._checked_text(
+            data.get("asset_tag", ""), "asset_tag", "Patrimônio", ASSET_TAG_MAX, uppercase=True,
         )
-        values["manufacturer"] = self._normalize_required_text(
-            data.get("manufacturer", ""),
-            "Manufacturer is required.",
+        values["serial_number"] = self._checked_text(
+            data.get("serial_number", ""), "serial_number", "Número de série", SERIAL_NUMBER_MAX,
+            required=False, uppercase=True,
         )
-        values["model"] = self._normalize_required_text(data.get("model", ""), "Model is required.")
-        values["purchase_date"] = self._normalize_optional_date(data.get("purchase_date", ""))
-        values["screen_size_inches"] = self._normalize_optional_decimal(
-            data.get("screen_size_inches", ""),
-            "Screen size must be a valid decimal number.",
+        values["manufacturer"] = self._checked_text(
+            data.get("manufacturer", ""), "manufacturer", "Fabricante", MANUFACTURER_MAX,
         )
+        values["model"] = self._checked_text(data.get("model", ""), "model", "Modelo", MODEL_MAX)
+        values["screen_size_inches"] = self._normalize_screen_size(data.get("screen_size_inches", ""))
         values["display_connection"] = self._normalize_display_connection(data.get("display_connection", ""))
         values["notes"] = self._normalize_optional_text(data.get("notes", ""))
         return values
@@ -361,16 +442,18 @@ class InventoryService:
     def _ensure_unique_monitor_identifiers(self, monitor: Monitor) -> None:
         existing_asset = self.monitor_repository.find_by_asset_tag(monitor.asset_tag)
         if existing_asset is not None and existing_asset.id != monitor.id:
-            raise ValueError("Asset tag already exists.")
+            raise AssetFieldError("asset_tag", "Asset tag already exists.")
 
         existing_serial = self.monitor_repository.find_by_serial_number(monitor.serial_number)
         if existing_serial is not None and existing_serial.id != monitor.id:
-            raise ValueError("Serial number already exists.")
+            raise AssetFieldError("serial_number", "Serial number already exists.")
 
     # -------------------------------------------------------------------------
     # Current bindings and movements
     # -------------------------------------------------------------------------
 
+    @atomic_service_operation
+    @translate_allocation_conflict
     def assign_computer_case_to_workstation(
         self,
         computer_case: ComputerCase,
@@ -378,6 +461,11 @@ class InventoryService:
         technician: Usuario,
         data: Mapping[str, object],
     ) -> ComputerCaseAllocation:
+        actor = require_actor(technician, self.ASSET_ROLES)
+        computer_case = AssetDisposalService().lock_eligible('COMPUTER_CASE', computer_case.id)
+        workstation = self.workstation_repository.lock_for_allocation(workstation.id)
+        if workstation is None:
+            raise ValueError('Estação não encontrada.')
         self._ensure_can_assign_asset_to_workstation(workstation, computer_case, "computer case")
         if workstation.current_computer_case_id is not None:
             raise ValueError("Workstation already has a computer case.")
@@ -387,11 +475,8 @@ class InventoryService:
         allocation = ComputerCaseAllocation(
             computer_case_id=computer_case.id,
             workstation_id=workstation.id,
-            technician_id=technician.id,
-            movement_reason=self._normalize_required_text(
-                data.get("movement_reason", ""),
-                "Movement reason is required.",
-            ),
+            technician_id=actor.id,
+            movement_reason=self._normalize_movement_reason(data.get("movement_reason", "")),
             notes=self._normalize_optional_text(data.get("notes", "")),
         )
         workstation.current_computer_case = computer_case
@@ -400,32 +485,53 @@ class InventoryService:
         return self.computer_case_allocation_repository.commit(allocation)
 
     @atomic_service_operation
+    @translate_allocation_conflict
     def unassign_computer_case_from_workstation(
         self,
         workstation: Workstation,
         technician: Usuario,
         data: Mapping[str, object],
+        *,
+        expected_allocation_id: int | None = None,
     ) -> ComputerCaseAllocation:
+        actor = require_actor(technician, self.ASSET_ROLES)
         if workstation.current_computer_case_id is None or workstation.current_computer_case is None:
+            self._require_current_allocation(expected_allocation_id is None)
             raise ValueError("Workstation has no computer case.")
 
         allocation = self.computer_case_allocation_repository.find_active_by_workstation(workstation.id)
         if allocation is None or allocation.computer_case_id != workstation.current_computer_case_id:
+            self._require_current_allocation(expected_allocation_id is None)
             raise ValueError("Active computer case allocation not found.")
+        if expected_allocation_id is not None:
+            self._require_current_allocation(allocation.id == expected_allocation_id)
 
         new_status = self._normalize_unassignment_status(data.get("operational_status", ""))
-        movement_reason = self._normalize_required_text(
-            data.get("movement_reason", ""),
-            "Movement reason is required.",
-        )
+        movement_reason = self._normalize_movement_reason(data.get("movement_reason", ""))
         notes = self._normalize_optional_text(data.get("notes", ""))
-        allocation.end_at = datetime.now(timezone.utc)
-        allocation.movement_reason = movement_reason
-        allocation.notes = notes
-        workstation.current_computer_case.operational_status = new_status
-        workstation.current_computer_case = None
-        return self.computer_case_allocation_repository.commit(allocation)
+        allocation_id, asset_id, workstation_id = allocation.id, allocation.computer_case_id, workstation.id
+        # Keep the exact identity read above. Share the asset-first order with
+        # assignment and disposal, then let the existing predicates detect a
+        # stale movement or slot without ever replacing that expected identity.
+        AssetDisposalService().lock_eligible('COMPUTER_CASE', asset_id)
+        # Do not dirty the old ORM snapshots. Each SQL predicate is checked by
+        # the database; any mismatch raises inside the P1 B rollback boundary.
+        # Closing the exact allocation first also protects a later reuse of A.
+        with db.session.no_autoflush:
+            self._require_current_allocation(self.computer_case_allocation_repository.close_if_open(
+                allocation_id, asset_id, workstation_id, end_at=datetime.now(timezone.utc),
+                withdrawal_technician_id=actor.id, withdrawal_reason=movement_reason, withdrawal_notes=notes,
+            ))
+            self._require_current_allocation(self.workstation_repository.clear_computer_case_if_current(
+                workstation_id, asset_id, allocation_id,
+            ))
+            self._require_current_allocation(self.computer_case_repository.set_unassigned_status_if_operating(
+                asset_id, new_status,
+            ))
+        return self.computer_case_allocation_repository.commit_unassignment(allocation)
 
+    @atomic_service_operation
+    @translate_allocation_conflict
     def assign_monitor_to_workstation(
         self,
         monitor: Monitor,
@@ -433,6 +539,11 @@ class InventoryService:
         technician: Usuario,
         data: Mapping[str, object],
     ) -> MonitorAllocation:
+        actor = require_actor(technician, self.ASSET_ROLES)
+        monitor = AssetDisposalService().lock_eligible('MONITOR', monitor.id)
+        workstation = self.workstation_repository.lock_for_allocation(workstation.id)
+        if workstation is None:
+            raise ValueError('Estação não encontrada.')
         self._ensure_can_assign_asset_to_workstation(workstation, monitor, "monitor")
         if workstation.current_monitor_id is not None:
             raise ValueError("Workstation already has a monitor.")
@@ -442,11 +553,8 @@ class InventoryService:
         allocation = MonitorAllocation(
             monitor_id=monitor.id,
             workstation_id=workstation.id,
-            technician_id=technician.id,
-            movement_reason=self._normalize_required_text(
-                data.get("movement_reason", ""),
-                "Movement reason is required.",
-            ),
+            technician_id=actor.id,
+            movement_reason=self._normalize_movement_reason(data.get("movement_reason", "")),
             notes=self._normalize_optional_text(data.get("notes", "")),
         )
         workstation.current_monitor = monitor
@@ -455,31 +563,53 @@ class InventoryService:
         return self.monitor_allocation_repository.commit(allocation)
 
     @atomic_service_operation
+    @translate_allocation_conflict
     def unassign_monitor_from_workstation(
         self,
         workstation: Workstation,
         technician: Usuario,
         data: Mapping[str, object],
+        *,
+        expected_allocation_id: int | None = None,
     ) -> MonitorAllocation:
+        actor = require_actor(technician, self.ASSET_ROLES)
         if workstation.current_monitor_id is None or workstation.current_monitor is None:
+            self._require_current_allocation(expected_allocation_id is None)
             raise ValueError("Workstation has no monitor.")
 
         allocation = self.monitor_allocation_repository.find_active_by_workstation(workstation.id)
         if allocation is None or allocation.monitor_id != workstation.current_monitor_id:
+            self._require_current_allocation(expected_allocation_id is None)
             raise ValueError("Active monitor allocation not found.")
+        if expected_allocation_id is not None:
+            self._require_current_allocation(allocation.id == expected_allocation_id)
 
         new_status = self._normalize_unassignment_status(data.get("operational_status", ""))
-        movement_reason = self._normalize_required_text(
-            data.get("movement_reason", ""),
-            "Movement reason is required.",
-        )
+        movement_reason = self._normalize_movement_reason(data.get("movement_reason", ""))
         notes = self._normalize_optional_text(data.get("notes", ""))
-        allocation.end_at = datetime.now(timezone.utc)
-        allocation.movement_reason = movement_reason
-        allocation.notes = notes
-        workstation.current_monitor.operational_status = new_status
-        workstation.current_monitor = None
-        return self.monitor_allocation_repository.commit(allocation)
+        allocation_id, asset_id, workstation_id = allocation.id, allocation.monitor_id, workstation.id
+        AssetDisposalService().lock_eligible('MONITOR', asset_id)
+        # Mirror the case protocol without changing the independent slot or
+        # assigning stale relationships that a later flush could write back.
+        with db.session.no_autoflush:
+            self._require_current_allocation(self.monitor_allocation_repository.close_if_open(
+                allocation_id, asset_id, workstation_id, end_at=datetime.now(timezone.utc),
+                withdrawal_technician_id=actor.id, withdrawal_reason=movement_reason, withdrawal_notes=notes,
+            ))
+            self._require_current_allocation(self.workstation_repository.clear_monitor_if_current(
+                workstation_id, asset_id, allocation_id,
+            ))
+            self._require_current_allocation(self.monitor_repository.set_unassigned_status_if_operating(
+                asset_id, new_status,
+            ))
+        return self.monitor_allocation_repository.commit_unassignment(allocation)
+
+    @staticmethod
+    def _require_current_allocation(matched: bool) -> None:
+        if not matched:
+            raise AllocationConflictError(
+                "The allocation changed in another operation. Refresh and review before trying again."
+            )
 
     def list_computer_case_allocations(self, computer_case: ComputerCase) -> list[ComputerCaseAllocation]:
         return self.computer_case_allocation_repository.list_by_computer_case(computer_case.id)
@@ -517,6 +647,13 @@ class InventoryService:
         return normalized
 
     @staticmethod
+    def _normalize_movement_reason(value: object) -> str:
+        reason = InventoryService._normalize_required_text(value, "Movement reason is required.")
+        if len(reason) > 255:
+            raise ValueError("Movement reason must have at most 255 characters.")
+        return reason
+
+    @staticmethod
     def _normalize_optional_text(value: object, uppercase: bool = False) -> str | None:
         normalized = str(value).strip()
         if uppercase:
@@ -536,6 +673,45 @@ class InventoryService:
             raise ValueError(message) from exc
 
     @staticmethod
+    def _checked_text(
+        value: object, field: str, label: str, limit: int, *, required: bool = True, uppercase: bool = False,
+    ) -> str | None:
+        """Trim, validate against the column limit and return the storable text."""
+        if value is None:
+            value = ""
+        if not isinstance(value, str):
+            raise AssetFieldError(field, f"{label}: informe um texto.")
+        text = value.strip()
+        if uppercase:
+            text = text.upper()
+        if not text:
+            if required:
+                raise AssetFieldError(field, f"{label}: campo obrigatório.")
+            return None
+        if "\x00" in text or any(0xD800 <= ord(char) <= 0xDFFF for char in text):
+            raise AssetFieldError(field, f"{label}: contém caracteres inválidos.")
+        if len(text) > limit:
+            raise AssetFieldError(field, f"{label}: no máximo {limit} caracteres (informado: {len(text)}).")
+        return text
+
+    @staticmethod
+    def _normalize_screen_size(value: object) -> Decimal | None:
+        """Accept only what NUMERIC(5,2) can store: 0 < size <= 999.99, 2 decimals."""
+        message = "Tamanho da tela: informe um número entre 0,01 e 999,99, com até duas casas decimais."
+        text = str(value if value is not None else "").strip().replace(",", ".")
+        if not text:
+            return None
+        try:
+            number = Decimal(text)
+        except InvalidOperation:
+            raise AssetFieldError("screen_size_inches", message) from None
+        if not number.is_finite() or number <= 0 or number > Decimal(str(SCREEN_SIZE_MAX)):
+            raise AssetFieldError("screen_size_inches", message)
+        if number != number.quantize(Decimal("0.01")):
+            raise AssetFieldError("screen_size_inches", message)
+        return number.quantize(Decimal("0.01"))
+
+    @staticmethod
     def _normalize_optional_decimal(value: object, message: str) -> Decimal | None:
         normalized = str(value).strip().replace(",", ".")
         if not normalized:
@@ -545,17 +721,6 @@ class InventoryService:
             return Decimal(normalized)
         except InvalidOperation as exc:
             raise ValueError(message) from exc
-
-    @staticmethod
-    def _normalize_optional_date(value: object) -> date | None:
-        normalized = str(value).strip()
-        if not normalized:
-            return None
-
-        try:
-            return date.fromisoformat(normalized)
-        except ValueError as exc:
-            raise ValueError("Purchase date must use YYYY-MM-DD.") from exc
 
     @staticmethod
     def _normalize_operational_status(value: object) -> OperationalStatus:
@@ -640,6 +805,11 @@ class InventoryService:
     ) -> None:
         if not workstation.active:
             raise ValueError("Inactive workstations cannot receive assets.")
+        # Shared row lock: a concurrent deactivation waits for this allocation,
+        # and an allocation that starts after it sees the new state.
+        laboratory = self.laboratory_repository.lock_for_share(workstation.laboratory_id)
+        if laboratory is None or not laboratory.active:
+            raise ValueError("Inactive laboratories cannot receive assets.")
         if asset.operational_status != OperationalStatus.FUNCIONAL_DESALOCADO:
             raise ValueError(f"Only unassigned functional {asset_label}s can be assigned.")
 

@@ -6,11 +6,13 @@ from app.extensions import db
 
 class Usuario(db.Model):
     __tablename__ = "usuario"
+    __table_args__ = (db.UniqueConstraint("google_subject", name="uq_usuario_google_subject"),)
 
     id = db.Column(db.Integer, primary_key=True)
     nome = db.Column(db.String(120), nullable=False)
     email = db.Column(db.String(255), nullable=False, unique=True, index=True)
     senha_hash = db.Column(db.String(255), nullable=False)
+    google_subject = db.Column(db.String(255))
     perfil = db.Column(
         db.Enum(PerfilUsuario, name="perfil_usuario", native_enum=False, length=20),
         nullable=False,

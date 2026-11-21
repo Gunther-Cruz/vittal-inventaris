@@ -1,3 +1,4 @@
+from tests.service_fixtures import service_actor, service_data, fixture_rules
 import re
 import unittest
 
@@ -66,18 +67,18 @@ class ProblemTypeFlowTestCase(unittest.TestCase):
         response = self.client.post(
             "/problem-types/new",
             data={
-                "code": "3010",
+                "code": '3091',
                 "scope": "COMPUTER_CASE",
                 "name": "Falha de energia do gabinete",
                 "description": "Created by test",
                 "csrf_token": csrf_token,
-            },
+             "behavior": "REGISTRO", "action_pairs": [""]},
             follow_redirects=True,
         )
 
         self.assertEqual(200, response.status_code)
         self.assertIn(b"Problem type created successfully", response.data)
-        self.assertIn(b"3010", response.data)
+        self.assertIn(b'3091', response.data)
 
     def test_coordinator_creates_problem_type(self):
         self._login("coordenador@ifrs.edu.br")
@@ -86,17 +87,17 @@ class ProblemTypeFlowTestCase(unittest.TestCase):
         response = self.client.post(
             "/problem-types/new",
             data={
-                "code": "4110",
+                "code": '4190',
                 "scope": "MONITOR",
                 "name": "Ausencia de imagem",
                 "description": "",
                 "csrf_token": csrf_token,
-            },
+             "behavior": "REGISTRO", "action_pairs": [""]},
             follow_redirects=True,
         )
 
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"4110", response.data)
+        self.assertIn(b'4190', response.data)
 
     def test_create_rejects_invalid_code_scope_pair(self):
         self._login("tecnico@ifrs.edu.br")
@@ -105,12 +106,12 @@ class ProblemTypeFlowTestCase(unittest.TestCase):
         response = self.client.post(
             "/problem-types/new",
             data={
-                "code": "3010",
+                "code": '3091',
                 "scope": "MONITOR",
                 "name": "Wrong scope",
                 "description": "",
                 "csrf_token": csrf_token,
-            },
+             "behavior": "REGISTRO", "action_pairs": [""]},
         )
 
         self.assertEqual(400, response.status_code)
@@ -143,7 +144,7 @@ class ProblemTypeFlowTestCase(unittest.TestCase):
         response = self.client.post(
             f"/problem-types/{problem_type.id}/edit",
             data={
-                "code": "3020",
+                "code": '3092',
                 "name": "Invalid edit",
                 "description": "",
                 "csrf_token": csrf_token,
@@ -172,7 +173,7 @@ class ProblemTypeFlowTestCase(unittest.TestCase):
 
         response = self.client.post(
             "/problem-types/new",
-            data={"code": "3010", "scope": "COMPUTER_CASE", "name": "No CSRF"},
+            data={"code": '3091', "scope": "COMPUTER_CASE", "name": "No CSRF", "behavior": "REGISTRO", "action_pairs": [""]},
         )
 
         self.assertEqual(400, response.status_code)
@@ -186,12 +187,13 @@ class ProblemTypeFlowTestCase(unittest.TestCase):
 
     def _create_problem_type(self):
         return self.problem_type_service.create_problem_type(
-            {
-                "code": "3010",
+            service_data({
+                "code": '3091',
                 "scope": "COMPUTER_CASE",
                 "name": "Falha de energia do gabinete",
                 "description": "Test classification",
-            }
+             "behavior": "REGISTRO", "action_pairs": [""]}),
+            user=service_actor(),
         )
 
     def _login(self, email: str):

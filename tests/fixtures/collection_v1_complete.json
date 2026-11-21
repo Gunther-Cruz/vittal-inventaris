@@ -1,0 +1,359 @@
+{
+  "versao_formato": 1,
+  "id_coleta": "synthetic-complete-001",
+  "patrimonio": "0000123",
+  "coletado_em": "2026-11-15T10:00:00-03:00",
+  "origem": "LIVE_USB",
+  "perfil": "COM_CARGA",
+  "dados": {
+    "configuracao": {
+      "processador": {
+        "fabricante_id": "Synthetic CPU",
+        "modelo": "Model-0001-T",
+        "arquitetura": "synthetic64",
+        "virtualizacao": null,
+        "lista_processadores_online": "0-15",
+        "nucleos_por_soquete": 4,
+        "soquetes": 2,
+        "threads_por_nucleo": 2,
+        "processadores_logicos": 16,
+        "familia": 0,
+        "modelo_numerico": 1,
+        "stepping": 0,
+        "frequencia_minima_mhz": 800.5,
+        "frequencia_maxima_mhz": 3500.25,
+        "bogomips": 1234.56,
+        "caches": {
+          "l1_dados": "256 KiB (8 instances)",
+          "l1_instrucoes": "256 KiB (8 instances)",
+          "l2": "2 MiB",
+          "l3": "8 MiB"
+        }
+      },
+      "placa_mae": {
+        "fabricante": "Synthetic Board",
+        "modelo": "Board-0001",
+        "versao": "01",
+        "socket": null,
+        "total_slots_memoria": 4,
+        "bios": {
+          "fabricante": "Synthetic Firmware",
+          "versao": "01.02",
+          "data": "2026-01-10"
+        }
+      },
+      "memoria": {
+        "modulos": [
+          {
+            "slot": "SYNTHETIC-A",
+            "capacidade_bytes": 8589934592,
+            "fabricante": "Synthetic Memory",
+            "modelo": "Module-001",
+            "frequencia_hz": 1333000000,
+            "descricao": "Synthetic memory description, no inferred DDR",
+            "largura_bits": 64
+          },
+          {
+            "slot": "SYNTHETIC-A",
+            "capacidade_bytes": 8589934592,
+            "fabricante": "Synthetic Memory",
+            "modelo": "Module-001",
+            "frequencia_hz": 1333000000,
+            "descricao": "Synthetic memory description, no inferred DDR",
+            "largura_bits": 64
+          }
+        ]
+      },
+      "armazenamento": {
+        "dispositivos": [
+          {
+            "id": "local-disk-0",
+            "fabricante": "ATA",
+            "modelo": "Synthetic-SSD-001",
+            "capacidade_bytes": 500000000000,
+            "tipo": "SSD",
+            "firmware": "00A",
+            "interface": "SATA",
+            "rotacao_rpm": 0,
+            "somente_leitura": false
+          },
+          {
+            "id": "local-disk-0",
+            "fabricante": "ATA",
+            "modelo": "Synthetic-SSD-001",
+            "capacidade_bytes": 500000000000,
+            "tipo": "SSD",
+            "firmware": "00A",
+            "interface": "SATA",
+            "rotacao_rpm": 0,
+            "somente_leitura": false
+          }
+        ]
+      },
+      "gabinete": {
+        "versao": "01"
+      },
+      "sistema": {
+        "arquitetura": "synthetic64",
+        "kernel": "synthetic-kernel-01.0",
+        "sistema_operacional": {
+          "id": "synthetic-live",
+          "version_id": "01.0",
+          "pretty_name": "Synthetic live environment"
+        },
+        "firmware": {
+          "modo": "UEFI",
+          "secure_boot": {
+            "estado": "ATIVADO",
+            "disponivel": true,
+            "codigo_saida": 0
+          }
+        }
+      },
+      "video": {
+        "dispositivos": [
+          {
+            "fabricante": "Synthetic video",
+            "modelo": "Device-0001",
+            "descricao": "Synthetic device",
+            "versao": "00.1",
+            "driver": "synthetic-driver"
+          }
+        ]
+      },
+      "audio": {
+        "dispositivos": [
+          {
+            "fabricante": "Synthetic audio",
+            "modelo": "Device-0001",
+            "descricao": "Synthetic device",
+            "versao": "00.1",
+            "driver": "synthetic-driver"
+          }
+        ]
+      },
+      "usb": {
+        "dispositivos": [
+          {
+            "fabricante": "Synthetic usb",
+            "modelo": "Device-0001",
+            "descricao": "Synthetic device",
+            "versao": "00.1",
+            "driver": "synthetic-driver"
+          }
+        ]
+      },
+      "rede": {
+        "enderecos_coletados": false,
+        "interfaces": [
+          {
+            "interface": "synthetic0",
+            "estado": "up",
+            "duplex": "full",
+            "driver": "synthetic-net",
+            "mtu": 1500,
+            "velocidade_mbps": 0,
+            "hardware": {
+              "fabricante": "Synthetic Network",
+              "modelo": "Adapter-0001",
+              "descricao": "Synthetic network interface",
+              "versao": "00.1",
+              "driver": "synthetic-hardware-driver"
+            }
+          }
+        ]
+      }
+    },
+    "telemetria": {
+      "processador": {
+        "sensores_temperatura_celsius": {
+          "synthetic-core0": 42.125
+        }
+      },
+      "placa_mae": {
+        "sensores_temperatura_celsius": {
+          "synthetic-unassigned-sensor": 30.5
+        }
+      },
+      "memoria": {
+        "total_bytes": 15032385536,
+        "disponivel_bytes": 0,
+        "swap_total_bytes": 0,
+        "swap_livre_bytes": 0
+      },
+      "armazenamento": {
+        "sensores_temperatura_celsius": {},
+        "dispositivos": [
+          {
+            "dispositivo_indice": 1,
+            "smart": {
+              "temperatura_celsius": 45.375,
+              "smart_aprovado": false,
+              "horas_ligado": 40.625,
+              "ciclos_energia": 3,
+              "codigo_saida_smartctl": 1,
+              "atributos_ata_selecionados": [
+                {
+                  "id": 9,
+                  "nome": "Synthetic raw counter",
+                  "valor_normalizado": 100,
+                  "pior": 99,
+                  "limiar": 0,
+                  "raw": 100,
+                  "falhou_agora": false
+                }
+              ]
+            }
+          },
+          {
+            "dispositivo_indice": 0,
+            "smart": {
+              "temperatura_celsius": 30.125,
+              "smart_aprovado": true
+            }
+          },
+          {
+            "dispositivo_indice": 0,
+            "smart": {
+              "nvme": {
+                "temperature": 300,
+                "percentage_used": 130,
+                "critical_warning": 0,
+                "data_units_read": 10000000000000000000,
+                "controller_busy_time": 12,
+                "available_spare": 100,
+                "available_spare_threshold": 10,
+                "data_units_written": 2,
+                "host_reads": 3,
+                "host_writes": 4,
+                "media_errors": 0,
+                "num_err_log_entries": 0,
+                "power_cycles": 2,
+                "power_on_hours": 3,
+                "unsafe_shutdowns": 0
+              }
+            }
+          }
+        ]
+      }
+    },
+    "diagnostico": {
+      "processador": {
+        "coletado": true
+      },
+      "armazenamento": {
+        "coletado": true
+      },
+      "alertas_kernel": {
+        "coletado": false,
+        "erro": "Synthetic diagnostic unavailable",
+        "mensagens_sanitizadas": [],
+        "quantidade": 0
+      },
+      "fontes_coleta": {
+        "lshw": {
+          "coletado": true,
+          "codigo_saida": 0
+        },
+        "quantidade_nos_lshw_processados": 0
+      }
+    },
+    "testes": {
+      "processador": {
+        "teste_estresse": {
+          "autorizado": false,
+          "executado": false,
+          "aprovado": null,
+          "kill_switch_acionado": false,
+          "processos_remanescentes": false,
+          "motivo": "Synthetic tool unavailable",
+          "motivo_interrupcao": null,
+          "limite_critico": 95.5,
+          "limite_preventivo": 90.5,
+          "temperatura_maxima_celsius": null,
+          "workers_maximos": 1,
+          "carga_maxima_percentual": 0,
+          "codigos_saida_estagios": []
+        }
+      },
+      "memoria": {
+        "teste_estresse": {
+          "autorizado": true,
+          "executado": true,
+          "aprovado": false,
+          "kill_switch_acionado": false,
+          "processos_remanescentes": false,
+          "duracao_configurada": "30s",
+          "motivo": null,
+          "falhas_detectadas": 1,
+          "memoria_disponivel_antes_bytes": 0,
+          "percentual_memoria": 50.5,
+          "codigo_saida": 1,
+          "limite_aborto_celsius": 90.5,
+          "temperatura_inicial_celsius": null,
+          "temperatura_maxima_celsius": null,
+          "contagem_stress_ng": {
+            "aprovados": 0,
+            "falhos": 1,
+            "ignorados": 0
+          },
+          "metricas_stress_ng": [
+            {
+              "stressor": "synthetic-memory",
+              "operacoes_bogo": 10,
+              "tempo_real_segundos": 1.25,
+              "tempo_sistema_segundos": 0.5,
+              "tempo_usuario_segundos": 0.75,
+              "operacoes_bogo_por_segundo_real": 8.0,
+              "operacoes_bogo_por_segundo_cpu": 8.0
+            }
+          ],
+          "observacoes_stress_ng": [
+            "Synthetic failed tool result"
+          ]
+        }
+      },
+      "armazenamento": {
+        "teste_leitura": {
+          "autorizado": true,
+          "executado": true,
+          "modo": "read",
+          "quantidade_blocos": 2,
+          "bloco": 4194304,
+          "bloco_original": "4M"
+        },
+        "dispositivos": [
+          {
+            "dispositivo_indice": 1,
+            "teste_leitura": {
+              "executado": false,
+              "aprovado": null,
+              "modo": "read",
+              "erro": "Synthetic unavailable tool",
+              "bytes_solicitados": null,
+              "codigo_saida": null,
+              "duracao_segundos": null,
+              "taxa_mib_s": null
+            }
+          },
+          {
+            "dispositivo_indice": 0,
+            "teste_leitura": {
+              "executado": true,
+              "aprovado": false,
+              "modo": "read",
+              "erro": "Synthetic read failure",
+              "bytes_solicitados": 8192,
+              "codigo_saida": 1,
+              "duracao_segundos": 5.375,
+              "taxa_mib_s": 64.25
+            }
+          }
+        ]
+      }
+    }
+  },
+  "metadados": {
+    "versao_coletor": "synthetic-v1.0"
+  }
+}

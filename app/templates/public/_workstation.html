@@ -1,0 +1,21 @@
+{% macro workstation_options(workstation, position=None) %}
+  <details class="station-options">
+    <summary>
+      <strong>{{ workstation.code }}</strong>
+      <span class="station-position">{{ position or 'Posição no mapa indefinida' }}</span>
+    </summary>
+    <ul class="station-actions" role="list">
+      <li><a href="{{ url_for('public_tickets.new_workstation_ticket', workstation_id=workstation.id, scope='WORKSTATION') }}">Chamado da estação</a></li>
+      {% if workstation.current_computer_case_id is not none %}
+        <li><a href="{{ url_for('public_tickets.new_workstation_ticket', workstation_id=workstation.id, scope='COMPUTER_CASE') }}">Chamado do gabinete</a></li>
+      {% else %}
+        <li class="secondary-text">Sem gabinete vinculado</li>
+      {% endif %}
+      {% if workstation.current_monitor_id is not none %}
+        <li><a href="{{ url_for('public_tickets.new_workstation_ticket', workstation_id=workstation.id, scope='MONITOR') }}">Chamado do monitor</a></li>
+      {% else %}
+        <li class="secondary-text">Sem monitor vinculado</li>
+      {% endif %}
+    </ul>
+  </details>
+{% endmacro %}

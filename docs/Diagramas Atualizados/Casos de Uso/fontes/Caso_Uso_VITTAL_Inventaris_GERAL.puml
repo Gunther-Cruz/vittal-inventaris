@@ -1,0 +1,90 @@
+@startuml
+top to bottom direction
+skinparam shadowing false
+skinparam BackgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam titleFontSize 23
+skinparam packageStyle rectangle
+skinparam nodesep 20
+skinparam ranksep 35
+skinparam ArrowColor #333333
+skinparam usecase {
+  BackgroundColor white
+  BorderColor #444444
+}
+
+title Casos de uso - VITTAL Inventaris
+actor "Aluno / visitante" as Aluno
+actor "Professor" as Professor
+actor "Técnico" as Tecnico
+actor "Coordenador" as Coordenador
+rectangle "VITTAL Inventaris" {
+  package "Acesso e acompanhamento" as Acesso {
+    usecase "Cadastrar-se" as Cadastro
+    usecase "Fazer login" as Login
+    usecase "Visualizar laboratórios\ne estações" as Visualizar
+    usecase "Registrar chamado" as Registrar
+    usecase "Consultar chamado\npor protocolo" as Protocolo
+    usecase "Acompanhar chamados" as Acompanhar
+    usecase "Visualizar dashboards" as Dashboards
+    Cadastro -[hidden]down- Login
+    Login -[hidden]down- Visualizar
+    Visualizar -[hidden]down- Registrar
+    Registrar -[hidden]down- Protocolo
+    Protocolo -[hidden]down- Acompanhar
+    Acompanhar -[hidden]down- Dashboards
+  }
+  package "Gestão e operação" as Gestao {
+    usecase "Gerenciar cadastro\nde laboratórios" as Laboratorios
+    usecase "Gerenciar cadastro\nde estações" as Estacoes
+    usecase "Gerenciar inventário" as Inventario
+    usecase "Gerenciar chamados" as Chamados
+    usecase "Gerenciar ordens de serviço" as Ordens
+    usecase "Gerenciar tipos de problema" as Tipos
+    Laboratorios -[hidden]down- Estacoes
+    Estacoes -[hidden]down- Inventario
+    Inventario -[hidden]down- Chamados
+    Chamados -[hidden]down- Ordens
+    Ordens -[hidden]down- Tipos
+  }
+  package "Administração e consulta" as Administracao {
+    usecase "Gerenciar usuários" as Usuarios
+    usecase "Gerenciar permissões\nde dashboard" as Permissoes
+    usecase "Consultar inventário" as ConsultarInventario
+    usecase "Consultar ordens de serviço" as ConsultarOrdens
+    Usuarios -[hidden]down- Permissoes
+    Permissoes -[hidden]down- ConsultarInventario
+    ConsultarInventario -[hidden]down- ConsultarOrdens
+  }
+}
+Acesso -[hidden]right- Gestao
+Gestao -[hidden]right- Administracao
+Aluno -- Visualizar
+Aluno -- Registrar
+Aluno -- Protocolo
+Professor -- Cadastro
+Professor -- Login
+Professor -- Visualizar
+Professor -- Registrar
+Professor -- Acompanhar
+Professor -- Dashboards
+Tecnico -- Login
+Tecnico -- Laboratorios
+Tecnico -- Estacoes
+Tecnico -- Inventario
+Tecnico -- Chamados
+Tecnico -- Ordens
+Tecnico -- Tipos
+Tecnico -- Dashboards
+Coordenador -- Login
+Coordenador -- Laboratorios
+Coordenador -- Estacoes
+Coordenador -- Tipos
+Coordenador -- Usuarios
+Coordenador -- Permissoes
+Coordenador -- ConsultarInventario
+Coordenador -- Acompanhar
+Coordenador -- ConsultarOrdens
+Coordenador -- Dashboards
+@enduml

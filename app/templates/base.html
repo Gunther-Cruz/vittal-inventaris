@@ -1,11 +1,20 @@
+{% set internal_page = current_user.is_authenticated and request.blueprint not in ('public', 'public_tickets') -%}
 <!doctype html>
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}VITTAL Inventaris{% endblock %}</title>
+  {% if internal_page %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='internal.css') }}">
+  {% endif %}
+  {% block head %}{% endblock %}
 </head>
-<body>
+<body{% if internal_page %} class="internal-page"{% endif %}>
+  {% block header %}
+  {% if internal_page %}
+    {% include "internal/_navigation.html" %}
+  {% else %}
   <header>
     <nav aria-label="Main navigation">
       <a href="{{ url_for('public.home') }}">Public home</a>
@@ -16,6 +25,10 @@
         <a href="{{ url_for('laboratories.list_laboratories') }}">Laboratories</a>
         <a href="{{ url_for('tickets.list_tickets') }}">Tickets</a>
         <a href="{{ url_for('service_orders.list_service_orders') }}">Service orders</a>
+        {% if current_user.ativo and current_user.perfil.value == 'TECNICO' %}
+          <a href="{{ url_for('collections.list_receipts') }}">Collection receipts</a>
+          <a href="{{ url_for('registrations.list_requests') }}">Solicitações de cadastro</a>
+        {% endif %}
         <a href="{{ url_for('computer_cases.list_computer_cases') }}">Computer cases</a>
         <a href="{{ url_for('monitors.list_monitors') }}">Monitors</a>
         <a href="{{ url_for('problem_types.list_problem_types') }}">Problem types</a>
@@ -37,13 +50,15 @@
       </p>
     {% endif %}
   </header>
+  {% endif %}
+  {% endblock %}
 
-  <main>
+  <main{% if internal_page %} class="internal-container internal-main" id="conteudo-interno" tabindex="-1"{% endif %}>
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
-        <ul>
+        <ul{% if internal_page %} class="internal-flashes" role="list"{% endif %}>
           {% for category, message in messages %}
-            <li data-category="{{ category }}">{{ message }}</li>
+            <li data-category="{{ category }}">{% if internal_page %}<span role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</span>{% else %}{{ message }}{% endif %}</li>
           {% endfor %}
         </ul>
       {% endif %}

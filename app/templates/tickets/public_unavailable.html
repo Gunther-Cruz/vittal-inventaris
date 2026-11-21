@@ -1,0 +1,11 @@
+{% extends "public/form_base.html" %}
+
+{% block title %}Seleção indisponível | VITTAL Inventaris{% endblock %}
+
+{% block public_content %}
+<header class="page-heading">
+  <h1>Seleção indisponível</h1>
+  <p>Volte aos laboratórios para escolher um alvo disponível para o chamado.</p>
+</header>
+<a class="primary-action" href="{{ url_for('public.home') }}">Voltar aos laboratórios</a>
+{% endblock %}

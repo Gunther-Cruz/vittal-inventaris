@@ -1,0 +1,96 @@
+{% macro text(value) -%}
+  {{ value if value is string and value else 'Desconhecido' }}
+{%- endmacro %}
+{% macro gib(value) -%}
+  {% if value is number and value is not boolean and value > 0 %}
+    {{ ('%.2f' | format(value / 1073741824)).replace('.', ',') }} GiB
+  {% else %}Desconhecido{% endif %}
+{%- endmacro %}
+
+<h3>Configuração confirmada · versão {{ confirmed_configuration.version_number }}</h3>
+<dl class="internal-facts">
+  <div><dt>Confirmada por</dt><dd>{{ confirmed_configuration.confirmed_by_name }}</dd></div>
+  <div><dt>Confirmada em</dt><dd>{{ confirmed_configuration.confirmed_at }}</dd></div>
+  <div><dt>Origem</dt><dd>{{ confirmed_configuration.source_origin.value }} · {{ confirmed_configuration.source_collected_at }}</dd></div>
+  <div><dt>Processador</dt><dd>{{ confirmed_configuration.cpu_manufacturer }} {{ confirmed_configuration.cpu_model }}</dd></div>
+  {% set cpu = configuration_details.get('cpu_details') %}
+  <div><dt>Detalhes da CPU no período confirmado</dt>
+  <dd>{% if cpu %}Núcleos {{ cpu.cpu_cores if cpu.cpu_cores is not none else 'Desconhecido' }} ·
+    Threads {{ cpu.cpu_threads if cpu.cpu_threads is not none else 'Desconhecido' }} ·
+    Arquitetura {{ cpu.cpu_architecture or 'Desconhecida' }}. Origem da observação: coleta {{ cpu.id }}, {{ cpu.collected_at }}.
+    {% else %}Sem observação compatível conhecida.{% endif %}</dd></div>
+  <div><dt>Placa-mãe</dt><dd>{{ confirmed_configuration.motherboard_manufacturer }} {{ confirmed_configuration.motherboard_model }}</dd></div>
+  {% set board = configuration_details.get('motherboard_details') %}
+  <div><dt>Slots de memória no período confirmado</dt><dd>{{ board.motherboard_total_memory_slots if board and board.motherboard_total_memory_slots is not none else 'Desconhecido' }}{% if board %} · Coleta {{ board.id }}, {{ board.collected_at }}{% endif %}</dd></div>
+  <div><dt>BIOS</dt><dd>{{ confirmed_configuration.bios_manufacturer }} {{ confirmed_configuration.bios_version }} · {{ confirmed_configuration.bios_date }}</dd></div>
+  <div><dt>Sistema operacional</dt><dd>{{ confirmed_configuration.os_identifier }} {{ confirmed_configuration.os_version }}</dd></div>
+</dl>
+
+<details class="internal-disclosure">
+  <summary>Módulos de memória · {{ gib(configuration_details.memory_bytes) }}</summary>
+  {% if confirmed_configuration.memory_modules %}
+    <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Módulos de memória">
+      <table class="internal-table">
+        <thead><tr><th scope="col">Item</th><th scope="col">Slot</th><th scope="col">Fabricante</th><th scope="col">Modelo</th><th scope="col">Capacidade</th><th scope="col">Frequência</th></tr></thead>
+        <tbody>
+          {% for module in confirmed_configuration.memory_modules %}
+            {% set item = module if module is mapping else {} %}
+            {% set frequency = item.get('frequencia_hz') %}
+            <tr>
+              <th scope="row">{{ loop.index }}</th><td>{{ text(item.get('slot')) }}</td>
+              <td>{{ text(item.get('fabricante')) }}</td><td>{{ text(item.get('modelo')) }}</td>
+              <td>{{ gib(item.get('capacidade_bytes')) }}</td>
+              <td>{% if frequency is number and frequency is not boolean and frequency > 0 %}{{ ('%.1f' | format(frequency / 1000000)).replace('.', ',') }} MHz{% else %}Desconhecida{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}<p>Nenhum módulo registrado.</p>{% endif %}
+</details>
+
+<details class="internal-disclosure">
+  <summary>Dispositivos de armazenamento · {{ gib(configuration_details.storage_bytes) }}</summary>
+  {% if confirmed_configuration.storage_devices %}
+    <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Dispositivos de armazenamento">
+      <table class="internal-table">
+        <thead><tr><th scope="col">Item</th><th scope="col">Fabricante</th><th scope="col">Modelo</th><th scope="col">Tipo</th><th scope="col">Capacidade</th><th scope="col">Firmware</th></tr></thead>
+        <tbody>
+          {% for disk in confirmed_configuration.storage_devices %}
+            {% set item = disk if disk is mapping else {} %}
+            <tr>
+              <th scope="row">{{ loop.index }}</th><td>{{ text(item.get('fabricante')) }}</td>
+              <td>{{ text(item.get('modelo')) }}</td><td>{{ text(item.get('tipo')) }}</td>
+              <td>{{ gib(item.get('capacidade_bytes')) }}</td><td>{{ text(item.get('firmware')) }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}<p>Nenhum dispositivo registrado.</p>{% endif %}
+</details>
+
+{% if configuration_details.history %}
+  <details class="internal-disclosure">
+    <summary>Versões de configuração confirmadas</summary>
+    <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Versões de configuração confirmadas">
+      <table class="internal-table">
+        <thead><tr><th scope="col">Versão</th><th scope="col">Confirmada por</th><th scope="col">Confirmada em</th><th scope="col">Origem</th></tr></thead>
+        <tbody>
+          {% for version in configuration_details.history %}
+            <tr>
+              <th scope="row">
+                {% if inventory_access.collections %}
+                  <a href="{{ url_for('collections.configuration_history', case_id=computer_case.id, _anchor='configuration-' ~ version.configuration_id) }}">{{ version.version_number }}</a>
+                {% else %}{{ version.version_number }}{% endif %}
+              </th>
+              <td>{{ version.confirmed_by_name }}</td>
+              <td>{{ version.confirmed_at }}</td>
+              <td>{{ version.source_origin.value }} · {{ version.source_collected_at }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+{% endif %}

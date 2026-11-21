@@ -1,0 +1,45 @@
+{% macro work_label(code) -%}
+  {{ {
+    'LABORATORY': 'Laboratório', 'WORKSTATION': 'Estação', 'COMPUTER_CASE': 'Gabinete', 'MONITOR': 'Monitor',
+    'ABERTO': 'Aberto', 'EM_ATENDIMENTO': 'Em atendimento', 'RESOLVIDO': 'Resolvido', 'CANCELADO': 'Cancelado',
+    'ABERTA': 'Aberta', 'EM_EXECUCAO': 'Em execução', 'AGUARDANDO_MANUTENCAO': 'Aguardando manutenção',
+    'FINALIZADA': 'Finalizada', 'CANCELADA': 'Cancelada',
+    'REGISTRO': 'Registro', 'OBSERVAVEL': 'Observável', 'FONTE': 'Troca de fonte',
+    'CORRETIVA': 'Corretiva', 'PREVENTIVA': 'Preventiva', 'INSPECAO': 'Inspeção', 'MANUAL': 'Manual', 'COLETA': 'Coleta',
+    'RECEBIDA': 'Recebida', 'BASE_CADASTRO': 'Base do cadastro', 'AGUARDANDO_CADASTRO': 'Aguardando cadastro',
+    'NAO_APLICADA_RECUSA': 'Não aplicada após recusa', 'HISTORICA': 'Histórica', 'PROCESSADA': 'Processada',
+    'PENDENTE': 'Pendente', 'APROVADA': 'Aprovada', 'RECUSADA': 'Recusada', 'ULTRAPASSADA': 'Ultrapassada',
+    'NAO_NECESSARIA': 'Não necessária', 'VINCULADA': 'Vinculada', 'DEFINICAO_TECNICA': 'Definição técnica',
+    'REENVIO': 'Reenvio', 'CONFLITO': 'Conflito', 'INVALIDA': 'Inválida', 'FALHA_PROCESSAMENTO': 'Falha no processamento',
+    'SERVICO_REGISTRADO': 'Serviço registrado', 'SEM_PROBLEMA': 'Sem problema',
+    'OPENED': 'Abertura', 'ASSIGNED': 'Atribuição', 'STATUS_CHANGED': 'Mudança de situação',
+    'CLOSED': 'Encerramento', 'CANCELED': 'Cancelamento', 'RESOLVED': 'Resolução'
+  }.get(code, code if code is not none else '') }}
+{%- endmacro %}
+
+{% macro work_status(code) -%}
+  <span class="internal-status">{{ work_label(code) }}</span>
+{%- endmacro %}
+
+{% macro work_context(record, links=false) -%}
+  {% if record.laboratory %}
+    {% if links %}<a href="{{ url_for('laboratories.internal_laboratory_map', laboratory_id=record.laboratory.id) }}">{{ record.laboratory.code }}</a>
+    {% else %}{{ record.laboratory.code }}{% endif %}
+  {% endif %}
+  {% if record.workstation %}
+    {% if record.laboratory %} · {% endif %}
+    {% if links %}<a href="{{ url_for('asset_allocations.show_workstation_assets', workstation_id=record.workstation.id) }}">{{ record.workstation.code }}</a>
+    {% else %}{{ record.workstation.code }}{% endif %}
+  {% endif %}
+  {% if record.computer_case %}
+    {% if record.laboratory or record.workstation %} · {% endif %}
+    {% if links %}<a href="{{ url_for('computer_cases.show_computer_case', computer_case_id=record.computer_case.id) }}">{{ record.computer_case.asset_tag }}</a>
+    {% else %}{{ record.computer_case.asset_tag }}{% endif %}
+  {% endif %}
+  {% if record.monitor %}
+    {% if record.laboratory or record.workstation %} · {% endif %}
+    {% if links %}<a href="{{ url_for('monitors.show_monitor', monitor_id=record.monitor.id) }}">{{ record.monitor.asset_tag }}</a>
+    {% else %}{{ record.monitor.asset_tag }}{% endif %}
+  {% endif %}
+  {% if not (record.laboratory or record.workstation or record.computer_case or record.monitor) %}—{% endif %}
+{%- endmacro %}

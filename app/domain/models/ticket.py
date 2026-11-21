@@ -93,7 +93,8 @@ class Ticket(db.Model):
     history = db.relationship(
         "TicketHistory",
         back_populates="ticket",
-        cascade="all, delete-orphan",
+        cascade="save-update, merge",
+        passive_deletes="all",
         order_by="TicketHistory.created_at.asc()",
     )
 

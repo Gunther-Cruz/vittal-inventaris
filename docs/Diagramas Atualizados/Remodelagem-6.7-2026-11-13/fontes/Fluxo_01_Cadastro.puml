@@ -1,0 +1,49 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam ArrowColor #555555
+skinparam nodesep 42
+skinparam ranksep 62
+skinparam padding 6
+title Fluxo previsto — recepção e cadastro por coleta
+start
+:Receber arquivo/canal confiável;
+if (Envelope e campos obrigatórios válidos?) then (não)
+  :Registrar tentativa/diagnóstico sanitizado;
+  stop
+endif
+if (ID já recebido?) then (sim)
+  if (Conteúdo idêntico?) then (sim)
+    :Retornar resultado anterior, sem novos efeitos;
+  else (não)
+    :Registrar conflito; preservar primeiro conteúdo;
+  endif
+  stop
+endif
+:Persistir recibo e coleta imutável;
+if (Patrimônio conhecido?) then (sim)
+  :Encaminhar ao processamento do gabinete;
+  stop
+endif
+if (Há solicitação pendente?) then (sim)
+  :Vincular coleta em espera; manter base original;
+  stop
+endif
+:Criar solicitação com coleta-base fixa;
+:Técnico informa fabricante/modelo do gabinete\ne modelo/potência da fonte; opcionais conforme regra;
+if (Técnico aprova?) then (sim)
+  :Criar gabinete e configuração inicial;\nregistrar autor/data e liberar esperas;
+else (não)
+  :Recusar com motivo; preservar base/esperas sem processar;\nreenvio não reabre; nova execução pode novo episódio;
+endif
+stop
+
+legend bottom left
+Fluxo de produto aprovado; services/rotas ainda previstos. Cadastro atual manual é transição, não este fluxo final.
+endlegend
+
+footer VITTAL Inventaris | desenho 6.7 | versão 2026-11-13 | revisão independente pendente
+@enduml

@@ -4,17 +4,41 @@ Os Casos de Uso orientam os fluxos funcionais do VITTAL Inventaris.
 
 Este documento registra que a ordem de implementacao das funcionalidades deve ser guiada pelos casos de uso definidos nos documentos tecnicos do projeto.
 
+## Referencia funcional vigente
+
+A [politica de acesso por capacidade](decisoes-vigentes.md) consolida as decisoes
+dos blocos. A [matriz de estado](estado-e-rastreabilidade.md) diferencia fluxos
+implementados, defeitos e previsoes. As [versoes graficas de 2026-10-28](Diagramas%20Atualizados/Casos%20de%20Uso/README.md)
+substituem os cinco arquivos de atores antes presentes na raiz de docs.
+Fontes e imagens anteriores foram preservadas em historico; revisao independente
+das novas versoes pendente. Diagramas nao concedem permissoes executaveis.
+
+Coordenador gerencia usuarios, laboratorios, estacoes e tipos de problema, mas
+apenas consulta inventario tecnico/alocacoes/OS. Tecnico opera esses ultimos.
+Professor consulta contexto laboratorial e abre chamado, sem inventario tecnico
+ou fila interna. No codigo atual, cadastro web permanece restrito ao coordenador.
+Em 2026-10-28 o responsavel decidiu manter o autocadastro do professor como
+planejado: identidade/elegibilidade institucional devem ser verificadas e aluno
+nao recebe conta. Liberacao automatica ou aprovacao pelo coordenador ainda em
+decisao, sem implementacao autorizada nesta revisao grafica.
+Dashboards analiticos/historicos ampliados citados abaixo permanecem planejados.
+
 ## Evolucao dos casos de uso em 2026-10-22
 
 As secoes de ordem inicial/escopo inicial abaixo preservam o planejamento do
 bootstrap. A continuidade atual segue [processo-desenvolvimento.md](processo-desenvolvimento.md)
 e [backlog.md](backlog.md), com escolha do responsavel apos revisao independente.
 
-Os diagramas de atores precisam de reconciliacao: a heranca Coordenador -> Tecnico
-nos `.puml` conflita com a decisao posterior de coordenador apenas consultar
-inventario tecnico/OS. Ele continua gerenciando usuarios, laboratorios e estacoes.
-O caso "Cadastrar conta" do professor tambem diverge do cadastro atual restrito
-ao coordenador. Nao ampliar permissoes automaticamente para seguir diagramas antigos.
+Os diagramas anteriores tinham heranca Coordenador -> Tecnico e autocadastro
+sem distinguir planejamento de implementacao. Na revisao de 2026-10-28,
+a heranca operacional foi retirada. A versao sintetica aprovada para apresentacao
+usa macrocasos, sem notas, cores de planejamento ou heranca entre atores.
+Autocadastro e outras previsoes constam do escopo funcional, sem representar
+entrega concluida; sua situacao permanece explicita nesta documentacao.
+Gerenciar cadastro de estacoes nao inclui movimentar equipamentos: a alocacao
+pertence a Gerenciar inventario, exclusivo do tecnico. Coordenador consulta
+inventario e OS, sem executar essas operacoes.
+Nao ampliar permissoes automaticamente para seguir diagramas historicos.
 
 ## Papel dos casos de uso
 
@@ -103,13 +127,14 @@ Existe um unico caso de uso de registrar chamado, com diferenca de contexto:
 - chamado de gabinete;
 - chamado de monitor.
 
-A ampliacao para ativos foi implementada no Bloco 8; diagramas ainda precisam
-de reconciliacao. Prioridade especial para professor, citada a seguir, permanece
+A ampliacao para ativos foi implementada no Bloco 8 e consta dos casos de uso
+atualizados. Prioridade especial para professor, citada a seguir, permanece
 planejada e nao implementada: nao confundir previsao com regra ja aplicada.
 
 ### Professor com relevancia institucional
 
-O chamado aberto por professor pode receber tratamento de prioridade superior conforme a regra de negocio aprovada.
+Prioridade superior para professor e uma previsao para especificacao futura.
+Nao ha campo/politica de prioridade implementados no chamado atual.
 
 ### Tecnico como principal agente de atualizacao
 
@@ -140,9 +165,12 @@ Os casos de uso consolidados apontam para estes nucleos:
 - Controllers devem apenas coordenar entrada e saida das requisicoes.
 - Services devem executar os casos de uso.
 - Repositories devem ser usados pelos services para persistencia e consulta de dados.
-- Integracoes externas, incluindo GLPI, devem ser acionadas por meio da camada de integracao, nunca diretamente pelos controllers.
+- Integracoes externas, quando aprovadas, devem usar a camada de integracao, nunca diretamente os controllers. GLPI saiu da integracao planejada em 2026-10-28; a ordem inicial abaixo e historica.
 
-## Ordem funcional sugerida para o backend
+## Registro historico: ordem funcional sugerida para o backend
+
+A ordem abaixo e planejamento inicial, nao fila atual de trabalho. GLPI depende
+de decisao de adocao; consultar backlog para frentes e dependencias vigentes.
 
 Para a implementacao incremental do backend, a ordem faz sentido ser:
 
@@ -157,7 +185,7 @@ Para a implementacao incremental do backend, a ordem faz sentido ser:
 
 Essa ordem respeita a necessidade de estruturar primeiro a base do sistema antes da integracao externa.
 
-## Escopo inicial
+## Registro historico: escopo inicial
 
 Na fase inicial do projeto, o foco deve permanecer em:
 

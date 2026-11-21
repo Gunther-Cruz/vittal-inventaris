@@ -1,0 +1,52 @@
+{
+  "versao_formato": 1,
+  "id_coleta": "synthetic-minimal-001",
+  "patrimonio": "0000123",
+  "coletado_em": "2026-11-15T10:00:00-03:00",
+  "origem": "LIVE_USB",
+  "perfil": "PASSIVO",
+  "dados": {
+    "configuracao": {
+      "processador": {
+        "fabricante_id": "Synthetic CPU",
+        "modelo": "Model-0001-T"
+      },
+      "placa_mae": {
+        "fabricante": "Synthetic Board",
+        "modelo": "Board-0001"
+      },
+      "memoria": {
+        "modulos": [
+          {
+            "slot": "SYNTHETIC-A",
+            "capacidade_bytes": 8589934592,
+            "fabricante": "Synthetic Memory",
+            "modelo": "Module-001",
+            "frequencia_hz": 1333000000
+          }
+        ]
+      },
+      "armazenamento": {
+        "dispositivos": [
+          {
+            "id": "local-disk-0",
+            "fabricante": "ATA",
+            "modelo": "Synthetic-SSD-001",
+            "capacidade_bytes": 500000000000,
+            "tipo": "SSD",
+            "firmware": "00A"
+          }
+        ]
+      }
+    },
+    "telemetria": {},
+    "diagnostico": {
+      "processador": {
+        "coletado": true
+      },
+      "armazenamento": {
+        "coletado": true
+      }
+    }
+  }
+}

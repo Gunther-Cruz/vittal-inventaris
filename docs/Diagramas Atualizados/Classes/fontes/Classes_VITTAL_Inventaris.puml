@@ -1,0 +1,59 @@
+@startuml
+top to bottom direction
+!include partes/estilo.puml
+title Diagrama de classes - VITTAL Inventaris
+package "Domínio" {
+!include partes/dominio.puml
+together {
+  class Laboratory
+  class Workstation
+}
+together {
+  abstract class ITAssetMixin
+  class ComputerCase
+  class Monitor
+}
+together {
+  class ComputerCaseAllocation
+  class MonitorAllocation
+}
+together {
+  class Ticket
+  class TicketHistory
+}
+together {
+  class ServiceOrder
+  class ProblemType
+  class MaintenanceRecord
+}
+
+!include partes/relacoes-dominio.puml
+}
+package "Services" {
+!include partes/services.puml
+AuthService -[hidden]right- UsuarioService
+UsuarioService -[hidden]right- DashboardService
+AuthService -[hidden]down- InventoryService
+UsuarioService -[hidden]down- TicketService
+DashboardService -[hidden]down- ProblemTypeService
+InventoryService -[hidden]down- ServiceOrderService
+TicketService -[hidden]down- TicketHistoryService
+ProblemTypeService -[hidden]down- MaintenanceService
+}
+package "Enums" {
+!include partes/enums.puml
+!include partes/layout-enums.puml
+}
+!include partes/dependencias-services.puml
+ITAssetMixin ..> OperationalStatus
+Monitor ..> DisplayConnection
+Usuario ..> PerfilUsuario
+Ticket ..> TicketScope
+Ticket ..> TicketStatus
+Ticket ..> Priority
+TicketHistory ..> TicketHistoryEvent
+ProblemType ..> ProblemScope
+ServiceOrder ..> ServiceOrderTargetType
+ServiceOrder ..> ServiceOrderStatus
+ServiceOrder ..> MaintenanceType
+@enduml

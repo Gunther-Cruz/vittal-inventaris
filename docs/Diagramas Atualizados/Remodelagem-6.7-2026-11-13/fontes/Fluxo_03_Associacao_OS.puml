@@ -1,0 +1,51 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam ArrowColor #555555
+skinparam nodesep 42
+skinparam ranksep 62
+skinparam padding 6
+title Fluxo previsto — associação, serviços e conclusão
+start
+:Avaliar diferenças/evidência por gabinete;
+:Particionar por serviço: peças, SO e BIOS/firmware;\nfonte tem fluxo próprio por OS;
+while (Existe partição a encaminhar?) is (sim)
+  :Comparar composição/base de origem, ações,\nevidências, datas e estado dos atendimentos;
+  if (Um correspondente inequívoco?) then (sim)
+    :Vincular coleta ao atendimento sem duplicar;
+  else (não)
+    if (Nenhum e sem incerteza?) then (sim)
+      :Abrir OS do serviço e atendimento;\nsem técnico/tipo fictícios;
+    else (incerto/múltiplos)
+      :Guardar pendência e pedir definição ao técnico;\nnão escolher arbitrariamente nem duplicar OS;
+    endif
+  endif
+endwhile (não)
+:Manter evidência principal por coletado_em\nenquanto atendimento aberto;
+:Técnico assume, classifica e registra execução/intervenção;
+if (Comportamento do serviço?) then (OBSERVÁVEL)
+  :Exigir coleta/decisão aprovadas, mesmo gabinete/serviço,\ncobertura pertinente e data posterior à intervenção;
+  :Fixar evidência específica de conclusão;
+elseif (FONTE) then
+  :Aplicar fonte antes/depois com histórico na finalização;
+else (REGISTRO)
+  :Exigir relato e campos próprios; sem coleta obrigatória;
+endif
+:Finalizar esta OS por ato manual;\nnão reaplicar configuração nem concluir outras OSs;
+note right
+  Resolução do chamado é independente:
+  técnico registra solução/autor/data em momento próprio,
+  inclusive enquanto o reparo permanece aberto.
+  Não é uma etapa posterior obrigatória da OS.
+end note
+stop
+
+legend bottom left
+Mesma coleta pode fundamentar várias OSs. Principal de acompanhamento difere da evidência fixa de conclusão.
+endlegend
+
+footer VITTAL Inventaris | desenho 6.7 | versão 2026-11-13 | revisão independente pendente
+@enduml

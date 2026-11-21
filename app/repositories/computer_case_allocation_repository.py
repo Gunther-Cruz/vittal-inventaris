@@ -1,3 +1,5 @@
+from sqlalchemy import update
+
 from app.domain.models import ComputerCaseAllocation
 from app.extensions import db
 from app.transactions import rollback_preserving_error
@@ -42,6 +44,37 @@ class ComputerCaseAllocationRepository:
 
     def save(self, allocation: ComputerCaseAllocation) -> ComputerCaseAllocation:
         db.session.add(allocation)
+        return self.commit(allocation)
+
+    def close_if_open(self, allocation_id: int, computer_case_id: int, workstation_id: int,
+                      *, end_at, withdrawal_technician_id: int, withdrawal_reason: str,
+                      withdrawal_notes: str | None) -> bool:
+        """Claim this exact open allocation, never a later allocation of the asset.
+
+        The database rechecks the predicate after a concurrent UPDATE finishes.
+        No commit here: a failed binding/status condition must undo this close.
+        """
+        result = db.session.execute(
+            update(ComputerCaseAllocation).where(
+                ComputerCaseAllocation.id == allocation_id,
+                ComputerCaseAllocation.computer_case_id == computer_case_id,
+                ComputerCaseAllocation.workstation_id == workstation_id,
+                ComputerCaseAllocation.end_at.is_(None),
+            ).values(
+                end_at=end_at,
+                withdrawal_technician_id=withdrawal_technician_id,
+                withdrawal_reason=withdrawal_reason,
+                withdrawal_notes=withdrawal_notes,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    def commit_unassignment(self, allocation: ComputerCaseAllocation) -> ComputerCaseAllocation:
+        # The admitted service uses only conditional SQL, with a clean identity
+        # map. Expire its read snapshots explicitly, even if expire_on_commit is
+        # disabled, so stale relationships cannot be reused after this commit.
+        db.session.expire_all()
         return self.commit(allocation)
 
     def commit(self, allocation: ComputerCaseAllocation | None = None):

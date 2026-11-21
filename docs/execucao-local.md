@@ -2,6 +2,22 @@
 
 Este documento registra os comandos minimos para executar o VITTAL Inventaris em ambiente local.
 
+Para a leitura do .env, precedencia, SECRET_KEY de producao e flags aceitas,
+consultar [configuracao e execucao](configuracao.md). O pacote 2 prepara a
+configuracao; nao transforma o servidor de desenvolvimento em implantacao real.
+Preferir `.\.venv\Scripts\python.exe -m app.cli` nos comandos Flask abaixo;
+essa entrada carrega o .env da raiz antes da CLI, sem busca pelo cwd.
+
+## Destino da demonstracao atual - 2026-11-06
+
+Responsavel definiu entrega operacional na propria maquina com Docker/PostgreSQL.
+Servidor institucional, WSGI/proxy/HTTPS publico e homologacao de rede do campus
+sao trabalho futuro, sem condicionar esta demonstracao. Nao chamar Docker local
+de implantacao institucional. Critérios B20/F20 incluem subida, fluxos no navegador,
+persistencia apos reinicio e restauracao de copia em ambiente dedicado. Dockerfile
+usa python run.py e Compose existentes; esta nota nao altera nem valida esses arquivos.
+Configuracao segura P2 e limites reais de execucao permanecem aplicaveis.
+
 ## Uso na organizacao atual
 
 Conforme [processo-desenvolvimento.md](processo-desenvolvimento.md), o DEV verifica
@@ -10,10 +26,11 @@ sua entrega e o QA valida os fluxos independentemente. Prefira explicitamente
 `python` nos exemplos abaixo. Existencia de codigo ou de um comando documentado
 nao comprova execucao bem-sucedida.
 
-Na verificacao de ambiente em 2026-10-22, `docker compose ps -a` nao conseguiu acessar o pipe
-`dockerDesktopLinuxEngine`. Estado atual do banco e migrations nao foi verificado.
-O historico local relata aplicacao anterior da migration de OS; nao reaplicar ou
-gerar migration so porque existe uma anotacao antiga de pendencia.
+Uma indisponibilidade de Docker registrada em 2026-10-22 nao e bloqueio atual
+presumido: houve baterias PostgreSQL posteriores em ambientes exclusivos.
+O banco de trabalho nao foi consultado nesta consolidacao. Conferir o ambiente
+antes de executar; nao gerar migration por anotacao antiga de pendencia.
+Resultados por versao estao na [matriz de estado](estado-e-rastreabilidade.md).
 
 ## Dependencias
 
@@ -93,6 +110,10 @@ Credenciais iniciais de desenvolvimento:
 - senha: `SenhaCoordenador123!`
 
 Essas credenciais sao apenas para desenvolvimento e devem ser trocadas/removidas antes de qualquer uso real.
+
+Esse comando e demonstracao local, nao bootstrap real seguro. O pacote 2 nao
+alterou a politica nem o codigo da CLI administrativa; tratar sua restricao
+e o provisionamento real antes da implantacao institucional.
 
 ## Criacao de usuarios
 

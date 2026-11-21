@@ -1,0 +1,28 @@
+{% extends "internal/work.html" %}
+{% from "internal/_work.html" import work_label, work_status %}
+{% block title %}Processamento de coletas{% endblock %}
+{% block content %}
+<h1>Processamento de coletas</h1>
+{% include 'collections/_workflow.html' %}
+<p>Processamento, associação e proposta não confirmam a configuração e não encerram OS.</p>
+<form class="work-filters internal-panel work-filter-panel" method="get" aria-label="Filtrar coletas">
+  <label>Consulta <select name="view"><option value="pending">Pendentes</option><option value="all" {% if request.args.get('view') == 'all' %}selected{% endif %}>Todas, inclusive diagnósticos históricos</option></select></label>
+  <label>Estado <select name="state"><option value="">Todos</option>{% for state in states %}<option value="{{ state.value }}" {% if request.args.get('state') == state.value %}selected{% endif %}>{{ work_label(state.value) }}</option>{% endfor %}</select></label>
+  <label>ID interno do gabinete <input name="case_id" type="number" min="1" value="{{ request.args.get('case_id', '') }}"></label>
+  <label>Código de diagnóstico <input name="diagnostic" maxlength="80" value="{{ request.args.get('diagnostic', '') }}"></label>
+  <button class="internal-button">Filtrar</button>
+</form>
+<div class="internal-table-scroll" tabindex="0" role="region" aria-label="Fila de processamento">
+<table class="internal-table work-table"><thead><tr><th scope="col">Coleta</th><th scope="col">Gabinete</th><th scope="col">Coletada em</th><th scope="col">Recebida em</th><th scope="col">Estado</th><th scope="col">Associação</th><th scope="col">Ação</th></tr></thead>
+<tbody>{% for receipt in receipts %}<tr>
+  <td><a href="{{ url_for('collections.show_receipt', collection_id=receipt.id) }}">{{ receipt.id }} — {{ receipt.external_collection_id }}</a></td>
+  <td>{% if receipt.computer_case_id %}<a href="{{ url_for('computer_cases.show_computer_case', computer_case_id=receipt.computer_case_id) }}">{{ receipt.asset_tag or ('Gabinete ' ~ receipt.computer_case_id) }}</a>{% elif receipt.id in disposed_collection_ids %}Gabinete descartado{% else %}Cadastro pendente{% endif %}</td><td>{{ receipt.collected_at or '-' }}</td><td>{{ receipt.received_at }}</td>
+  <td>{{ work_status(receipt.processing_status.value) }}</td><td>{{ work_label(receipt.association_status.value) if receipt.association_status else '-' }}</td>
+  <td>{% if receipt.id in disposed_collection_ids %}Consulta histórica{% elif receipt.is_valid and receipt.processing_status.value not in ['PROCESSADA', 'HISTORICA'] %}<form class="work-form" method="post" action="{{ url_for('collections.process_collection', collection_id=receipt.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="internal-button">Processar ou retomar</button></form>{% endif %}</td>
+</tr>{% else %}<tr><td colspan="7">Nenhuma coleta para os filtros.</td></tr>{% endfor %}</tbody></table>
+</div>
+<nav class="work-flow" aria-label="Paginação das coletas"><span>Página {{ page }}</span>
+{% if page > 1 %}<a href="{{ url_for('collections.pending_collections', page=page-1, view=request.args.get('view', 'pending'), state=request.args.get('state', ''), case_id=request.args.get('case_id', ''), diagnostic=request.args.get('diagnostic', '')) }}">Anterior</a>{% endif %}
+{% if more %}<a href="{{ url_for('collections.pending_collections', page=page+1, view=request.args.get('view', 'pending'), state=request.args.get('state', ''), case_id=request.args.get('case_id', ''), diagnostic=request.args.get('diagnostic', '')) }}">Próxima</a>{% endif %}
+</nav>
+{% endblock %}

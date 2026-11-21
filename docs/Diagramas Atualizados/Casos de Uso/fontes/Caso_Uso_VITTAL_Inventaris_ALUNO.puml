@@ -1,0 +1,27 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam BackgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam titleFontSize 23
+skinparam packageStyle rectangle
+skinparam nodesep 20
+skinparam ranksep 35
+skinparam ArrowColor #333333
+skinparam usecase {
+  BackgroundColor white
+  BorderColor #444444
+}
+
+title Casos de uso - Aluno / visitante
+actor "Aluno / visitante" as Ator
+rectangle "VITTAL Inventaris" {
+  usecase "Visualizar laboratórios\ne estações" as UC1
+  usecase "Registrar chamado" as UC2
+  usecase "Consultar chamado\npor protocolo" as UC3
+}
+Ator -- UC1
+Ator -- UC2
+Ator -- UC3
+@enduml

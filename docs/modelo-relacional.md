@@ -2,16 +2,72 @@
 
 O DER Revisado e a fonte principal para a modelagem relacional do VITTAL Inventaris.
 
-Este documento registra que futuras implementacoes de banco de dados, models SQLAlchemy e migrations devem seguir o DER Revisado antes de qualquer outra fonte.
+O DER orienta tabelas, campos, chaves e relacionamentos, em conjunto com as
+[decisoes aprovadas](decisoes-vigentes.md). Divergencias ja conhecidas nao autorizam
+alterar schema automaticamente. A [matriz de rastreabilidade](estado-e-rastreabilidade.md)
+identifica pontos de conciliacao para o Reviewer.
+
+## Implementado versus previsto
+
+Revisao grafica em 2026-10-28: [DER atualizado e recortes](Diagramas%20Atualizados/Entidade-Relacionamento/README.md)
+representam a base fisica versionada e a previsao de descarte solicitada pelo
+responsavel, sem notas explicativas nas imagens. A conciliacao com o projeto
+previsto reintegrou titulo, prioridade, urgencia e observacao_encerramento em
+CHAMADO; nao foram implementados nem houve migration. O geral tem 12 entidades
+e 131 campos (118 existentes mais nove de descarte e quatro de chamado);
+isso nao significa 12 tabelas implementadas. Campos detalhados de
+MANUTENCAO_REGISTRO ainda exigem definicao; o conceito foi mantido em classes,
+sem inventar colunas nesta tarefa.
+O arquivo da raiz de docs redireciona para a nova fonte. Originais preservados.
+Foram conferidas 11 tabelas, 118 colunas e 24 FKs no PostgreSQL local, somente
+por leitura de metadados. Banco em c1d2e3f4a5b6, anterior a d2e3f4a5b6c7:
+os quatro indices parciais ainda nao estao nesse banco; nenhuma migration foi
+aplicada. Nomes/tipos/nulabilidade/tamanhos/precisao das colunas e FKs conferem
+com os models. Evidencia e limites no indice do DER. Isso nao verifica fluxos
+funcionais nem altera a triagem dos defeitos de contexto/concorrencia.
+
+Existem models/migrations de usuario, laboratorio, estacao, gabinete, monitor,
+alocacoes, tipo de problema, chamado/historico e OS. Onze revisoes Alembic estao
+presentes; isso nao comprova a revisao aplicada no banco de trabalho atual.
+MANUTENCAO_REGISTRO, UPGRADE_GABINETE e DESCARTE_ATIVO permanecem previsoes,
+nao tabelas implementadas. DESCARTE_ATIVO voltou ao DER por decisao do responsavel,
+mantendo os nove campos e relacionamentos anteriores; upgrade permanece fora
+da imagem, sem cancelar sua implementacao futura. GLPI foi retirado
+da integracao planejada em 2026-10-28, sem limpeza de codigo/banco nesta tarefa.
+O DER anterior misturava essas finalidades e foi preservado no historico.
+O novo DER permanece sujeito a revisao independente.
 
 Estado em 2026-10-22: o DER inclui previsoes futuras e divergencias em
 relacao ao schema implementado, especialmente CHAMADO. `MANUTENCAO_REGISTRO` e
 descrito neste texto, mas ainda nao tem entidade no `.puml` consultado nem model
 implementado. Uma divergencia deve ser triada conforme o
 [processo vigente](processo-desenvolvimento.md), sem sobrescrever banco ou codigo
-para obter alinhamento apenas nominal. A nova revisao nao foi concluida aqui.
+para obter alinhamento apenas nominal. A revisao grafica posterior esta indicada acima.
 
 ## Papel do banco
+
+### Alocacoes abertas - pacote 3, opcao A (2026-10-27)
+
+A revisao `d2e3f4a5b6c7`, posterior a `c1d2e3f4a5b6`, acrescenta quatro indices
+unicos parciais com `WHERE data_fim IS NULL`: por `id_gabinete` e `id_estacao`
+em `alocacao_gabinete_estacao`; por `id_monitor` e `id_estacao` em
+`alocacao_monitor_estacao`. Models declaram os mesmos nomes e predicados;
+SQLite possui o predicado equivalente apenas para testes isolados de metadados.
+Historicos fechados podem repetir ativo/estacao; gabinete e monitor continuam
+ocupando slots independentes. A migration original `f7a9c2d4e6b8` foi preservada.
+
+O upgrade exige PostgreSQL online e diagnostica duplicidades abertas, vinculos
+sem historico aberto correspondente, historicos divergentes do vinculo atual e
+status incompativeis. Se encontrar conflitos, interrompe antes dos indices com
+contagens/IDs limitados e solicita decisao de saneamento. Nao escolhe vencedor,
+encerra historico ou altera dados. Upgrade/downgrade nao saneiam a base de trabalho.
+
+Os indices impedem duplicidades abertas, mas nao constituem restricao entre
+tabelas para toda coerencia de vinculo/status/historico. A investigacao DEV
+reproduziu desvinculo antigo continuando apos retirada e nova vinculacao, com
+perda do vinculo atual do substituto, sem violar esses indices. Esse limite
+requer triagem do Tech Lead; nao representa regra aprovada ou concorrencia
+integralmente resolvida. Nao foram adotados locks explicitos nem versionamento.
 
 O PostgreSQL e a fonte de verdade do VITTAL Inventaris.
 
@@ -110,7 +166,7 @@ O chamado deve suportar:
 - vinculo com laboratorio;
 - vinculo opcional com estacao;
 - escopo e alvo coerentes com o fluxo funcional;
-- status, prioridade e historico proprios;
+- status e historico proprios; prioridade e previsao adiada, nao campo atual;
 - campos de sincronizacao com GLPI quando previstos.
 
 ### ORDEM_SERVICO

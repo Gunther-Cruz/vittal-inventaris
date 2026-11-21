@@ -1,26 +1,23 @@
-{% extends "base.html" %}
+{% extends "internal/work.html" %}
 
-{% block title %}Usuarios - VITTAL Inventaris{% endblock %}
+{% block title %}Usuários | VITTAL Inventaris{% endblock %}
 
 {% block content %}
-<h1>Usuarios</h1>
+<div class="internal-heading">
+  <h1>Usuários</h1>
+  <a class="internal-button" href="{{ url_for('usuarios.novo_usuario') }}">Novo usuário</a>
+</div>
 
-<section aria-label="QA shortcuts">
-  <h2>QA shortcuts</h2>
-  <p>Use this page to create users, edit profiles, activate/deactivate accounts, and test dashboard permission.</p>
-  <a href="{{ url_for('usuarios.novo_usuario') }}">Create user</a>
-  <a href="{{ url_for('auth.perfil') }}">Back to profile</a>
-</section>
-
-<table>
+<div class="internal-table-scroll" tabindex="0" role="region" aria-label="Usuários">
+<table class="internal-table work-table">
   <thead>
     <tr>
-      <th>Nome</th>
-      <th>Email</th>
-      <th>Perfil</th>
-      <th>Status</th>
-      <th>Dashboard</th>
-      <th>Acoes</th>
+      <th scope="col">Nome</th>
+      <th scope="col">E-mail</th>
+      <th scope="col">Perfil</th>
+      <th scope="col">Situação</th>
+      <th scope="col">Indicadores</th>
+      <th scope="col">Ações</th>
     </tr>
   </thead>
   <tbody>
@@ -35,33 +32,34 @@
           <a href="{{ url_for('usuarios.editar_usuario', usuario_id=usuario.id) }}">Editar</a>
 
           {% if usuario.id == current_user.id and usuario.ativo %}
-            <p>Voce nao pode desativar o proprio usuario.</p>
+            <p>Sua conta permanece ativa nesta tela.</p>
           {% else %}
-            <form method="post" action="{{ url_for('usuarios.alterar_status_usuario', usuario_id=usuario.id) }}">
+            <form class="work-form" method="post" action="{{ url_for('usuarios.alterar_status_usuario', usuario_id=usuario.id) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               {% if usuario.ativo %}
                 <input type="hidden" name="ativo" value="false">
-                <button type="submit">Desativar</button>
+                <button class="internal-button" type="submit">Desativar</button>
               {% else %}
                 <input type="hidden" name="ativo" value="true">
-                <button type="submit">Ativar</button>
+                <button class="internal-button" type="submit">Ativar</button>
               {% endif %}
             </form>
           {% endif %}
 
-          <form method="post" action="{{ url_for('usuarios.definir_permissao_dashboard', usuario_id=usuario.id) }}">
+          <form class="work-form" method="post" action="{{ url_for('usuarios.definir_permissao_dashboard', usuario_id=usuario.id) }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             {% if usuario.pode_visualizar_dashboard %}
               <input type="hidden" name="pode_visualizar_dashboard" value="false">
-              <button type="submit">Bloquear dashboard</button>
+              <button class="internal-button" type="submit">Bloquear indicadores</button>
             {% else %}
               <input type="hidden" name="pode_visualizar_dashboard" value="true">
-              <button type="submit">Permitir dashboard</button>
+              <button class="internal-button" type="submit">Permitir indicadores</button>
             {% endif %}
           </form>
         </td>
       </tr>
-    {% endfor %}
+    {% else %}<tr><td colspan="6">Nenhum usuário cadastrado.</td></tr>{% endfor %}
   </tbody>
 </table>
+</div>
 {% endblock %}

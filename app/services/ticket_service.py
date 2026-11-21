@@ -5,6 +5,7 @@ import secrets
 import string
 from collections.abc import Mapping
 from datetime import datetime, timezone
+from sqlalchemy import inspect
 
 from app.domain.enums import PerfilUsuario, TicketHistoryEvent, TicketScope, TicketStatus
 from app.domain.models import ComputerCase, Laboratory, Monitor, Ticket, TicketHistory, Usuario, Workstation
@@ -15,6 +16,10 @@ from app.repositories.monitor_repository import MonitorRepository
 from app.repositories.ticket_history_repository import TicketHistoryRepository
 from app.repositories.ticket_repository import TicketRepository
 from app.repositories.workstation_repository import WorkstationRepository
+from app.repositories.usuario_repository import UsuarioRepository
+from app.services.asset_disposal_service import AssetDisposalService
+from app.services.service_authorization import require_actor
+from app.transactions import atomic_service_operation
 
 EMAIL_INSTITUCIONAL_RE = re.compile(r"^[A-Z0-9._%+-]+@ifrs\.edu\.br$", re.IGNORECASE)
 PROTOCOL_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -93,12 +98,44 @@ class TicketService:
     # Internal lifecycle
     # -------------------------------------------------------------------------
 
+    @atomic_service_operation
+    def resolve_ticket(self, ticket: Ticket, technician: Usuario, solution: object) -> Ticket:
+        """Resolve the reported problem independently of related service orders.
+
+        P1 B admission runs before refresh/locking. Ticket and event share the
+        existing repository commit; an admitted failure rolls both back.
+        """
+        actor_state = inspect(technician, raiseerr=False)
+        if not isinstance(technician, Usuario) or actor_state is None or actor_state.identity is None:
+            raise PermissionError("Only active persisted technicians can resolve tickets.")
+        actor = UsuarioRepository().find_current_by_id(actor_state.identity[0])
+        if actor is None or not actor.ativo or actor.perfil != PerfilUsuario.TECNICO:
+            raise PermissionError("Only active persisted technicians can resolve tickets.")
+        if solution is None or not isinstance(solution, str) or not solution.strip():
+            raise ValueError("Solution is required.")
+        solution_text = solution.strip()
+        ticket = self.ticket_repository.lock_for_resolution(ticket.id)
+        if ticket is None:
+            raise ValueError("Ticket no longer exists.")
+        if ticket.status in self._final_statuses():
+            raise ValueError("Closed or canceled tickets cannot be resolved.")
+        previous_status = ticket.status
+        resolved_at = datetime.now(timezone.utc)
+        ticket.status = TicketStatus.RESOLVIDO
+        ticket.closed_at = resolved_at
+        self._add_history(ticket, TicketHistoryEvent.RESOLVED, solution_text, created_by_user=actor,
+                          previous_status=previous_status, new_status=TicketStatus.RESOLVIDO, created_at=resolved_at)
+        return self.ticket_repository.commit(ticket)
+
+    @atomic_service_operation
     def assign_ticket(self, ticket: Ticket, technician: Usuario) -> Ticket:
         """Assigns a ticket to a technician; full technical evolution will be handled by OS later."""
-        if technician.perfil != PerfilUsuario.TECNICO:
-            raise PermissionError("Only technicians can assume tickets.")
-        if not technician.ativo:
-            raise PermissionError("Inactive users cannot assume tickets.")
+        technician = require_actor(technician, (PerfilUsuario.TECNICO,))
+        # Cooperate with explicit resolution and replace stale identity-map
+        # state before checking terminal status or adding an assignment event.
+        ticket = self.ticket_repository.lock_for_resolution(ticket.id)
+        if ticket is None:
+            raise ValueError("Ticket no longer exists.")
         if ticket.status in (TicketStatus.RESOLVIDO, TicketStatus.CANCELADO):
             raise ValueError("Closed or canceled tickets cannot be assigned.")
 
@@ -115,6 +152,7 @@ class TicketService:
         )
         return self.ticket_repository.commit(ticket)
 
+    @atomic_service_operation
     def change_status_by_coordinator(
         self,
         ticket: Ticket,
@@ -122,13 +160,21 @@ class TicketService:
         coordinator: Usuario,
         reason: object,
     ) -> Ticket:
-        """Allows exceptional administrative status changes until the OS flow exists."""
-        self._ensure_coordinator(coordinator)
+        """Allows exceptional administrative status changes until the OS flow exists.
+
+        Shares the ticket row lock with assume/resolve, so a coordinator change
+        and a technician operation are serialized and each one evaluates the
+        status committed by the other, never a stale snapshot.
+        """
+        coordinator = require_actor(coordinator, (PerfilUsuario.COORDENADOR,))
         new_status = self._normalize_status(status)
+        reason_text = self._normalize_required_text(reason, "Reason is required.")
+        ticket = self.ticket_repository.lock_for_resolution(ticket.id)
+        if ticket is None:
+            raise ValueError("Ticket no longer exists.")
         if new_status == ticket.status:
             raise ValueError("Ticket already has this status.")
 
-        reason_text = self._normalize_required_text(reason, "Reason is required.")
         previous_status = ticket.status
         ticket.status = new_status
         ticket.closed_at = datetime.now(timezone.utc) if new_status in self._final_statuses() else None
@@ -152,6 +198,7 @@ class TicketService:
     # Builders and validation
     # -------------------------------------------------------------------------
 
+    @atomic_service_operation
     def _open_ticket(self, data: Mapping[str, object], created_by_user: Usuario | None) -> Ticket:
         scope = self._normalize_scope(data.get("scope", ""))
         context = self._resolve_context(scope, data)
@@ -183,12 +230,24 @@ class TicketService:
         return self.ticket_repository.commit(ticket)
 
     def _resolve_context(self, scope: TicketScope, data: Mapping[str, object]) -> dict[str, object]:
-        laboratory = self._find_laboratory(data.get("laboratory_id"))
-        workstation = self._find_workstation(data.get("workstation_id"))
-        computer_case = self._find_computer_case(data.get("computer_case_id"))
-        monitor = self._find_monitor(data.get("monitor_id"))
+        # Resolve only the selected scope. A workstation supplies its own
+        # laboratory, and irrelevant asset inputs must not create references.
+        laboratory = None
+        workstation = None
+        computer_case = None
+        monitor = None
+        if scope != TicketScope.LABORATORY:
+            workstation = self._find_workstation(data.get("workstation_id"))
+            # The map fixes laboratory and workstation together; a laboratory
+            # that disagrees with the workstation's own is a stale or forged
+            # context and must not silently pick one of them.
+            submitted_laboratory = self._optional_int(data.get("laboratory_id"))
+            if (workstation is not None and submitted_laboratory is not None
+                    and submitted_laboratory != workstation.laboratory_id):
+                raise ValueError("Workstation does not belong to the selected laboratory.")
 
         if scope == TicketScope.LABORATORY:
+            laboratory = self._find_laboratory(data.get("laboratory_id"))
             if laboratory is None:
                 raise ValueError("Laboratory is required for laboratory tickets.")
         elif scope == TicketScope.WORKSTATION:
@@ -196,15 +255,21 @@ class TicketService:
                 raise ValueError("Workstation is required for workstation tickets.")
             laboratory = workstation.laboratory
         elif scope == TicketScope.COMPUTER_CASE:
+            computer_case = self._find_computer_case(data.get("computer_case_id"))
             if workstation is None or computer_case is None:
                 raise ValueError("Workstation and computer case are required for computer case tickets.")
-            if workstation.current_computer_case_id != computer_case.id:
+            computer_case = AssetDisposalService().lock_eligible('COMPUTER_CASE', computer_case.id)
+            workstation = self.workstation_repository.lock_for_allocation(workstation.id)
+            if workstation is None or workstation.current_computer_case_id != computer_case.id:
                 raise ValueError("Computer case is not currently assigned to this workstation.")
             laboratory = workstation.laboratory
         elif scope == TicketScope.MONITOR:
+            monitor = self._find_monitor(data.get("monitor_id"))
             if workstation is None or monitor is None:
                 raise ValueError("Workstation and monitor are required for monitor tickets.")
-            if workstation.current_monitor_id != monitor.id:
+            monitor = AssetDisposalService().lock_eligible('MONITOR', monitor.id)
+            workstation = self.workstation_repository.lock_for_allocation(workstation.id)
+            if workstation is None or workstation.current_monitor_id != monitor.id:
                 raise ValueError("Monitor is not currently assigned to this workstation.")
             laboratory = workstation.laboratory
 
@@ -228,10 +293,10 @@ class TicketService:
         created_by_user: Usuario | None = None,
         previous_status: TicketStatus | None = None,
         new_status: TicketStatus | None = None,
+        created_at: datetime | None = None,
     ) -> None:
         # History is added to the same session so ticket and audit event commit atomically.
-        db.session.add(
-            TicketHistory(
+        history = TicketHistory(
                 ticket=ticket,
                 event_type=event_type,
                 previous_status=previous_status,
@@ -239,7 +304,9 @@ class TicketService:
                 description=description,
                 created_by_user=created_by_user,
             )
-        )
+        if created_at is not None:
+            history.created_at = created_at
+        db.session.add(history)
 
     def _generate_unique_protocol(self) -> str:
         year = datetime.now(timezone.utc).strftime("%y")

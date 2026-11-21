@@ -1,3 +1,5 @@
+from sqlalchemy import select, update
+
 from app.domain.models import Usuario
 from app.extensions import db
 
@@ -8,8 +10,32 @@ class UsuarioRepository:
     def buscar_por_id(self, usuario_id: int) -> Usuario | None:
         return db.session.get(Usuario, usuario_id)
 
+    def find_current_by_id(self, user_id: int) -> Usuario | None:
+        """Refresh persisted authorization state without committing caller work."""
+        return db.session.get(Usuario, user_id, populate_existing=True)
+
     def buscar_por_email(self, email: str) -> Usuario | None:
         return Usuario.query.filter_by(email=email.strip().lower()).first()
+
+    def find_by_google_subject(self, subject: str) -> Usuario | None:
+        return db.session.execute(
+            select(Usuario).where(Usuario.google_subject == subject)
+            .execution_options(populate_existing=True),
+        ).scalar_one_or_none()
+
+    def link_google_subject(self, user: Usuario, subject: str) -> bool:
+        # Reconfirm the local prerequisites as part of the write. The unique
+        # constraint, rather than a preflight lookup, guards different users.
+        result = db.session.execute(update(Usuario).where(
+            Usuario.id == user.id,
+            Usuario.ativo.is_(True),
+            Usuario.google_subject.is_(None),
+            Usuario.email == user.email,
+            Usuario.senha_hash == user.senha_hash,
+        ).values(google_subject=subject).execution_options(synchronize_session=False))
+        linked = result.rowcount == 1
+        self.commit()
+        return linked
 
     def listar(self, filtros: dict | None = None) -> list[Usuario]:
         query = Usuario.query.order_by(Usuario.nome.asc())

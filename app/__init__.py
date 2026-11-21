@@ -1,15 +1,18 @@
 from flask import Flask
 
-from app.config import get_config
+from app.config import PROJECT_ENV_FILE, get_config
 from app.controllers import register_controllers
 from app.commands import register_commands
 from app.extensions import csrf, db, login_manager, migrate
+from app.security.oidc_access_log import protect_oidc_access_log
 
 
-def create_app(config_name: str | None = None) -> Flask:
+def create_app(config_name: str | None = None, *, env_file=PROJECT_ENV_FILE) -> Flask:
     """Create and configure the Flask application."""
+    configuration = get_config(config_name, env_file=env_file)
     app = Flask(__name__)
-    app.config.from_object(get_config(config_name))
+    app.config.from_object(configuration)
+    protect_oidc_access_log()
 
     from app.domain import models  # noqa: F401
 

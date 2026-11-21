@@ -1,0 +1,37 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam BackgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam titleFontSize 23
+skinparam packageStyle rectangle
+skinparam nodesep 20
+skinparam ranksep 35
+skinparam ArrowColor #333333
+skinparam usecase {
+  BackgroundColor white
+  BorderColor #444444
+}
+
+title Casos de uso - Técnico
+actor "Técnico" as Ator
+rectangle "VITTAL Inventaris" {
+  usecase "Fazer login" as UC1
+  usecase "Gerenciar cadastro\nde laboratórios" as UC2
+  usecase "Gerenciar cadastro\nde estações" as UC3
+  usecase "Gerenciar inventário" as UC4
+  usecase "Gerenciar chamados" as UC5
+  usecase "Gerenciar ordens de serviço" as UC6
+  usecase "Gerenciar tipos de problema" as UC7
+  usecase "Visualizar dashboards" as UC8
+}
+Ator -- UC1
+Ator -- UC2
+Ator -- UC3
+Ator -- UC4
+Ator -- UC5
+Ator -- UC6
+Ator -- UC7
+Ator -- UC8
+@enduml

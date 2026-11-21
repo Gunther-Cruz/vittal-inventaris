@@ -50,6 +50,7 @@ class TicketHistoryEvent(Enum):
     STATUS_CHANGED = "STATUS_CHANGED"
     CLOSED = "CLOSED"
     CANCELED = "CANCELED"
+    RESOLVED = "RESOLVED"
 
 
 class ServiceOrderStatus(Enum):
@@ -71,3 +72,70 @@ class ServiceOrderTargetType(Enum):
     WORKSTATION = "WORKSTATION"
     COMPUTER_CASE = "COMPUTER_CASE"
     MONITOR = "MONITOR"
+
+
+class CollectionOrigin(Enum):
+    LIVE_USB = "LIVE_USB"
+    AGENT = "AGENTE"
+
+
+class CollectionProfile(Enum):
+    PASSIVE = "PASSIVO"
+    WITH_LOAD = "COM_CARGA"
+
+
+class CollectionProcessingStatus(Enum):
+    RECEIVED = "RECEBIDA"
+    REGISTRATION_BASE = "BASE_CADASTRO"
+    WAITING_REGISTRATION = "AGUARDANDO_CADASTRO"
+    NOT_APPLIED_REJECTION = "NAO_APLICADA_RECUSA"
+    HISTORICAL = "HISTORICA"
+    PROCESSED = "PROCESSADA"
+
+
+class CollectionReviewStatus(Enum):
+    PENDING = "PENDENTE"
+    APPROVED = "APROVADA"
+    REJECTED = "RECUSADA"
+    SUPERSEDED = "ULTRAPASSADA"
+
+
+class CollectionAssociationStatus(Enum):
+    NOT_NEEDED = "NAO_NECESSARIA"
+    LINKED = "VINCULADA"
+    TECHNICAL_DEFINITION = "DEFINICAO_TECNICA"
+
+
+class CollectionAttemptResult(Enum):
+    RECEIVED = "RECEBIDA"
+    REPLAY = "REENVIO"
+    CONFLICT = "CONFLITO"
+    INVALID = "INVALIDA"
+    PROCESSING_FAILURE = "FALHA_PROCESSAMENTO"
+
+
+class RegistrationStatus(Enum):
+    PENDING = "PENDENTE"
+    APPROVED = "APROVADA"
+    REJECTED = "RECUSADA"
+
+
+class SecureBootState(Enum):
+    ENABLED = "ATIVADO"
+    DISABLED = "DESATIVADO"
+
+
+class ServiceBehavior(Enum):
+    RECORD = "REGISTRO"
+    OBSERVABLE = "OBSERVAVEL"
+    POWER_SUPPLY = "FONTE"
+
+
+class ServiceOrderOrigin(Enum):
+    MANUAL = "MANUAL"
+    COLLECTION = "COLETA"
+
+
+class AttendanceResult(Enum):
+    SERVICE_RECORDED = "SERVICO_REGISTRADO"
+    NO_PROBLEM = "SEM_PROBLEMA"

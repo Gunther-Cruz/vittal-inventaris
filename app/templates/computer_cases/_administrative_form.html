@@ -1,0 +1,19 @@
+{% from "internal/_inventory.html" import asset_status %}
+<p>Edite os dados administrativos do gabinete.</p>
+<dl>
+  <dt>Patrimônio</dt><dd>{{ computer_case.asset_tag }}</dd>
+  <dt>Fabricante</dt><dd>{{ computer_case.manufacturer }}</dd>
+  <dt>Modelo</dt><dd>{{ computer_case.model }}</dd>
+</dl>
+
+<label for="serial_number">Número de série</label>
+<input id="serial_number" name="serial_number" type="text" value="{{ data.get('serial_number', computer_case.serial_number or '') }}">
+
+<label for="batch">Lote</label>
+<input id="batch" name="batch" type="text" value="{{ data.get('batch', computer_case.batch or '') }}">
+
+<label for="notes">Observações</label>
+<textarea id="notes" name="notes">{{ data.get('notes', computer_case.notes or '') }}</textarea>
+
+<p>Situação: {{ asset_status(computer_case.operational_status.value) }}</p>
+<p>Vínculos, retiradas e ordens de serviço controlam a situação do ativo.</p>

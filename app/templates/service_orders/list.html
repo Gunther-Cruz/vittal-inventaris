@@ -1,55 +1,46 @@
-{% extends "base.html" %}
-
-{% block title %}Service orders - VITTAL Inventaris{% endblock %}
-
+{% extends "internal/work.html" %}
+{% from "internal/_work.html" import work_label, work_status, work_context %}
+{% block title %}Ordens de serviço | VITTAL Inventaris{% endblock %}
 {% block content %}
-<h1>Service orders</h1>
-
-<section aria-label="Actions">
-  <a href="{{ url_for('service_orders.new_service_order') }}">Create standalone service order</a>
-</section>
-
-<section aria-label="Filters">
-  <form method="get" action="{{ url_for('service_orders.list_service_orders') }}">
-    <label for="status">Status</label>
-    <select id="status" name="status">
-      <option value="">All</option>
-      {% for status in statuses %}
-        <option value="{{ status.value }}" {% if request.args.get('status') == status.value %}selected{% endif %}>{{ status.value }}</option>
-      {% endfor %}
-    </select>
-    <button type="submit">Filter</button>
+<div class="internal-heading">
+  <h1>Ordens de serviço</h1>
+  {% if can_manage %}<a class="internal-button" href="{{ url_for('service_orders.new_service_order') }}">Nova OS avulsa</a>{% endif %}
+</div>
+<div class="internal-panel work-filter-panel">
+  <form class="work-filters" method="get" action="{{ url_for('service_orders.list_service_orders') }}" aria-label="Filtrar ordens de serviço">
+    <label for="status">Situação
+      <select id="status" name="status">
+        <option value="">Todas</option>
+        {% for status in statuses %}
+          <option value="{{ status.value }}"{% if request.args.get('status') == status.value %} selected{% endif %}>{{ work_label(status.value) }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="internal-button">Filtrar</button>
+    <a href="{{ url_for('service_orders.list_service_orders') }}">Limpar filtro</a>
   </form>
-</section>
-
-{% if service_orders %}
-  <table>
-    <thead>
-      <tr>
-        <th>ID</th>
-        <th>Ticket</th>
-        <th>Target</th>
-        <th>Problem</th>
-        <th>Status</th>
-        <th>Technician</th>
-        <th>Actions</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for service_order in service_orders %}
+</div>
+<p><a href="{{ url_for('service_orders.attendance_history') }}">Consultar atendimentos por alvo</a></p>
+{% if filter_error %}
+  <p class="work-error-text" role="alert" id="filtro-invalido">{{ filter_error }} Ajuste o filtro e tente novamente.</p>
+{% elif service_orders %}
+  <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Fila de ordens de serviço">
+    <table class="internal-table work-table">
+      <thead><tr><th scope="col">OS e serviço</th><th scope="col">Situação</th><th scope="col">Alvo</th><th scope="col">Chamado</th><th scope="col">Técnico</th></tr></thead>
+      <tbody>
+      {% for order in service_orders %}
         <tr>
-          <td>{{ service_order.id }}</td>
-          <td>{{ service_order.ticket.protocol if service_order.ticket else "Standalone" }}</td>
-          <td>{{ service_order.target_type.value }}</td>
-          <td>{{ service_order.problem_type.code }} - {{ service_order.problem_type.name }}</td>
-          <td>{{ service_order.status.value }}</td>
-          <td>{{ service_order.technician.email }}</td>
-          <td><a href="{{ url_for('service_orders.show_service_order', service_order_id=service_order.id) }}">Details</a></td>
+          <th scope="row"><a href="{{ url_for('service_orders.show_service_order', service_order_id=order.id) }}">OS {{ order.id }} · {{ order.historical_service_label }}</a></th>
+          <td>{{ work_status(order.status.value) }}</td>
+          <td>{{ work_label(order.target_type.value) }} · {{ work_context(order) }}</td>
+          <td>{% if order.ticket %}<a href="{{ url_for('tickets.show_ticket', ticket_id=order.ticket.id) }}">{{ order.ticket.protocol }}</a>{% else %}Avulsa{% endif %}</td>
+          <td>{{ order.technician.nome if order.technician else 'Sem responsável' }}</td>
         </tr>
       {% endfor %}
-    </tbody>
-  </table>
+      </tbody>
+    </table>
+  </div>
 {% else %}
-  <p>No service orders found.</p>
+  <p class="internal-empty">Nenhuma ordem de serviço para o filtro selecionado.</p>
 {% endif %}
 {% endblock %}

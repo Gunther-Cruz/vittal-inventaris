@@ -24,6 +24,8 @@ class MonitorServiceTestCase(unittest.TestCase):
         monitor = self.inventory_service.create_monitor(self._monitor_data())
 
         self.assertIsNotNone(monitor.id)
+        self.assertFalse(hasattr(monitor, "purchase_date"))
+        self.assertNotIn("data_compra", monitor.__table__.columns)
         self.assertEqual("MON-001", monitor.asset_tag)
         self.assertEqual("MSN-001", monitor.serial_number)
         self.assertEqual(Decimal("21.50"), monitor.screen_size_inches)
@@ -84,10 +86,6 @@ class MonitorServiceTestCase(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Screen size must be a valid decimal number."):
             self.inventory_service.create_monitor(self._monitor_data(screen_size_inches="large"))
 
-    def test_rejects_invalid_purchase_date(self):
-        with self.assertRaisesRegex(ValueError, "Purchase date must use YYYY-MM-DD."):
-            self.inventory_service.create_monitor(self._monitor_data(purchase_date="15/03/2022"))
-
     def test_get_monitor_not_found(self):
         with self.assertRaises(LookupError):
             self.inventory_service.get_monitor(999)
@@ -98,7 +96,6 @@ class MonitorServiceTestCase(unittest.TestCase):
             "serial_number": "msn-001",
             "manufacturer": "Dell",
             "model": "E2216H",
-            "purchase_date": "2022-03-15",
             "screen_size_inches": "21.50",
             "display_connection": "HDMI",
             "notes": "Initial monitor collection",

@@ -1,0 +1,106 @@
+{
+  "captured_on": "2026-10-26",
+  "description": "Copia anterior a consolidacao; paths relativos a raiz original do repositorio; nao representa a primeira versao dos diagramas.",
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "bytes": 2303,
+      "sha256": "23701dbe3301334335c902cbf8c0773d12c5a1af08897f0acd075929089cd8e8"
+    },
+    {
+      "path": "docs/arquitetura.md",
+      "bytes": 6132,
+      "sha256": "2436bc28206393202d7e1719cf07d35238ac83909eb04da837ca76832a42a32a"
+    },
+    {
+      "path": "docs/avaliacao-arquitetural.md",
+      "bytes": 13601,
+      "sha256": "41d462f10a3cc436734a609a269c31d3c76aa1e6130bc5a6fe0b67ff161ff95a"
+    },
+    {
+      "path": "docs/backlog.md",
+      "bytes": 3667,
+      "sha256": "42d4c438bbb89069862580d981c0774cfafd6ee4e9e06e69bc36464fbbe95b65"
+    },
+    {
+      "path": "docs/Caso_Uso_VITTAL_Inventaris_ALUNO.puml",
+      "bytes": 380,
+      "sha256": "c95e6aa49b44ce0ea2ad0c9dd030673fc9e5616a6123bf1ca690a90829408f1a"
+    },
+    {
+      "path": "docs/Caso_Uso_VITTAL_Inventaris_COORDENADOR.puml",
+      "bytes": 478,
+      "sha256": "a43bc55ba67b14be748c9f2017b4cf123f0996be83fed9c87ebdb546d4e42a2e"
+    },
+    {
+      "path": "docs/Caso_Uso_VITTAL_Inventaris_GERAL.puml",
+      "bytes": 3665,
+      "sha256": "5e1b94521e4379aa2ea4a31fb5237e24d6904fe180b3914fc11c33f63f8f7c15"
+    },
+    {
+      "path": "docs/Caso_Uso_VITTAL_Inventaris_PROFESSOR.puml",
+      "bytes": 751,
+      "sha256": "c5b7446175e400185e4cc7c203d320fa8bef49a6d6bfe426d31d8a274a23b259"
+    },
+    {
+      "path": "docs/Caso_Uso_VITTAL_Inventaris_TECNICO.puml",
+      "bytes": 646,
+      "sha256": "049d8d2b0d26f7f2fa8cfff606325f0a18c780a0fe9cb6a42c1835666adace1b"
+    },
+    {
+      "path": "docs/casos-uso.md",
+      "bytes": 5037,
+      "sha256": "913af2cccbdd8bb64be4c1146cb45e00573620d65b7221c9cc2989772443172c"
+    },
+    {
+      "path": "docs/Classes_VITTAL_Inventaris.puml",
+      "bytes": 10969,
+      "sha256": "965764c8b00f1d9dfeb21b051e4be2d9d79af685ad9a7de4bd91e5ad3378358d"
+    },
+    {
+      "path": "docs/codex_instrucoes.md",
+      "bytes": 7560,
+      "sha256": "4cebb93c668766e131c2ab70f8d122577fd8851dde34797d674c1ec08ac16787"
+    },
+    {
+      "path": "docs/contratos-json.md",
+      "bytes": 2582,
+      "sha256": "3a79951e6eab8a632e635ef249055db63d2dc425626356b3d1b965f19008ae43"
+    },
+    {
+      "path": "docs/decisoes-glpi.md",
+      "bytes": 2029,
+      "sha256": "68ae2bd063a678bff1d4a62cfc6706660ebd7c5ef57e474c6dd93126729e76e5"
+    },
+    {
+      "path": "docs/DER_VITTAL_Inventaris.puml",
+      "bytes": 7684,
+      "sha256": "c819620196100b921eee4adcda64866ff44042f8fc47af8b1697e7b58d6b6baf"
+    },
+    {
+      "path": "docs/diagrama-classes.md",
+      "bytes": 7630,
+      "sha256": "c4be31ba1ae11ef6b062ea2caac222be1575ae49dddff0eeeea035f44b2cd2fc"
+    },
+    {
+      "path": "docs/execucao-local.md",
+      "bytes": 3522,
+      "sha256": "4bd1452c99a06dc06de2c98e7dc7bc3ca2e0d88423c6c31fefef4a816e16c4ac"
+    },
+    {
+      "path": "docs/modelo-relacional.md",
+      "bytes": 5424,
+      "sha256": "b846de43a4a370f1ed2aa9ffff0f93f6bf961786ac0963ffd53e6e85704f950d"
+    },
+    {
+      "path": "docs/processo-desenvolvimento.md",
+      "bytes": 11747,
+      "sha256": "ee4f5e3e1af76451f6d0f64cbe5138f874d380e64d09d3e600c180e3054a10cd"
+    },
+    {
+      "path": "README.md",
+      "bytes": 4023,
+      "sha256": "a24b86c993ccf84d6f238635848bdc49d795f54981cbd5b3f2eb2a84f0332818"
+    }
+  ]
+}

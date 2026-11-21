@@ -1,0 +1,54 @@
+{% extends "internal/work.html" %}
+{% from "internal/_inventory.html" import breadcrumb %}
+{% from "internal/_work.html" import work_status, work_label %}
+{% block title %}Coleta {{ receipt.id }} | VITTAL Inventaris{% endblock %}
+{% block content %}
+{{ breadcrumb([('Recebimentos', url_for('collections.list_receipts'))]) }}
+<div class="internal-heading">
+  <div><h1>Coleta {{ receipt.id }}</h1><p>Patrimônio {{ receipt.asset_tag or 'não registrado' }}</p></div>
+  {{ work_status(receipt.processing_status.value) }}
+</div>
+<section class="internal-panel" aria-labelledby="recibo">
+  <h2 id="recibo">Recibo</h2>
+  <dl class="internal-facts">
+    <div><dt>Execução</dt><dd>{{ receipt.external_collection_id }}</dd></div>
+    <div><dt>Validação do arquivo</dt><dd>{{ 'Válida' if receipt.is_valid else 'Inválida' }}</dd></div>
+    <div><dt>Recebida em</dt><dd>{{ receipt.received_at }}</dd></div>
+    <div><dt>Coletada em (UTC)</dt><dd>{{ receipt.collected_at or '—' }}</dd></div>
+    <div><dt>Origem</dt><dd>{{ receipt.origin.value if receipt.origin else '—' }}</dd></div>
+    <div><dt>Perfil de coleta</dt><dd>{{ receipt.profile.value if receipt.profile else '—' }}</dd></div>
+  </dl>
+  {% if asset_disposed %}<p>Gabinete descartado. A coleta está disponível para consulta histórica.</p>{% endif %}
+  {% if receipt.validation_errors %}
+    <p>Corrija os campos indicados na origem e gere uma nova coleta.</p>
+    {% with errors=receipt.validation_errors %}{% include 'collections/_errors.html' %}{% endwith %}
+  {% endif %}
+  {% if receipt.registration_request_id or receipt.computer_case_id or receipt.review_status %}
+    <nav class="work-flow" aria-label="Contexto da coleta">
+      {% if receipt.registration_request_id %}<a href="{{ url_for('registrations.show_request', request_id=receipt.registration_request_id) }}">Solicitação de cadastro</a>{% endif %}
+      {% if receipt.computer_case_id %}<a href="{{ url_for('computer_cases.show_computer_case', computer_case_id=receipt.computer_case_id) }}">Ficha do gabinete</a>{% endif %}
+      {% if receipt.review_status %}<a href="{{ url_for('collections.show_review', collection_id=receipt.id) }}">Revisão integral · {{ work_label(receipt.review_status.value) }}</a>{% endif %}
+    </nav>
+  {% endif %}
+  {% if not receipt.registration_request_id and receipt.is_valid and not receipt.computer_case_id and not asset_disposed %}
+    <form class="work-flow" method="post" action="{{ url_for('registrations.route_collection', collection_id=receipt.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="internal-button">Encaminhar ou retomar cadastro</button>
+    </form>
+  {% endif %}
+</section>
+
+{% include 'collections/_processing.html' %}
+
+<details class="internal-section internal-disclosure" id="tentativas-coleta"{% if request.args.get('attempt_page') %} open{% endif %}>
+  <summary>Tentativas de recebimento{% if processing %} · Página {{ processing.attempt_page }}{% endif %}</summary>
+  {% include 'collections/_attempts.html' %}
+  {% if processing %}
+    <nav class="work-flow" aria-label="Páginas de tentativas">
+      {% if processing.attempt_page > 1 %}<a href="{{ url_for('collections.show_receipt', collection_id=receipt.id, attempt_page=processing.attempt_page-1, _anchor='tentativas-coleta') }}">Tentativas mais recentes</a>{% endif %}
+      {% if processing.more_attempts %}<a href="{{ url_for('collections.show_receipt', collection_id=receipt.id, attempt_page=processing.attempt_page+1, _anchor='tentativas-coleta') }}">Tentativas mais antigas</a>{% endif %}
+    </nav>
+  {% endif %}
+</details>
+{% if report_text %}<details class="internal-section internal-disclosure"><summary>Relatório interpretado (somente leitura)</summary><pre class="work-json" tabindex="0" aria-label="Relatório interpretado">{{ report_text }}</pre></details>{% endif %}
+{% endblock %}

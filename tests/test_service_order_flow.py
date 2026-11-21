@@ -1,3 +1,4 @@
+from tests.service_fixtures import service_actor, service_data, fixture_rules
 import re
 import unittest
 
@@ -36,10 +37,12 @@ class ServiceOrderFlowTestCase(unittest.TestCase):
             {"nome": "Professor IFRS", "email": "professor@ifrs.edu.br", "senha": "SenhaTeste123", "perfil": "PROFESSOR"}
         )
         self.problem_lab = self.problem_type_service.create_problem_type(
-            {"code": 1110, "scope": "LABORATORY", "name": "Laboratory issue"}
+            service_data({"code": 1190, "scope": "LABORATORY", "name": "Laboratory issue"}),
+            user=service_actor(),
         )
         self.problem_ws = self.problem_type_service.create_problem_type(
-            {"code": 2110, "scope": "WORKSTATION", "name": "Workstation issue"}
+            service_data({"code": 2190, "scope": "WORKSTATION", "name": "Workstation issue"}),
+            user=service_actor(),
         )
 
     def tearDown(self):
@@ -147,7 +150,7 @@ class ServiceOrderFlowTestCase(unittest.TestCase):
         self.assertEqual(200, response.status_code)
         self.assertIn(b"Service order finished successfully.", response.data)
         self.assertIn(b"FINALIZADA", response.data)
-        self.assertEqual("RESOLVIDO", ticket.status.value)
+        self.assertEqual("EM_ATENDIMENTO", ticket.status.value)
 
     def test_mutation_requires_csrf(self):
         self._login("tecnico@ifrs.edu.br")

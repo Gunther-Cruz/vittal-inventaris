@@ -4,6 +4,7 @@ from flask_login import current_user
 from app.domain.enums import OperationalStatus
 from app.security.decorators import permissao_requerida
 from app.security.permissions import can_manage_asset_allocations, can_view_asset_allocations
+from app.services.allocation_errors import AllocationConflictError
 from app.services.inventory_service import InventoryService
 
 asset_allocations_bp = Blueprint("asset_allocations", __name__, url_prefix="/workstations")
@@ -13,6 +14,8 @@ UNASSIGNMENT_STATUSES = (
     OperationalStatus.EM_MANUTENCAO,
     OperationalStatus.DESATIVADO,
 )
+UNASSIGNMENT_ACTIONS = {"case-unassign", "monitor-unassign"}
+INVALID_ALLOCATION_ID = "A valid expected allocation ID is required."
 
 
 @asset_allocations_bp.get("/<int:workstation_id>/assets")
@@ -38,11 +41,12 @@ def assign_computer_case(workstation_id: int):
             current_user,
             request.form,
         )
+    except PermissionError:
+        abort(403)
     except ValueError as exc:
-        flash(str(exc), "error")
-        return _render_assets_page(inventory_service, workstation), 400
+        return _render_allocation_error(inventory_service, workstation, "case-assign", exc)
 
-    flash("Computer case assigned successfully.", "success")
+    flash("Gabinete vinculado à estação.", "success")
     return redirect(url_for("asset_allocations.show_workstation_assets", workstation_id=workstation.id))
 
 
@@ -52,17 +56,24 @@ def unassign_computer_case(workstation_id: int):
     """Unassigns the current computer case and closes its active allocation."""
     inventory_service = InventoryService()
     workstation = _get_workstation_or_404(inventory_service, workstation_id)
+    expected_allocation_id = None
     try:
+        expected_allocation_id = _get_expected_allocation_id()
         inventory_service.unassign_computer_case_from_workstation(
             workstation,
             current_user,
             request.form,
+            expected_allocation_id=expected_allocation_id,
         )
+    except PermissionError:
+        abort(403)
     except ValueError as exc:
-        flash(str(exc), "error")
-        return _render_assets_page(inventory_service, workstation), 400
+        return _render_allocation_error(
+            inventory_service, workstation, "case-unassign", exc,
+            expected_allocation_id=expected_allocation_id,
+        )
 
-    flash("Computer case unassigned successfully.", "success")
+    flash("Gabinete desvinculado da estação.", "success")
     return redirect(url_for("asset_allocations.show_workstation_assets", workstation_id=workstation.id))
 
 
@@ -80,11 +91,12 @@ def assign_monitor(workstation_id: int):
             current_user,
             request.form,
         )
+    except PermissionError:
+        abort(403)
     except ValueError as exc:
-        flash(str(exc), "error")
-        return _render_assets_page(inventory_service, workstation), 400
+        return _render_allocation_error(inventory_service, workstation, "monitor-assign", exc)
 
-    flash("Monitor assigned successfully.", "success")
+    flash("Monitor vinculado à estação.", "success")
     return redirect(url_for("asset_allocations.show_workstation_assets", workstation_id=workstation.id))
 
 
@@ -94,30 +106,123 @@ def unassign_monitor(workstation_id: int):
     """Unassigns the current monitor and closes its active allocation."""
     inventory_service = InventoryService()
     workstation = _get_workstation_or_404(inventory_service, workstation_id)
+    expected_allocation_id = None
     try:
+        expected_allocation_id = _get_expected_allocation_id()
         inventory_service.unassign_monitor_from_workstation(
             workstation,
             current_user,
             request.form,
+            expected_allocation_id=expected_allocation_id,
         )
+    except PermissionError:
+        abort(403)
     except ValueError as exc:
-        flash(str(exc), "error")
-        return _render_assets_page(inventory_service, workstation), 400
+        return _render_allocation_error(
+            inventory_service, workstation, "monitor-unassign", exc,
+            expected_allocation_id=expected_allocation_id,
+        )
 
-    flash("Monitor unassigned successfully.", "success")
+    flash("Monitor desvinculado da estação.", "success")
     return redirect(url_for("asset_allocations.show_workstation_assets", workstation_id=workstation.id))
 
 
-def _render_assets_page(inventory_service: InventoryService, workstation):
-    return render_template(
+def _get_expected_allocation_id() -> int:
+    values = request.form.getlist("expected_allocation_id")
+    if len(values) != 1 or not values[0].isascii() or not values[0].isdecimal():
+        raise ValueError(INVALID_ALLOCATION_ID)
+    try:
+        allocation_id = int(values[0])
+    except ValueError:
+        raise ValueError(INVALID_ALLOCATION_ID) from None
+    if allocation_id <= 0:
+        raise ValueError(INVALID_ALLOCATION_ID)
+    return allocation_id
+
+
+def _redirect_unassignment_conflict(workstation_id: int):
+    flash("O vínculo mudou. Confira os equipamentos na página recarregada antes de tentar novamente.", "error")
+    return redirect(url_for("asset_allocations.show_workstation_assets", workstation_id=workstation_id), code=303)
+
+
+def _render_allocation_error(inventory_service, workstation, action, error, *, expected_allocation_id=None):
+    if isinstance(error, AllocationConflictError):
+        if action in UNASSIGNMENT_ACTIONS:
+            return _redirect_unassignment_conflict(workstation.id)
+        flash("O vínculo mudou durante a operação. Confira os equipamentos e tente novamente.", "error")
+        return _render_assets_page(inventory_service, workstation), 400
+
+    descriptions = {
+        "Movement reason is required.": "Informe o motivo da movimentação.",
+        "Movement reason must have at most 255 characters.": "O motivo da movimentação deve ter no máximo 255 caracteres.",
+        "Inactive workstations cannot receive assets.": "Estações arquivadas ou inativas não podem receber equipamentos.",
+        "Inactive laboratories cannot receive assets.": "Laboratórios inativos não podem receber equipamentos.",
+        "Workstation already has a computer case.": "A estação já tem um gabinete vinculado.",
+        "Workstation already has a monitor.": "A estação já tem um monitor vinculado.",
+        "Workstation has no computer case.": "A estação está sem gabinete vinculado.",
+        "Workstation has no monitor.": "A estação está sem monitor vinculado.",
+        "Computer case already has an active allocation.": "O gabinete já tem um vínculo ativo.",
+        "Monitor already has an active allocation.": "O monitor já tem um vínculo ativo.",
+        "Active computer case allocation not found.": "Não foi encontrado um vínculo ativo para o gabinete.",
+        "Active monitor allocation not found.": "Não foi encontrado um vínculo ativo para o monitor.",
+        "Invalid operational status.": "Selecione uma situação válida.",
+        "Invalid unassignment status.": "Selecione uma situação válida após a retirada.",
+        INVALID_ALLOCATION_ID: "Recarregue a página e confira o vínculo antes de confirmar a retirada.",
+        "Only unassigned functional computer cases can be assigned.": "Selecione um gabinete funcional e desalocado.",
+        "Only unassigned functional monitors can be assigned.": "Selecione um monitor funcional e desalocado.",
+    }
+    keep_form = action not in UNASSIGNMENT_ACTIONS or expected_allocation_id is not None
+    return _render_assets_page(
+        inventory_service, workstation, failed_action=action if keep_form else None,
+        form_data=request.form if keep_form else None,
+        error_message=descriptions.get(str(error), str(error)),
+        expected_allocation_id=expected_allocation_id,
+    )
+
+
+def _render_assets_page(
+    inventory_service: InventoryService, workstation, *, failed_action=None, form_data=None,
+    error_message=None, expected_allocation_id=None,
+):
+    can_edit = can_manage_asset_allocations(current_user)
+    # New allocations are blocked in an archived station and in any station of
+    # an inactive laboratory; withdrawal and history remain available.
+    accepts_assets = workstation.active and workstation.laboratory.active
+    computer_case_history = inventory_service.list_workstation_computer_case_allocations(workstation)
+    monitor_history = inventory_service.list_workstation_monitor_allocations(workstation)
+    case_active_allocation_id = next((
+        record.id for record in computer_case_history
+        if record.end_at is None and record.computer_case_id == workstation.current_computer_case_id
+    ), None)
+    monitor_active_allocation_id = next((
+        record.id for record in monitor_history
+        if record.end_at is None and record.monitor_id == workstation.current_monitor_id
+    ), None)
+    if expected_allocation_id is not None:
+        current_id = case_active_allocation_id if failed_action == "case-unassign" else monitor_active_allocation_id
+        # A different movement may have become visible after a validation error.
+        # Never put its identity in a retry form carrying the older reason.
+        if current_id != expected_allocation_id:
+            return _redirect_unassignment_conflict(workstation.id)
+    if error_message is not None:
+        flash(error_message, "error")
+
+    page = render_template(
         "asset_allocations/detail.html",
         workstation=workstation,
-        available_computer_cases=inventory_service.list_available_computer_cases(),
-        available_monitors=inventory_service.list_available_monitors(),
-        computer_case_history=inventory_service.list_workstation_computer_case_allocations(workstation),
-        monitor_history=inventory_service.list_workstation_monitor_allocations(workstation),
+        available_computer_cases=inventory_service.list_available_computer_cases()
+        if can_edit and accepts_assets and workstation.current_computer_case_id is None else [],
+        available_monitors=inventory_service.list_available_monitors()
+        if can_edit and accepts_assets and workstation.current_monitor_id is None else [],
+        computer_case_history=computer_case_history,
+        monitor_history=monitor_history,
+        case_active_allocation_id=case_active_allocation_id,
+        monitor_active_allocation_id=monitor_active_allocation_id,
         unassignment_statuses=UNASSIGNMENT_STATUSES,
+        failed_action=failed_action,
+        form_data=form_data,
     )
+    return (page, 400) if error_message is not None else page
 
 
 def _get_workstation_or_404(inventory_service: InventoryService, workstation_id: int):

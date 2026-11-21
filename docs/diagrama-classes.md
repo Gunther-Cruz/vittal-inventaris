@@ -4,6 +4,41 @@ O Diagrama de Classes e a fonte principal para a organizacao do dominio do VITTA
 
 Este documento registra que futuras implementacoes de classes, models, enums, services e repositories devem respeitar as responsabilidades e estruturas definidas no Diagrama de Classes.
 
+## Correspondencia vigente em 2026-10-26
+
+Revisao grafica em 2026-10-28: [Classes atualizadas](Diagramas%20Atualizados/Classes/README.md).
+Representam o projeto a entregar, nao somente classes implementadas. Tres
+recortes (dominio, services, enums) e geral compartilham definicoes; fonte antiga
+preservada e entrada da raiz redirecionada. Nomes novos em ingles; classes
+Usuario/UsuarioService/PerfilUsuario existentes nao foram renomeadas no codigo.
+Ausencia de implementacao nao cancela previsoes. GLPI sai por decisao expressa;
+upgrade fica fora desta versao grafica por escolha do responsavel, mas continua
+pendente. Descarte, dashboards, prioridade e manutencao individual foram mantidos.
+MaintenanceRecord representa 1 OS -> N registros, sem inventar campos ainda nao
+definidos. A matriz e o README do conjunto distinguem previsoes de entregas.
+
+Ler o [catalogo de decisoes](decisoes-vigentes.md) e a
+[matriz de conciliacao](estado-e-rastreabilidade.md). O .puml inclui conceitos
+futuros; nao e inventario exclusivo de classes implementadas. Nao e exigido criar
+uma classe separada por cada nome historico se o comportamento possui local claro.
+
+| Conceito | Codigo observado | Qualificacao |
+| --- | --- | --- |
+| Laboratorio / EstacaoTrabalho | Laboratory / Workstation | Models ORM, estacao fixa |
+| AtivoTI / Gabinete / Monitor | ITAssetMixin / ComputerCase / Monitor | Abstracao sem tabela propria |
+| Chamado / HistoricoChamado | Ticket / TicketHistory | Quatro escopos; RESOLVIDO, nao CONCLUIDO |
+| OrdemServico / TipoProblema | ServiceOrder / ProblemType | Alvo inclui estacao; classificacao na OS |
+| InventarioService / ChamadoService / OrdemServicoService | InventoryService / TicketService / ServiceOrderService | Casos de uso presentes |
+| AuthService / UsuarioService | AuthService / UsuarioService | Autenticar separado de gestao administrativa |
+| HistoricoChamadoService | Eventos em TicketService e ServiceOrderService | Extracao nao implementada nem obrigatoria so pelo nome |
+| ManutencaoRegistro/ManutencaoService | Sem implementacao | Direcao aprovada, detalhes ainda abertos |
+| DescarteAtivo / DashboardService | AssetDisposal / DashboardService previstos | Mantidos no projeto grafico, nao classes prontas |
+| UpgradeGabinete | Sem implementacao | Fora desta versao grafica por decisao expressa; continua pendente |
+| GlpiAdapter | Sem integracao | Retirado do projeto vigente por decisao expressa |
+
+Os models dependem do ORM e Usuario atende ao Flask-Login; a restricao abaixo
+e contra fluxo HTTP/logica de tela no dominio, nao alegacao de dominio puro.
+
 Estado em 2026-10-22: as classes listadas incluem previsoes, nao apenas
 implementacoes. `ManutencaoRegistro` ainda nao consta como classe no `.puml`
 consultado nem no codigo. Nomes/status/escopos de chamados e responsabilidades
@@ -28,11 +63,11 @@ O Diagrama de Classes orienta:
 - Services devem representar casos de uso e regras de negocio.
 - Repositories devem representar a interface de acesso aos dados persistidos.
 - Enums devem ser criados apenas quando houver definicao de estados, tipos ou categorias no dominio.
-- O dominio nao deve conter chamadas HTTP para GLPI, detalhes de Flask ou logica de tela.
+- O dominio nao deve conter chamadas HTTP para GLPI, fluxo de requisicao Flask ou logica de tela; models ORM permanecem conforme arquitetura.md.
 
 ## Enums centrais
 
-Os enums ja consolidados no projeto incluem, no minimo:
+Os nomes conceituais do planejamento original incluem, no minimo:
 
 - `PerfilUsuario`
 - `EscopoChamado`
@@ -45,6 +80,11 @@ Os enums ja consolidados no projeto incluem, no minimo:
 - `DisplayConnection`
 
 Esses estados e categorias devem guiar tanto a modelagem do dominio quanto a futura persistencia.
+
+No codigo, nomes correspondentes incluem TicketScope, TicketStatus, ProblemScope,
+ServiceOrderTargetType, ServiceOrderStatus, MaintenanceType e OperationalStatus.
+Prioridade nao existe como enum implementado. Nao traduzir automaticamente valores
+persistidos; reconciliar nomes conceituais, Python e colunas em vez de equipara-los.
 
 `DisplayConnection` padroniza o tipo de conexao de video do monitor, como
 `HDMI`, `VGA`, `DISPLAYPORT`, `DVI`, `USB_C` e `OUTRA`. O objetivo e evitar
@@ -101,13 +141,13 @@ Deve respeitar o DER e o Diagrama de Classes, incluindo:
 - upgrades;
 - manutencoes;
 - descarte;
-- campos futuros de sincronizacao com GLPI quando previstos.
+- nao inclui sincronizacao GLPI no projeto vigente.
 
 ### Monitor
 
 Representa o monitor como ativo individualizado.
 
-Tambem deve possuir patrimonio, estado operacional, historico e eventual sincronizacao com GLPI quando prevista.
+Tambem deve possuir patrimonio, estado operacional e historico; GLPI foi retirado do projeto vigente.
 
 ### Usuario
 
@@ -183,18 +223,28 @@ Representa o descarte de gabinete, monitor ou peca vinculada.
 Os services aprovados como referencia arquitetural incluem:
 
 - `AuthService`
+- `UsuarioService`
 - `InventarioService`
+- `ProblemTypeService`
 - `ChamadoService`
 - `OrdemServicoService`
+- `HistoricoChamadoService`
 - `ManutencaoService`
 - `DashboardService`
-- `GlpiAdapter`
 
 ### AuthService
 
 Centraliza autenticacao e autorizacao dos usuarios persistidos.
 
 ### InventarioService
+
+No pacote 3/CR-02, os nomes e contratos de vinculo/desvinculo do
+`InventoryService` sao preservados. Atribuicoes passam a usar a mesma admissao
+transacional das retiradas; conflito de unicidade de alocacao e exposto por
+`AllocationConflictError`, subclasse de `ValueError` ja tratada pelos controllers.
+Nao se acrescentou model de dominio nem outro coordenador de transacoes.
+Indices parciais/diagnostico estao qualificados em `modelo-relacional.md`;
+nao se infere coerencia concorrente integral entre tabelas a partir deles.
 
 Centraliza:
 
@@ -230,9 +280,10 @@ Centraliza a geracao dos registros finais de manutencao.
 
 Centraliza consolidacao e entrega de indicadores analiticos.
 
-### GlpiAdapter
+### GlpiAdapter - registro historico, retirado do projeto vigente
 
-Encapsula toda a integracao externa entre o VITTAL e o GLPI.
+O desenho anterior encapsulava aqui a integracao externa com GLPI. A decisao
+de 2026-10-28 retirou essa integracao; nao implementar esta classe por esta lista.
 
 ## Regras de implementacao
 
@@ -241,7 +292,9 @@ Encapsula toda a integracao externa entre o VITTAL e o GLPI.
 - Integracao com GLPI deve ficar fora do dominio.
 - O bootstrap inicial do projeto pode criar a estrutura de pastas e classes-base, mas nao deve inventar entidades fora do DER e do Diagrama de Classes.
 
-## Implicacoes para as tarefas 3 e 3.1
+## Registro historico: implicacoes para as tarefas 3 e 3.1
+
+Bootstrap ja implementado; esta secao preserva a intencao inicial, nao tarefa atual.
 
 Na fase de bootstrap:
 

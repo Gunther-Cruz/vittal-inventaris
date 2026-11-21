@@ -1,0 +1,21 @@
+{% extends "internal/work.html" %}
+{% from "internal/_work.html" import work_label, work_status %}
+{% block title %}Revisões de configuração | VITTAL Inventaris{% endblock %}
+{% block content %}
+<h1>Revisões de configuração</h1>
+{% include 'collections/_workflow.html' %}
+<p>Conferir reconhece a informação exibida. Aprovar aplica a proposta integral determinada; não conclui OS nem muda fonte, chamado ou alocação.</p>
+<form class="work-filters internal-panel work-filter-panel" method="get" aria-label="Filtrar revisões">
+<label>Estado <select name="state"><option value="PENDENTE">Pendente</option>{% for state in ['APROVADA','RECUSADA','ULTRAPASSADA'] %}<option value="{{ state }}" {% if request.args.get('state') == state %}selected{% endif %}>{{ work_label(state) }}</option>{% endfor %}</select></label>
+<label>ID interno do gabinete <input type="number" min="1" name="case_id" value="{{ request.args.get('case_id', '') }}"></label><button class="internal-button">Filtrar</button>
+</form>
+<div class="internal-table-scroll" tabindex="0" role="region" aria-label="Fila de revisões">
+<table class="internal-table work-table"><thead><tr><th scope="col">Coleta</th><th scope="col">Gabinete</th><th scope="col">Estado</th><th scope="col">Proposta criada</th><th scope="col">Base fixa</th><th scope="col">Diferenças provadas</th></tr></thead><tbody>
+{% for row in reviews %}<tr><td><a href="{{ url_for('collections.show_review', collection_id=row.id) }}">{{ row.id }}</a></td><td><a href="{{ url_for('computer_cases.show_computer_case', computer_case_id=row.computer_case_id) }}">{{ row.asset_tag or row.computer_case_id }}</a></td><td>{{ work_status(row.review_status.value) }}</td><td>{{ row.review_created_at }}</td><td>{{ row.reference_configuration_id }}</td><td>{{ row.different_components | join(', ') }}</td></tr>{% else %}<tr><td colspan="6">Nenhuma revisão para estes filtros.</td></tr>{% endfor %}
+</tbody></table>
+</div>
+<nav class="work-flow" aria-label="Paginação das revisões"><span>Página {{ page }}</span>
+{% if page > 1 %}<a href="{{ url_for('collections.review_queue', page=page-1, state=request.args.get('state', 'PENDENTE'), case_id=request.args.get('case_id', '')) }}">Anterior</a>{% endif %}
+{% if more %}<a href="{{ url_for('collections.review_queue', page=page+1, state=request.args.get('state', 'PENDENTE'), case_id=request.args.get('case_id', '')) }}">Próxima</a>{% endif %}
+</nav>
+{% endblock %}

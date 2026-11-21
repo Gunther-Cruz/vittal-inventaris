@@ -4,12 +4,34 @@
 
 Ler [processo-desenvolvimento.md](processo-desenvolvimento.md). O chat 01 passou
 a atuar exclusivamente como Tech Lead / Arquiteto; a implementacao cabe ao chat
-02 - Software Engineer / DEV, ja criado, mas ainda nao acionado para o pacote 1.
+02 - Software Engineer / DEV, ja atuante nos pacotes de correcao.
 Reviewer e QA sao independentes;
 o responsavel define prioridades/regras e aceita entregas. A antiga atribuicao
 generica de implementar neste chat foi substituida por essa divisao de papeis.
 As regras tecnicas abaixo permanecem vigentes; instrucoes de implementacao
 aplicam-se ao DEV quando houver tarefa autorizada, nao a toda conversa.
+
+Atualizacao do responsavel em 2026-11-17: testes/probes/HTTP/migrations de validacao
+sao preparados/executados somente pelo QA. DEV implementa e entrega diff/fontes/
+riscos; Code Reviewer revisa estaticamente engenharia/arquitetura e encaminha
+ao QA qualquer cenario que precise de execucao. Nao executar testes em DEV/03,
+mesmo que tarefa ou skill anterior os solicite. Preservar evidencias antigas;
+nao apagar ou relaxar testes. Isso substitui a execucao DEV descrita abaixo,
+sem mudar a responsabilidade documental do Tech Lead ou o aceite QA/03.
+
+Delimitacao aprovada em 2026-10-27: DEV entrega implementacao, testes e
+relatorio/evidencias da tarefa. Documentacao tecnica consolidada (inclusive
+README/docs), diagramas, progresso, refinamentos e checklists sao atualizados
+pelo Tech Lead apos sua analise e o retorno QA. DEV aponta o que precisa mudar
+nesses registros, mas nao os edita por uma autorizacao generica de implementar.
+Comentarios/docstrings do codigo e relatorios/scripts de evidencia proprios
+continuam parte da entrega DEV. Edicoes documentais anteriores permanecem
+preservadas; esta regra vale para proximas tarefas, sem reversao automatica.
+
+Comecar pelo [indice documental](README.md) e pelo
+[catalogo de decisoes](decisoes-vigentes.md). Copias em docs/historico sao acervo,
+nao instrucoes vigentes. A [matriz de estado](estado-e-rastreabilidade.md) separa
+implementacao, resultados anteriores e aceite; conferir a versao novamente.
 
 O direcionamento reafirmado e inventario util, historico, dashboards e login
 Google institucional, preservando chamados, OSs e todo trabalho em andamento.
@@ -26,6 +48,11 @@ O projeto nao deve ser tratado como um helpdesk generico. Ele precisa atender ao
 
 ## Stack
 
+Atualizacao de 2026-10-28: GLPI foi retirado da integracao planejada.
+As mencoes condicionais e regras de sincronizacao abaixo preservam o desenho
+anterior; nao autorizam integrar GLPI nem remover codigo/campos nesta tarefa.
+Ver decisoes-glpi.md. A arquitetura Flask/PostgreSQL permanece inalterada.
+
 - Python
 - Flask
 - PostgreSQL
@@ -33,9 +60,8 @@ O projeto nao deve ser tratado como um helpdesk generico. Ele precisa atender ao
 - SQLAlchemy
 - Alembic/Flask-Migrate
 - Flask Templates
-- Dash/Plotly
-- Pandas
-- GLPI via camada de integracao
+- Dash/Plotly e Pandas planejados para indicadores, ainda nao implementados
+- GLPI somente se adotado, via camada de integracao
 
 ## Regras obrigatorias
 
@@ -212,3 +238,13 @@ Ao implementar tarefas neste projeto, o DEV deve:
 6. sugerir mensagem de commit.
 
 Se houver duvida entre uma ideia nova e o material do projeto, o Codex deve priorizar os documentos tecnicos e explicar a divergencia antes de seguir.
+
+## Atualização de aceite — 2026-11-15
+
+Conforme decisão expressa do responsável, não pedir nova confirmação de aceite
+para entrega autorizada com pareceres finais favoráveis de QA e Code Reviewer
+na mesma versão, sem erros/correções obrigatórias pendentes. Tech Lead confere
+fontes, registra aceite e continua a sequência aprovada. Erro volta ao DEV;
+novas decisões de produto ou ampliação real de escopo continuam com o responsável.
+Ver a regra detalhada em processo-desenvolvimento.md. Orientações anteriores
+sobre aceite humano obrigatório devem ser lidas com essa substituição.

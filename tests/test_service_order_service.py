@@ -1,3 +1,4 @@
+from tests.service_fixtures import service_actor, service_data, fixture_rules
 import unittest
 
 from app import create_app
@@ -49,10 +50,10 @@ class ServiceOrderServiceTestCase(unittest.TestCase):
             self.technician,
             {"movement_reason": "Initial allocation"},
         )
-        self.problem_lab = self._problem(1110, "LABORATORY", "Laboratory issue")
-        self.problem_ws = self._problem(2110, "WORKSTATION", "Workstation issue")
-        self.problem_case = self._problem(3020, "COMPUTER_CASE", "Boot issue")
-        self.problem_monitor = self._problem(4110, "MONITOR", "Image issue")
+        self.problem_lab = self._problem(1190, "LABORATORY", "Laboratory issue")
+        self.problem_ws = self._problem(2190, "WORKSTATION", "Workstation issue")
+        self.problem_case = self._problem(3092, "COMPUTER_CASE", "Boot issue")
+        self.problem_monitor = self._problem(4190, "MONITOR", "Image issue")
 
     def tearDown(self):
         db.session.remove()
@@ -90,7 +91,7 @@ class ServiceOrderServiceTestCase(unittest.TestCase):
             )
 
     def test_rejects_inactive_problem_type(self):
-        self.problem_type_service.set_problem_type_status(self.problem_case, False)
+        self.problem_type_service.set_problem_type_status(self.problem_case, False, user=service_actor())
 
         with self.assertRaisesRegex(ValueError, "Inactive problem types"):
             self.service_order_service.create_standalone(
@@ -112,7 +113,7 @@ class ServiceOrderServiceTestCase(unittest.TestCase):
         self.assertEqual(TicketStatus.EM_ATENDIMENTO, ticket.status)
         self.assertEqual(2, len(self.ticket_service.list_ticket_history(ticket)))
 
-    def test_finish_service_order_resolves_ticket(self):
+    def test_finish_service_order_preserves_ticket(self):
         ticket = self._ticket("COMPUTER_CASE")
         service_order = self.service_order_service.create_for_ticket(
             ticket,
@@ -127,11 +128,11 @@ class ServiceOrderServiceTestCase(unittest.TestCase):
         )
 
         self.assertEqual(ServiceOrderStatus.FINALIZADA, service_order.status)
-        self.assertEqual(TicketStatus.RESOLVIDO, ticket.status)
+        self.assertEqual(TicketStatus.EM_ATENDIMENTO, ticket.status)
         self.assertIsNotNone(service_order.closed_at)
-        self.assertIsNotNone(ticket.closed_at)
+        self.assertIsNone(ticket.closed_at)
 
-    def test_cancel_service_order_reopens_ticket(self):
+    def test_cancel_service_order_preserves_ticket(self):
         ticket = self._ticket("WORKSTATION")
         service_order = self.service_order_service.create_for_ticket(
             ticket,
@@ -142,7 +143,7 @@ class ServiceOrderServiceTestCase(unittest.TestCase):
         self.service_order_service.cancel_service_order(service_order, self.technician, "Duplicated OS")
 
         self.assertEqual(ServiceOrderStatus.CANCELADA, service_order.status)
-        self.assertEqual(TicketStatus.ABERTO, ticket.status)
+        self.assertEqual(TicketStatus.EM_ATENDIMENTO, ticket.status)
 
     def test_coordinator_cannot_create_service_order(self):
         with self.assertRaisesRegex(PermissionError, "Only active technicians"):
@@ -166,7 +167,8 @@ class ServiceOrderServiceTestCase(unittest.TestCase):
 
     def _problem(self, code: int, scope: str, name: str):
         return self.problem_type_service.create_problem_type(
-            {"code": code, "scope": scope, "name": name, "description": "Test"}
+            service_data({"code": code, "scope": scope, "name": name, "description": "Test"}),
+            user=service_actor(),
         )
 
     def _data(self, target_type: str, problem_type_id: int, **target_ids):

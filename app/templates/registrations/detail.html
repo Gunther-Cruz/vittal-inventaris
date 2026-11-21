@@ -1,0 +1,107 @@
+{% extends "internal/work.html" %}
+{% from "internal/_inventory.html" import breadcrumb %}
+{% from "internal/_work.html" import work_status %}
+{% macro field_error(field, errors) %}
+  {% set field_errors = errors | selectattr('campo', 'equalto', field) | list %}
+  {% if field_errors %}
+    <div class="work-error-text" id="{{ field }}-erro">
+      {% for error in field_errors %}<p>{{ error.mensagem }}</p>{% endfor %}
+    </div>
+  {% endif %}
+{% endmacro %}
+{% macro error_attrs(field, error_fields) -%}
+  {% if field in error_fields %} aria-invalid="true" aria-describedby="{{ field }}-erro"{% endif %}
+{%- endmacro %}
+
+{% block title %}Cadastro {{ registration.asset_tag }} | VITTAL Inventaris{% endblock %}
+{% block content %}
+{{ breadcrumb([('Solicitações de cadastro', url_for('registrations.list_requests'))]) }}
+<div class="internal-heading">
+  <h1>Cadastro do patrimônio {{ registration.asset_tag }}</h1>
+  {{ work_status(registration.status.value) }}
+</div>
+{% set error_fields = errors | map(attribute='campo') | list %}
+{% set fields = {
+  'manufacturer': 'Fabricante do gabinete', 'model': 'Modelo do gabinete',
+  'power_supply_model': 'Modelo da fonte', 'power_supply_watts': 'Potência da fonte',
+  'power_supply_bivolt': 'Bivolt', 'serial_number': 'Número de série', 'batch': 'Lote',
+  'notes': 'Observação', 'reason': 'Motivo da recusa'
+} %}
+{% if errors %}
+  <div class="work-error" role="alert">
+    <strong>Confira os campos indicados</strong>
+    <ul>{% for error in errors %}
+      <li>{% if error.campo in fields and registration.status.value == 'PENDENTE' %}<a href="#{{ error.campo }}">{{ fields[error.campo] }}</a>{% else %}{{ error.campo }}{% endif %} · {{ error.mensagem }}</li>
+    {% endfor %}</ul>
+  </div>
+{% endif %}
+
+<section class="internal-panel" aria-labelledby="base-cadastro">
+  <h2 id="base-cadastro">Base e coletas em espera</h2>
+  <p>A primeira coleta é a <a href="{{ url_for('collections.show_receipt', collection_id=registration.base_collection_id) }}">base fixa do cadastro</a>. Coletas em espera são mantidas separadas e a confirmação as encaminha para processamento normal, em ordem de coleta; se uma falhar, ela permanece pendente com diagnóstico, as demais elegíveis seguem e a pendente pode ser reprocessada pela própria coleta.</p>
+  <p>A base precisa informar BIOS e identificador e versão do sistema operacional. Se faltar um comparador, recuse com motivo e obtenha uma nova execução.</p>
+  {% if collections %}
+    <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Base e esperas do cadastro">
+      <table class="internal-table work-table">
+        <thead><tr><th scope="col">Coleta</th><th scope="col">Recebida</th><th scope="col">Coletada</th><th scope="col">Situação</th></tr></thead>
+        <tbody>{% for item in collections %}<tr>
+          <th scope="row"><a href="{{ url_for('collections.show_receipt', collection_id=item.id) }}">{{ item.external_collection_id }}{% if item.id == registration.base_collection_id %} (base fixa){% endif %}</a></th>
+          <td>{{ item.received_at }}</td><td>{{ item.collected_at }}</td><td>{{ work_status(item.processing_status.value) }}</td>
+        </tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  {% else %}<p>Nenhuma coleta listada.</p>{% endif %}
+</section>
+
+{% if registration.status.value == 'PENDENTE' %}
+  <section class="internal-section" aria-labelledby="confirmar-cadastro">
+    <h2 id="confirmar-cadastro">Confirmar cadastro inicial</h2>
+    <p>Preencha os dados manuais do gabinete e da fonte. A configuração é formada pela coleta base.</p>
+    <form class="work-form" method="post" action="{{ url_for('registrations.approve_request', request_id=registration.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% for name in ['manufacturer', 'model', 'power_supply_model'] %}
+        <label for="{{ name }}">{{ fields[name] }}</label>
+        <input id="{{ name }}" name="{{ name }}" type="text" value="{{ form_data.get(name, '') }}" required{{ error_attrs(name, error_fields) }}>
+        {{ field_error(name, errors) }}
+      {% endfor %}
+      <label for="power_supply_watts">Potência da fonte (W)</label>
+      <input id="power_supply_watts" name="power_supply_watts" type="number" min="1" max="2147483647" step="1" value="{{ form_data.get('power_supply_watts', '') }}" required{{ error_attrs('power_supply_watts', error_fields) }}>
+      {{ field_error('power_supply_watts', errors) }}
+      <label for="power_supply_bivolt">Bivolt</label>
+      <select id="power_supply_bivolt" name="power_supply_bivolt"{{ error_attrs('power_supply_bivolt', error_fields) }}>
+        {% for value, label in [('', 'Desconhecido'), ('true', 'Sim'), ('false', 'Não')] %}
+          <option value="{{ value }}"{% if form_data.get('power_supply_bivolt', '') == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      {{ field_error('power_supply_bivolt', errors) }}
+      {% for name in ['serial_number', 'batch'] %}
+        <label for="{{ name }}">{{ fields[name] }} (opcional)</label>
+        <input id="{{ name }}" name="{{ name }}" maxlength="120" value="{{ form_data.get(name, '') }}"{{ error_attrs(name, error_fields) }}>
+        {{ field_error(name, errors) }}
+      {% endfor %}
+      <label for="notes">Observação (opcional)</label>
+      <textarea id="notes" name="notes"{{ error_attrs('notes', error_fields) }}>{{ form_data.get('notes', '') }}</textarea>
+      {{ field_error('notes', errors) }}
+      <button class="internal-button">Confirmar cadastro inicial</button>
+    </form>
+  </section>
+  <details class="internal-section internal-disclosure"{% if 'reason' in error_fields or 'reason' in form_data %} open{% endif %}>
+    <summary>Recusar solicitação</summary>
+    <p>A recusa preserva a base e as coletas em espera. Nenhuma espera é promovida a base.</p>
+    <form class="work-form" method="post" action="{{ url_for('registrations.reject_request', request_id=registration.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="reason">Motivo da recusa</label>
+      <textarea id="reason" name="reason" required{{ error_attrs('reason', error_fields) }}>{{ form_data.get('reason', '') }}</textarea>
+      {{ field_error('reason', errors) }}
+      <button class="internal-button internal-danger">Confirmar recusa</button>
+    </form>
+  </details>
+{% else %}
+  <section class="internal-section" aria-labelledby="decisao-cadastro">
+    <h2 id="decisao-cadastro">Decisão registrada</h2>
+    <p>{{ registration.decided_at }} · Usuário {{ registration.decided_by_id }}</p>
+    {% if registration.decision_reason %}<p>Motivo: {{ registration.decision_reason }}</p>{% endif %}
+    {% if registration.created_computer_case_id %}<a href="{{ url_for('computer_cases.show_computer_case', computer_case_id=registration.created_computer_case_id) }}">Abrir gabinete confirmado</a>{% endif %}
+  </section>
+{% endif %}
+{% endblock %}

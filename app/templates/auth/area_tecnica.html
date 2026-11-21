@@ -1,8 +1,12 @@
 {% extends "base.html" %}
 
-{% block title %}Area tecnica - VITTAL Inventaris{% endblock %}
+{% block title %}Área técnica | VITTAL Inventaris{% endblock %}
 
 {% block content %}
-<h1>Area tecnica</h1>
-<p>Acesso permitido para tecnico e coordenador.</p>
+<h1>Área técnica</h1>
+<ul class="internal-cards" role="list">
+  <li><a class="internal-panel internal-card-link" href="{{ url_for('laboratories.list_laboratories') }}">Laboratórios e estações</a></li>
+  <li><a class="internal-panel internal-card-link" href="{{ url_for('computer_cases.list_computer_cases') }}">Inventário de gabinetes</a></li>
+  <li><a class="internal-panel internal-card-link" href="{{ url_for('monitors.list_monitors') }}">Inventário de monitores</a></li>
+</ul>
 {% endblock %}

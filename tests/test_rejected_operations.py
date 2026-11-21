@@ -1,3 +1,4 @@
+from tests.service_fixtures import service_actor, service_data, fixture_rules
 """Package 1 regressions: failed use cases must not leak into a later commit."""
 
 import unittest
@@ -50,8 +51,8 @@ class RejectedOperationsTestCase(unittest.TestCase):
             self.monitor, self.station, self.technician, {"movement_reason": "Original", "notes": "Keep"},
         )
         problem = ProblemTypeService().create_problem_type(
-            {"code": 1110, "name": "Fixture", "scope": "LABORATORY"},
-        )
+            service_data({"code": 1190, "name": "Fixture", "scope": "LABORATORY"}),
+         user=service_actor())
         self.ticket = TicketService().open_public_ticket({
             "scope": "LABORATORY", "laboratory_id": self.lab.id,
             "requester_name": "Fixture", "requester_email": "fixture@ifrs.edu.br",
@@ -77,7 +78,7 @@ class RejectedOperationsTestCase(unittest.TestCase):
     @staticmethod
     def _asset_data(tag, **changes):
         return {"asset_tag": tag, "serial_number": tag + "-SERIAL", "manufacturer": "Fixture",
-                "model": "Original", "purchase_date": "2024-01-02", "notes": "Keep", **changes}
+                "model": "Original", "notes": "Keep", **changes}
 
     def _snapshot(self):
         # A real independent Session avoids assertions against the identity map.
@@ -153,7 +154,7 @@ class RejectedOperationsTestCase(unittest.TestCase):
                 }))
 
     def test_asset_sequential_validation_leaves_all_columns_unchanged(self):
-        common = ({"manufacturer": ""}, {"model": ""}, {"purchase_date": "invalid"})
+        common = ({"manufacturer": ""}, {"model": ""})
         for kind, asset, errors in (
             ("computer_case", self.case, common + (
                 {"processor_frequency_ghz": "invalid"}, {"installed_memory_gb": "invalid"},
@@ -303,11 +304,11 @@ class RejectedOperationsTestCase(unittest.TestCase):
             self.assertEqual("Fixed", order.diagnosis)
             self.assertEqual("Done", order.performed_service)
             self.assertIsNotNone(order.closed_at)
-            self.assertEqual(TicketStatus.RESOLVIDO, ticket.status)
-            self.assertIsNotNone(ticket.closed_at)
-            self.assertEqual(3, len(ticket.history))
+            self.assertEqual(TicketStatus.EM_ATENDIMENTO, ticket.status)
+            self.assertIsNone(ticket.closed_at)
+            self.assertEqual(2, len(ticket.history))
 
-    def test_valid_cancel_commits_ticket_and_history(self):
+    def test_valid_cancel_preserves_ticket_and_history(self):
         self.orders.cancel_service_order(self.order, self.technician, "Duplicated")
         with Session(db.engine) as reader:
             order = reader.get(ServiceOrder, self.order_id)
@@ -315,9 +316,9 @@ class RejectedOperationsTestCase(unittest.TestCase):
             self.assertEqual(ServiceOrderStatus.CANCELADA, order.status)
             self.assertIsNotNone(order.closed_at)
             self.assertIn("Duplicated", order.notes)
-            self.assertEqual(TicketStatus.ABERTO, ticket.status)
+            self.assertEqual(TicketStatus.EM_ATENDIMENTO, ticket.status)
             self.assertIsNone(ticket.closed_at)
-            self.assertEqual(3, len(ticket.history))
+            self.assertEqual(2, len(ticket.history))
 
     def test_valid_unassignments_commit_relations_status_and_history(self):
         for kind, model, allocation_model, asset_id in (

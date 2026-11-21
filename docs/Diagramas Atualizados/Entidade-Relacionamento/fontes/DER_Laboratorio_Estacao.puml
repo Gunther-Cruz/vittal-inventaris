@@ -1,0 +1,42 @@
+@startuml
+left to right direction
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam nodesep 46
+skinparam ranksep 62
+skinparam entity {
+  BackgroundColor #F8F8F8
+  BorderColor #555555
+}
+
+title Laboratório e estação de trabalho
+
+entity "LABORATORIO" as LAB {
+  *id_laboratorio : INT <<PK>> {NOT NULL}
+  --
+  codigo_laboratorio : VARCHAR(80) {NOT NULL, UNIQUE}
+  nome_laboratorio : VARCHAR(160) {NOT NULL}
+  pavilhao : VARCHAR(80) {NOT NULL}
+  ativo : BOOLEAN {NOT NULL}
+  observacao : TEXT {NULL}
+}
+
+entity "ESTACAO_TRABALHO" as EST {
+  *id_estacao : INT <<PK>> {NOT NULL}
+  --
+  id_laboratorio : INT <<FK>> {NOT NULL, UQ1}
+  codigo_estacao : VARCHAR(80) {NOT NULL, UQ1}
+  posicao_mapa_x : INT {NULL}
+  posicao_mapa_y : INT {NULL}
+  id_gabinete_atual : INT <<FK>> {NULL, UNIQUE}
+  id_monitor_atual : INT <<FK>> {NULL, UNIQUE}
+  ativa : BOOLEAN {NOT NULL}
+  observacao : TEXT {NULL}
+}
+
+LAB "1" -- "0..*" EST
+@enduml

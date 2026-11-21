@@ -1,52 +1,52 @@
-{% extends "base.html" %}
+{% extends "internal/work.html" %}
+{% from "internal/_inventory.html" import asset_status %}
 
-{% block title %}Computer cases - VITTAL Inventaris{% endblock %}
+{% block title %}Gabinetes | VITTAL Inventaris{% endblock %}
 
 {% block content %}
-<h1>Computer cases</h1>
-
-<section aria-label="QA shortcuts">
-  <h2>QA shortcuts</h2>
-  <p>Use this page to test inventory access, administrative status changes, and status lock for assigned assets.</p>
-  <a href="{{ url_for('laboratories.list_laboratories') }}">Go to laboratories</a>
-  <a href="{{ url_for('monitors.list_monitors') }}">Go to monitors</a>
-  {% if current_user.perfil.value == "TECNICO" %}
-    <a href="{{ url_for('computer_cases.new_computer_case') }}">Create computer case</a>
-  {% else %}
-    <p>Your profile can inspect computer cases but cannot create or edit technical inventory data.</p>
+<div class="internal-heading">
+  <h1>Gabinetes</h1>
+  {% if inventory_access.edit_cases %}
+    <a class="internal-button" href="{{ url_for('computer_cases.new_computer_case') }}">Como cadastrar um gabinete</a>
   {% endif %}
-</section>
+</div>
 
-<table>
-  <thead>
-    <tr>
-      <th>Asset tag</th>
-      <th>Serial number</th>
-      <th>Manufacturer</th>
-      <th>Model</th>
-      <th>Operational status</th>
-      <th>Actions</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for computer_case in computer_cases %}
-      <tr>
-        <td>{{ computer_case.asset_tag }}</td>
-        <td>{{ computer_case.serial_number or "Not defined" }}</td>
-        <td>{{ computer_case.manufacturer }}</td>
-        <td>{{ computer_case.model }}</td>
-        <td>{{ computer_case.operational_status.value }}</td>
-        <td>
-          <a href="{{ url_for('computer_cases.show_computer_case', computer_case_id=computer_case.id) }}">Details</a>
-          {% if current_user.perfil.value == "TECNICO" %}
-            <a href="{{ url_for('computer_cases.edit_computer_case', computer_case_id=computer_case.id) }}">Edit</a>
-            <p>Status changes through assignment, unassignment, or future service orders.</p>
-          {% else %}
-            <span>Read only</span>
-          {% endif %}
-        </td>
-      </tr>
-    {% endfor %}
-  </tbody>
-</table>
+<div class="internal-panel work-filter-panel">
+  <form class="work-filters" method="get" action="{{ url_for('computer_cases.list_computer_cases') }}" aria-label="Buscar gabinete por patrimônio">
+    <label for="asset_tag">Patrimônio
+      <input id="asset_tag" name="asset_tag" type="text" value="{{ asset_tag if asset_tag is not none else '' }}"
+        aria-describedby="asset_tag_help" spellcheck="false" required>
+    </label>
+    <button class="internal-button" type="submit">Buscar patrimônio</button>
+    {% if asset_tag is not none %}<a href="{{ url_for('computer_cases.list_computer_cases') }}">Limpar busca</a>{% endif %}
+  </form>
+  <p class="work-meta" id="asset_tag_help">Use o patrimônio completo, incluindo os zeros à esquerda.</p>
+</div>
+
+{% if computer_cases %}
+  {% if asset_tag is not none %}<p role="status">Gabinete encontrado para o patrimônio informado.</p>{% endif %}
+  <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Lista de gabinetes">
+    <table class="internal-table">
+      <thead><tr><th scope="col">Patrimônio</th><th scope="col">Equipamento</th><th scope="col">Número de série</th><th scope="col">Situação</th></tr></thead>
+      <tbody>
+        {% for asset in computer_cases %}
+          <tr>
+            <th scope="row"><a class="asset-code" href="{{ url_for('computer_cases.show_computer_case', computer_case_id=asset.id) }}">{{ asset.asset_tag }}</a></th>
+            <td>{{ asset.manufacturer }} {{ asset.model }}</td>
+            <td>{{ asset.serial_number or '—' }}</td>
+            <td><span class="internal-status">{{ asset_status('DESCARTADO' if asset.id in disposed_ids else asset.operational_status.value) }}</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% elif asset_tag is not none %}
+  {% if asset_tag.strip() %}
+    <p class="internal-empty" role="status">Nenhum gabinete encontrado para o patrimônio {{ asset_tag }}.</p>
+  {% else %}
+    <p class="internal-empty" role="status">Informe um patrimônio para buscar.</p>
+  {% endif %}
+{% else %}
+  <p class="internal-empty">Nenhum gabinete cadastrado.</p>
+{% endif %}
 {% endblock %}

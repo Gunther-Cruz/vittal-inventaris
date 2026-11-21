@@ -2,6 +2,19 @@
 
 O GLPI foi inicialmente previsto como subsistema auxiliar do VITTAL Inventaris.
 
+## Decisao vigente em 2026-10-28
+
+O responsavel retirou GLPI da integracao planejada da aplicacao. O estudo de
+GLPI, OCS e Snipe-IT como tecnologias semelhantes permanece pertinente ao TCC,
+mas nao representa integracao nem dependencia operacional. PostgreSQL continua
+fonte de verdade. Esta decisao nao remove automaticamente campos, codigo ou
+migrations; eventual limpeza exige tarefa propria.
+
+As secoes seguintes preservam a avaliacao e o desenho anteriores, substituidos
+quanto a adocao. Nao sao instrucoes vigentes para implementar GLPI.
+
+## Registro anterior: avaliacao e desenho condicional
+
 O histórico local dos blocos de ativos, consultado em 2026-10-22, registra que a
 adoção efetiva permanece em avaliação. Não há integração real implementada.
 As decisões abaixo continuam válidas caso a integração seja adotada; não são

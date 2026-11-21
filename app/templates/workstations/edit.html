@@ -1,24 +1,24 @@
-{% extends "base.html" %}
+{% extends "internal/work.html" %}
 
-{% block title %}Edit workstation - {{ workstation.code }}{% endblock %}
+{% block title %}Editar estação - {{ workstation.code }}{% endblock %}
 
 {% block content %}
-<h1>Edit workstation - {{ workstation.code }}</h1>
+<h1>Editar estação - {{ workstation.code }}</h1>
 
-<form method="post" action="{{ url_for('workstations.update_workstation', workstation_id=workstation.id) }}">
+<form class="work-form" method="post" action="{{ url_for('workstations.update_workstation', workstation_id=workstation.id) }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-  <label for="code">Code</label>
-  <input id="code" name="code" type="text" value="{{ workstation.code }}" required>
+  <p>Código: <strong>{{ workstation.code }}</strong> · Laboratório: {{ workstation.laboratory.code }}</p>
+  <p>A estação é um posto físico fixo. Código, laboratório e posição não são editáveis aqui.</p>
 
-  <p>Map position: {{ workstation.map_position_x }}, {{ workstation.map_position_y }}</p>
-  <p>Map position is assigned automatically in a four-column matrix and is not edited manually in this flow.</p>
+  <p>Posição no mapa: {% if workstation.map_position_x is not none and workstation.map_position_y is not none %}linha {{ workstation.map_position_y }}, coluna {{ workstation.map_position_x }}{% else %}não definida{% endif %}</p>
+  <p>A posição é atribuída automaticamente.</p>
 
-  <label for="notes">Notes</label>
-  <textarea id="notes" name="notes">{{ workstation.notes or "" }}</textarea>
+  <label for="notes">Observações</label>
+  <textarea id="notes" name="notes">{{ request.form.get('notes', workstation.notes or '') }}</textarea>
 
-  <button type="submit">Save workstation</button>
+  <button class="internal-button" type="submit">Salvar estação</button>
 </form>
 
-<p><a href="{{ url_for('workstations.list_workstations', laboratory_id=workstation.laboratory_id) }}">Back to workstations</a></p>
+<p><a href="{{ url_for('workstations.list_workstations', laboratory_id=workstation.laboratory_id) }}">Voltar às estações</a></p>
 {% endblock %}

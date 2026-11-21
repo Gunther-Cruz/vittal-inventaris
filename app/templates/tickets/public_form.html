@@ -1,75 +1,100 @@
-{% extends "base.html" %}
+{% extends "public/form_base.html" %}
 
-{% block title %}Abrir chamado - VITTAL Inventaris{% endblock %}
+{% macro requester_fields(draft, error) %}
+  {% set values = form_data if form_data is defined else {
+    'requester_name': current_user.nome if current_user.is_authenticated else '',
+    'requester_email': current_user.email if current_user.is_authenticated else '',
+    'description': ''
+  } %}
+  {% for field, label, kind, autocomplete, limit in [
+    ('requester_name', 'Nome do solicitante', 'text', 'name', 160),
+    ('requester_email', 'E-mail institucional', 'email', 'email', 255),
+    ('description', 'Descrição do problema', none, none, none)
+  ] %}
+    {% set has_error = error and error[0] == field %}
+    {% set hint = {
+      'requester_email': 'Use seu endereço terminado em @ifrs.edu.br.',
+      'description': 'Conte o que aconteceu e em que momento percebeu o problema.'
+    }.get(field) if not draft else none %}
+    {% set descriptions = ([field ~ '-ajuda'] if hint else []) + ([field ~ '-erro'] if has_error else []) %}
+    {% set value = values.get(field, '') %}
+    <div class="public-field">
+      <label for="{{ field }}">{{ label }}</label>
+      {% if hint %}<p class="public-field-hint" id="{{ field }}-ajuda">{{ hint }}</p>{% endif %}
+      {% if has_error %}<p class="public-field-error" id="{{ field }}-erro">{{ error[1] }}</p>{% endif %}
+      {% if kind %}
+        <input id="{{ field }}" name="{{ field }}" type="{{ kind }}" autocomplete="{{ autocomplete }}"
+          value="{{ value }}"{% if draft %} readonly{% else %} maxlength="{{ limit }}" required{% endif %}
+          {% if has_error %}aria-invalid="true"{% endif %}
+          {% if descriptions %}aria-describedby="{{ descriptions | join(' ') }}"{% endif %}>
+      {% else %}
+        <textarea id="{{ field }}" name="{{ field }}" rows="5"{% if draft %} readonly{% else %} required{% endif %}
+          {% if has_error %}aria-invalid="true"{% endif %}
+          {% if descriptions %}aria-describedby="{{ descriptions | join(' ') }}"{% endif %}>{{ value }}</textarea>
+      {% endif %}
+    </div>
+  {% endfor %}
+{% endmacro %}
 
-{% block content %}
-<h1>Abrir chamado</h1>
+{% block title %}Abrir chamado | VITTAL Inventaris{% endblock %}
 
-<section aria-label="Ticket context">
-  <h2>Contexto</h2>
-  <p>Escopo: {{ scope.value }}</p>
-  {% if laboratory %}
-    <p>Laboratorio: {{ laboratory.code }} - {{ laboratory.name }}</p>
-  {% endif %}
-  {% if workstation %}
-    <p>Estacao: {{ workstation.code }}</p>
-  {% endif %}
-  {% if computer_case %}
-    <p>Gabinete: {{ computer_case.asset_tag }} - {{ computer_case.model }}</p>
-  {% endif %}
-  {% if monitor %}
-    <p>Monitor: {{ monitor.asset_tag }} - {{ monitor.model }}</p>
-  {% endif %}
-</section>
+{% block public_content %}
+{% set target_label = {
+  'LABORATORY': 'do laboratório',
+  'WORKSTATION': 'da estação',
+  'COMPUTER_CASE': 'do gabinete',
+  'MONITOR': 'do monitor'
+}.get(scope.value) if scope else none %}
+{% set back = url_for('public.public_workstations', laboratory_id=laboratory.id) if laboratory and laboratory.active else url_for('public.home') %}
+<nav class="breadcrumb" aria-label="Caminho de navegação">
+  <ol role="list">
+    <li><a href="{{ url_for('public.home') }}">Laboratórios</a></li>
+    {% if laboratory and laboratory.active %}
+      <li aria-hidden="true">/</li>
+      <li><a href="{{ back }}">{{ laboratory.code }}</a></li>
+    {% endif %}
+    <li aria-hidden="true">/</li>
+    <li aria-current="page">Abrir chamado</li>
+  </ol>
+</nav>
+<header class="page-heading">
+  <h1>Abrir chamado{% if target_label %} {{ target_label }}{% endif %}</h1>
+</header>
 
-{% if error_message %}
-  <p>{{ error_message }}</p>
+{% if target_unavailable %}
+  <div class="public-feedback" role="alert">
+    <h2>O alvo do chamado está indisponível</h2>
+    <p>Volte ao mapa para selecionar novamente. Você pode copiar o texto preenchido abaixo.</p>
+  </div>
+  <p><a class="primary-action" href="{{ back }}">{{ 'Voltar ao mapa' if laboratory and laboratory.active else 'Voltar aos laboratórios' }}</a></p>
+  <section class="public-panel public-form" aria-labelledby="rascunho-chamado">
+    <h2 id="rascunho-chamado">Dados preenchidos</h2>
+    {{ requester_fields(true, none) }}
+  </section>
+{% else %}
+  <section class="public-panel" aria-labelledby="local-chamado">
+    <h2 id="local-chamado">Local do problema</h2>
+    <dl class="public-facts">
+      {% if laboratory %}<div><dt>Laboratório</dt><dd>{{ laboratory.code }} · {{ laboratory.name }}</dd></div>{% endif %}
+      {% if workstation %}<div><dt>Estação</dt><dd>{{ workstation.code }}</dd></div>{% endif %}
+    </dl>
+  </section>
+  {% if field_error or submission_error %}
+    <div class="public-feedback" role="alert">
+      <h2>Confira os dados do chamado</h2>
+      {% if field_error %}<a href="#{{ field_error[0] }}">{{ field_error[1] }}</a>
+      {% else %}<p>Não foi possível registrar o chamado. Confira os dados preenchidos e tente novamente.</p>{% endif %}
+    </div>
+  {% endif %}
+  <form class="public-form" method="post" action="{{ url_for('public_tickets.create_public_ticket') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="scope" value="{{ scope.value }}">
+    {% if laboratory %}<input type="hidden" name="laboratory_id" value="{{ laboratory.id }}">{% endif %}
+    {% if workstation %}<input type="hidden" name="workstation_id" value="{{ workstation.id }}">{% endif %}
+    {% if computer_case %}<input type="hidden" name="computer_case_id" value="{{ computer_case.id }}">{% endif %}
+    {% if monitor %}<input type="hidden" name="monitor_id" value="{{ monitor.id }}">{% endif %}
+    {{ requester_fields(false, field_error) }}
+    <button class="primary-action" type="submit">Enviar chamado</button>
+  </form>
 {% endif %}
-
-<form method="post" action="{{ url_for('public_tickets.create_public_ticket') }}">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <input type="hidden" name="scope" value="{{ scope.value }}">
-  {% if laboratory %}
-    <input type="hidden" name="laboratory_id" value="{{ laboratory.id }}">
-  {% endif %}
-  {% if workstation %}
-    <input type="hidden" name="workstation_id" value="{{ workstation.id }}">
-  {% endif %}
-  {% if computer_case %}
-    <input type="hidden" name="computer_case_id" value="{{ computer_case.id }}">
-  {% endif %}
-  {% if monitor %}
-    <input type="hidden" name="monitor_id" value="{{ monitor.id }}">
-  {% endif %}
-
-  <div>
-    <label for="requester_name">Nome do solicitante</label>
-    <input
-      id="requester_name"
-      name="requester_name"
-      required
-      value="{{ form_data.requester_name if form_data is defined else (current_user.nome if current_user.is_authenticated else '') }}"
-    >
-  </div>
-
-  <div>
-    <label for="requester_email">Email institucional</label>
-    <input
-      id="requester_email"
-      name="requester_email"
-      type="email"
-      required
-      value="{{ form_data.requester_email if form_data is defined else (current_user.email if current_user.is_authenticated else '') }}"
-    >
-  </div>
-
-  <div>
-    <label for="description">Descricao do problema</label>
-    <textarea id="description" name="description" required>{{ form_data.description if form_data is defined else '' }}</textarea>
-  </div>
-
-  <button type="submit">Abrir chamado</button>
-</form>
-
-<p><a href="{{ url_for('public.home') }}">Voltar ao inicio</a></p>
 {% endblock %}

@@ -1,0 +1,47 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam ArrowColor #555555
+skinparam nodesep 42
+skinparam ranksep 62
+skinparam padding 6
+title Fluxo previsto — revisão e aplicação por responsabilidade
+start
+:Processar coleta válida do gabinete;
+if (Atrasada/inapta a avançar o estado?) then (sim)
+  :Preservar somente no histórico, sem abrir OS;
+  stop
+endif
+:Atualizar grupos automáticos elegíveis e seus fatos;\npreservar confirmado controlado, fonte e manuais;
+:Comparar conjunto controlado e avaliar correspondências;
+:Preparar proposta quando houver diferença\nou necessidade de evidência sem mudança;
+if (Há proposta a decidir?) then (não)
+  :Conservar observação/histórico;
+  stop
+endif
+:Técnico confere referência e informação relevante;
+if (Referência ainda válida ao salvar?) then (não)
+  :Impedir sobrescrita; exigir nova conferência\ne preservar proposta original/estado ultrapassado;
+  stop
+endif
+if (Técnico aprova integralmente?) then (não)
+  :Registrar recusa/motivo; preservar confirmado e OS;
+  stop
+endif
+if (Conjunto controlado mudou?) then (sim)
+  :Aplicar nova configuração confirmada e histórico\nna mesma transação;
+else (não)
+  :Registrar aprovação sem versão fictícia;
+endif
+:Preservar atualizações automáticas, fonte e manuais posteriores;\nOS não finaliza automaticamente;
+stop
+
+legend bottom left
+Aprovação integral abrange somente o conjunto controlado. Cache/temperatura isolados não exigem nova revisão.
+endlegend
+
+footer VITTAL Inventaris | desenho 6.7 | versão 2026-11-13 | revisão independente pendente
+@enduml

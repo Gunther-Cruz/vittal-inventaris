@@ -1,0 +1,64 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam ArrowColor #555555
+skinparam nodesep 42
+skinparam ranksep 62
+skinparam padding 6
+hide circle
+title Integridade prevista — contexto e evidência de conclusão
+left to right direction
+entity gabinete {
+  id_gabinete
+  num_patrimonio
+}
+entity coleta {
+  id
+  id_gabinete
+  patrimonio
+  revisao_decidida_em
+}
+entity configuracao_gabinete {
+  id
+  id_gabinete
+}
+entity solicitacao_cadastro {
+  id
+  patrimonio
+  coleta_base_id
+  gabinete_criado_id
+}
+entity os_atendimento {
+  id
+  id_gabinete
+  coleta_conclusao_id
+  decisao_conclusao_em
+}
+entity os_evidencia {
+  atendimento_id
+  coleta_id
+  id_gabinete
+  configuracao_comparada_id
+}
+coleta --> gabinete : (id_gabinete, patrimonio)\n→ (id_gabinete, num_patrimonio)
+coleta --> solicitacao_cadastro : (solicitacao_id, patrimonio)\n→ (id, patrimonio)
+solicitacao_cadastro --> coleta : (coleta_base_id, patrimonio)\n→ (id, patrimonio)
+solicitacao_cadastro --> gabinete : (gabinete_criado_id, patrimonio)\n→ (id_gabinete, num_patrimonio)
+coleta --> configuracao_gabinete : (referência/resultado, id_gabinete)\n→ (id, id_gabinete)
+os_evidencia --> os_atendimento : (atendimento_id, id_gabinete)\n→ (id, id_gabinete)
+os_evidencia --> coleta : (coleta_id, id_gabinete)\n→ (id, id_gabinete)
+os_evidencia --> configuracao_gabinete : (configuracao_comparada_id, id_gabinete)\n→ (id, id_gabinete)
+os_atendimento --> os_evidencia : (id, coleta_conclusao_id)\n→ (atendimento_id, coleta_id)
+os_atendimento --> coleta : (coleta_conclusao_id, id_gabinete, decisao_conclusao_em)\n→ (id, id_gabinete, revisao_decidida_em)
+
+legend bottom left
+Recorte das tuplas de contexto/conclusão; demais FKs de observação constam em R2 do desenho físico.
+FK valida referência; aprovação, compatibilidade e posterioridade são também verificações do serviço.
+MATCH SIMPLE em referências opcionais não exige apagar o contexto do gabinete.
+endlegend
+
+footer VITTAL Inventaris | desenho 6.7 | versão 2026-11-13 | revisão independente pendente
+@enduml

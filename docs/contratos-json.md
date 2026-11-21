@@ -2,6 +2,11 @@
 
 Este documento registra rascunhos iniciais de contratos JSON esperados para futuras APIs do VITTAL Inventaris.
 
+Status vigente: nao ha API de negocio/importacao JSON entregue por este documento.
+O exemplo e historico e nao e schema executavel. A
+[decisao de ciclo dos ativos](decisoes-vigentes.md) prevalece sobre o exemplo
+antigo; nao iniciar implementacao ou aceitar status manual a partir dele.
+
 Nenhum endpoint será implementado nesta etapa.
 
 Qualificação do contrato (2026-10-22): "nesta etapa" refere-se à documentação inicial.

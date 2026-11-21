@@ -1,6 +1,7 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
+from app.controllers.form_flags import read_explicit_flag
 from app.security.decorators import permissao_requerida
 from app.security.permissions import pode_criar_usuarios, pode_gerenciar_usuarios
 from app.services.usuario_service import UsuarioService
@@ -12,11 +13,7 @@ usuarios_bp = Blueprint("usuarios", __name__, url_prefix="/usuarios")
 @permissao_requerida(pode_gerenciar_usuarios)
 def listar_usuarios():
     """Lista usuarios persistidos para administracao pelo coordenador."""
-    usuario_service = UsuarioService()
-    return render_template(
-        "usuarios/lista.html",
-        usuarios=usuario_service.listar_usuarios(),
-    )
+    return _renderizar_lista(UsuarioService())
 
 
 @usuarios_bp.get("/novo")
@@ -74,7 +71,9 @@ def atualizar_usuario(usuario_id: int):
     usuario_service = UsuarioService()
     usuario = _buscar_usuario_ou_404(usuario_service, usuario_id)
     try:
-        usuario_service.atualizar_usuario(usuario, request.form)
+        usuario_service.atualizar_usuario(usuario, request.form, ator=current_user)
+    except PermissionError:
+        abort(403)
     except ValueError as exc:
         flash(str(exc), "error")
         return (
@@ -97,7 +96,9 @@ def alterar_perfil(usuario_id: int):
     usuario_service = UsuarioService()
     usuario = _buscar_usuario_ou_404(usuario_service, usuario_id)
     try:
-        usuario_service.alterar_perfil(usuario, request.form.get("perfil", ""))
+        usuario_service.alterar_perfil(usuario, request.form.get("perfil", ""), ator=current_user)
+    except PermissionError:
+        abort(403)
     except ValueError as exc:
         flash(str(exc), "error")
         return redirect(url_for("usuarios.editar_usuario", usuario_id=usuario.id))
@@ -113,11 +114,14 @@ def alterar_status_usuario(usuario_id: int):
     usuario_service = UsuarioService()
     usuario = _buscar_usuario_ou_404(usuario_service, usuario_id)
     try:
-        usuario_service.alterar_status_usuario(
-            usuario,
-            request.form.get("ativo") == "true",
-            ator=current_user,
-        )
+        ativo = read_explicit_flag(request.form, "ativo", UsuarioService.ATIVIDADE_INVALIDA)
+    except ValueError as exc:
+        flash(str(exc), "error")
+        return _renderizar_lista(usuario_service), 400
+    try:
+        usuario_service.alterar_status_usuario(usuario, ativo, ator=current_user)
+    except PermissionError:
+        abort(403)
     except ValueError as exc:
         flash(str(exc), "error")
         return redirect(url_for("usuarios.listar_usuarios"))
@@ -132,12 +136,25 @@ def definir_permissao_dashboard(usuario_id: int):
     """Define permissao persistida para acesso ao dashboard de validacao."""
     usuario_service = UsuarioService()
     usuario = _buscar_usuario_ou_404(usuario_service, usuario_id)
-    usuario_service.definir_permissao_dashboard(
-        usuario,
-        request.form.get("pode_visualizar_dashboard") == "true",
-    )
+    try:
+        permitido = read_explicit_flag(
+            request.form, "pode_visualizar_dashboard", UsuarioService.PERMISSAO_INVALIDA,
+        )
+        usuario_service.definir_permissao_dashboard(usuario, permitido, ator=current_user)
+    except PermissionError:
+        abort(403)
+    except ValueError as exc:
+        flash(str(exc), "error")
+        return _renderizar_lista(usuario_service), 400
     flash("Permissao de dashboard atualizada com sucesso.", "success")
     return redirect(url_for("usuarios.listar_usuarios"))
+
+
+def _renderizar_lista(usuario_service: UsuarioService):
+    return render_template(
+        "usuarios/lista.html",
+        usuarios=usuario_service.listar_usuarios(),
+    )
 
 
 def _buscar_usuario_ou_404(usuario_service: UsuarioService, usuario_id: int):

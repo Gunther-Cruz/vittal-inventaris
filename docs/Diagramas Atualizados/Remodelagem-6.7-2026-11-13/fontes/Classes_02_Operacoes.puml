@@ -1,0 +1,85 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam ArrowColor #555555
+skinparam nodesep 42
+skinparam ranksep 62
+skinparam padding 6
+hide circle
+title Classes e operações — gabinete, coleta e OS
+left to right direction
+abstract class ITAssetMixin <<mapeamento compartilhado>> {
+  asset_tag
+  serial_number
+  manufacturer
+  model
+  operational_status
+  notes
+}
+class ComputerCase
+class Monitor
+ITAssetMixin <|-- ComputerCase
+ITAssetMixin <|-- Monitor
+class CollectionService <<previsto>> {
+  receive_report()
+  process_collection()
+}
+class RegistrationService <<previsto>> {
+  approve()
+  reject()
+}
+class ConfigurationService <<previsto>> {
+  check_collection_review()
+  decide_collection()
+}
+class ServiceOrderService <<existente; adaptar>> {
+  classify()
+  extend_attendance()
+  define_collection_association()
+  finish_service_order()
+  cancel_service_order()
+}
+class TicketService <<existente; adaptar>> {
+  resolve_ticket()
+}
+class InventoryService <<existente; adaptar>> {
+  update_computer_case()
+}
+class Collection
+class RegistrationRequest
+class CaseConfiguration
+class ServiceOrderAttendance <<previsto>>
+class ServiceOrderEvidence <<previsto>>
+class ServiceOrderClassificationChange <<previsto>>
+CollectionService ..> Collection
+CollectionService ..> RegistrationService
+CollectionService ..> ConfigurationService
+CollectionService ..> ServiceOrderService
+RegistrationService ..> RegistrationRequest
+RegistrationService ..> ComputerCase
+RegistrationService ..> CaseConfiguration
+ConfigurationService ..> Collection
+ConfigurationService ..> CaseConfiguration
+ServiceOrderService ..> ServiceOrderAttendance
+ServiceOrderService ..> ServiceOrderEvidence
+ServiceOrderService ..> ServiceOrderClassificationChange
+InventoryService ..> ComputerCase
+note bottom of TicketService
+  Resolução explícita do chamado.
+  Encerramento da OS não altera chamado automaticamente.
+end note
+note bottom of ITAssetMixin
+  Abstração Python/ORM; sem tabela própria.
+  purchase_date foi retirado dos dois ativos.
+end note
+
+legend bottom left
+Operações projetadas na 6.4; existência da classe não comprova fluxo implementado.
+Dependências pontilhadas indicam colaboração prevista, não chamada obrigatória de todos os métodos.
+endlegend
+
+footer VITTAL Inventaris | desenho 6.7 | versão 2026-11-13 | revisão independente pendente
+@enduml

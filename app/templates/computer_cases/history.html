@@ -1,0 +1,187 @@
+{% extends "internal/work.html" %}
+{% from "internal/_inventory.html" import asset_status, breadcrumb %}
+{% from "internal/_work.html" import work_label, work_status %}
+
+{% macro peripherals(label, group) %}
+  {% set devices = group.get('dispositivos') if group is mapping else none %}
+  <h4>{{ label }}</h4>
+  {% if devices is sequence and devices is not string and devices is not mapping %}
+    <ul>
+      {% for device in devices %}
+        {% if device is mapping %}
+          <li>
+            {{ device.get('fabricante') or 'Fabricante não informado' }} · {{ device.get('modelo') or 'Modelo não informado' }}
+            {% if device.get('descricao') %} · {{ device.descricao }}{% endif %}
+            {% if device.get('versao') %} · Versão {{ device.versao }}{% endif %}
+            {% if device.get('driver') %} · Driver {{ device.driver }}{% endif %}
+          </li>
+        {% endif %}
+      {% else %}<li>Nenhum dispositivo informado nesta leitura.</li>{% endfor %}
+    </ul>
+  {% else %}
+    <p>Sem leitura registrada para este grupo.</p>
+  {% endif %}
+{% endmacro %}
+
+{% block title %}Histórico de {{ history.asset.asset_tag }} | VITTAL Inventaris{% endblock %}
+
+{% block content %}
+{{ breadcrumb([
+  ('Gabinetes', url_for('computer_cases.list_computer_cases')),
+  (history.asset.asset_tag, url_for('computer_cases.show_computer_case', computer_case_id=history.asset.id))
+]) }}
+<div class="internal-heading">
+  <h1>Histórico do gabinete {{ history.asset.asset_tag }}</h1>
+  <span class="internal-status">{{ asset_status('DESCARTADO' if history.asset.disposed else history.asset.operational_status.value) }}</span>
+</div>
+<div class="internal-panel work-filter-panel">
+  <form class="work-filters" method="get" action="{{ url_for('computer_cases.case_history', computer_case_id=history.asset.id) }}" aria-label="Filtrar histórico">
+    <label for="assunto">Assunto
+      <select id="assunto" name="assunto">
+        <option value="">Todos</option>
+        {% for value, label in history.topics.items() %}
+          <option value="{{ value }}"{% if history.subject == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label for="inicio">Data inicial
+      <input id="inicio" name="inicio" type="date" value="{{ history.start_date }}" aria-describedby="periodo-ajuda">
+    </label>
+    <label for="fim">Data final
+      <input id="fim" name="fim" type="date" value="{{ history.end_date }}" aria-describedby="periodo-ajuda">
+    </label>
+    <button class="internal-button">Filtrar</button>
+    <a href="{{ url_for('computer_cases.case_history', computer_case_id=history.asset.id) }}">Limpar filtros</a>
+  </form>
+  <p class="work-meta" id="periodo-ajuda">Datas inclusivas em UTC. A lista começa pelos eventos mais recentes.</p>
+</div>
+
+{% if history.error %}
+  <p class="work-error" role="alert">{{ history.error }}</p>
+{% elif history.events %}
+  <section aria-label="Eventos do gabinete">
+    {% for event, detail in history.events %}
+      {% set kind = event.kind %}
+      <article class="internal-section" id="evento-{{ kind }}-{{ event.event_id }}">
+        <h2>{{ {
+          'allocated': 'Entrada em estação',
+          'removed': 'Retirada da estação',
+          'attendance': 'Atendimento de manutenção',
+          'disposal': 'Descarte registrado',
+          'collection': 'Coleta e observações',
+          'configuration': 'Versão de configuração confirmada',
+          'review': 'Revisão de coleta'
+        }[kind] }}</h2>
+        <p class="work-meta"><time datetime="{{ event.occurred_at.isoformat() }}">{{ event.occurred_at.strftime('%d/%m/%Y %H:%M:%S %Z') }}</time></p>
+
+        {% if kind in ['allocated', 'removed'] %}
+          <p>Origem: registro de alocação.</p>
+          <p>Estação registrada, com identificação do cadastro atual: <a href="{{ url_for('asset_allocations.show_workstation_assets', workstation_id=detail.workstation_id) }}">{{ detail.laboratory_code }} / {{ detail.station_code }}</a>.</p>
+          {% if kind == 'allocated' %}
+            <p>Técnico da entrada: {{ detail.technician or 'Não registrado' }}.</p>
+            {% if detail.legacy_closure %}
+              <p>Motivo e observações da entrada não estão preservados separadamente neste registro antigo.</p>
+            {% else %}
+              <p>Motivo: {{ detail.movement_reason or 'Não registrado' }}.</p>
+              {% if detail.notes %}<p class="work-block">{{ detail.notes }}</p>{% endif %}
+            {% endif %}
+          {% else %}
+            {% if detail.legacy_closure %}
+              <p>Autor da retirada não registrado.</p>
+              <p>Texto de origem incerta no registro encerrado (entrada ou retirada): {{ detail.legacy_closure_reason or 'Não registrado' }}.</p>
+              {% if detail.legacy_closure_notes %}<p class="work-block">{{ detail.legacy_closure_notes }}</p>{% endif %}
+            {% else %}
+              <p>Técnico da retirada: {{ detail.withdrawal_technician or 'Não registrado' }}.</p>
+              <p>Motivo da retirada: {{ detail.withdrawal_reason or 'Não registrado' }}.</p>
+              {% if detail.withdrawal_notes %}<p class="work-block">{{ detail.withdrawal_notes }}</p>{% endif %}
+            {% endif %}
+          {% endif %}
+
+        {% elif kind == 'attendance' %}
+          <p>Origem: <a href="{{ url_for('service_orders.show_service_order', service_order_id=detail.service_order_id, _anchor='atendimento-' ~ detail.id) }}">OS {{ detail.service_order_id }} · Atendimento {{ detail.id }}</a>.</p>
+          <p>Situação: {{ 'Concluído' if detail.completed_at else ('OS cancelada, atendimento sem conclusão' if detail.order_status.value == 'CANCELADA' else 'Atendimento em rascunho') }}.</p>
+          <p>Contexto registrado na inclusão:
+            {% if detail.historical_lab or detail.historical_station %}
+              {{ detail.historical_lab or 'Laboratório não informado' }}{% if detail.historical_station %} / {{ detail.historical_station }}{% endif %}.
+            {% else %}Não registrado.{% endif %}
+          </p>
+          <p>Técnico responsável: {{ detail.responsible or 'Não registrado' }}.</p>
+          {% if detail.serviced_at %}<p>Data registrada do atendimento: {{ detail.serviced_at }}.</p>{% endif %}
+          {% if detail.completed_at %}
+            <p>Incluído em {{ detail.registered_at }}. Conclusão registrada por: {{ detail.closer or 'Autor não registrado' }}.</p>
+          {% endif %}
+          {% if detail.result_code %}<p>Resultado: {{ work_label(detail.result_code.value) }}.</p>{% endif %}
+          {% if detail.previous_power_supply and detail.resulting_power_supply %}
+            <h3>Troca de fonte registrada</h3>
+            {% for label, supply in [('Antes', detail.previous_power_supply), ('Depois', detail.resulting_power_supply)] %}
+              <p>{{ label }}: {{ supply.modelo }}, {{ supply.potencia_watts }} W, bivolt {{ 'desconhecido' if supply.bivolt is none else ('sim' if supply.bivolt else 'não') }}.</p>
+            {% endfor %}
+          {% endif %}
+
+        {% elif kind == 'disposal' %}
+          <p>Origem: <a href="{{ url_for('computer_cases.show_computer_case', computer_case_id=history.asset.id, _anchor='descarte') }}">Registro de descarte na ficha</a>.</p>
+          <p>Técnico responsável: {{ detail.technician or 'Não registrado' }}.</p>
+          <p class="work-block">Motivo: {{ detail.reason }}</p>
+
+        {% elif kind == 'configuration' %}
+          <p>{{ work_status('Confirmada') }} ·
+            <a href="{{ url_for('collections.configuration_history', case_id=history.asset.id, _anchor='configuration-' ~ detail.id) }}">Versão {{ detail.version_number }}</a>.
+          </p>
+          <p>Confirmada por: {{ detail.technician or 'Autor não registrado' }}.</p>
+          <p>Origem: <a href="{{ url_for('collections.show_receipt', collection_id=detail.source_collection_id) }}">Coleta {{ detail.source_collection_id }}</a>{% if detail.registration_id %} · <a href="{{ url_for('registrations.show_request', request_id=detail.registration_id) }}">Cadastro inicial</a>{% endif %}.</p>
+
+        {% elif kind == 'collection' %}
+          <p>Origem: <a href="{{ url_for('collections.show_receipt', collection_id=detail.id) }}">Recibo {{ detail.id }}</a>
+            {% if detail.origin %} · {{ {'LIVE_USB':'USB inicializável', 'AGENTE':'Agente'}.get(detail.origin.value, detail.origin.value) }}{% endif %}.
+          </p>
+          <p>Processamento: {{ work_status(detail.processing_status.value) }}.</p>
+          <p>{{ 'Hora da coleta registrada no relatório' if detail.collected_at else 'Hora de recebimento do recibo' }}. Autor da observação não registrado.</p>
+          {% if detail.reference_configuration_id %}
+            <p><a href="{{ url_for('collections.configuration_history', case_id=history.asset.id, _anchor='configuration-' ~ detail.reference_configuration_id) }}">Configuração de referência da coleta</a></p>
+          {% endif %}
+          <details class="internal-disclosure">
+            <summary>Vídeo, áudio e USB nesta leitura</summary>
+            <p>Observações deste recibo, independentes da configuração confirmada.</p>
+            {{ peripherals('Vídeo', detail.video) }}
+            {{ peripherals('Áudio', detail.audio) }}
+            {{ peripherals('USB', detail.usb) }}
+          </details>
+
+        {% elif kind == 'review' %}
+          <p>Origem: <a href="{{ url_for('collections.show_review', collection_id=detail.id) }}">Revisão da coleta {{ detail.id }}</a> · {{ work_status(detail.review_status.value) }}.</p>
+          {% if detail.review_status.value == 'PENDENTE' %}
+            <p>Proposta pendente de decisão.</p>
+          {% elif detail.review_status.value == 'ULTRAPASSADA' %}
+            <p>Proposta ultrapassada, sem autor de decisão registrado.</p>
+          {% else %}
+            <p>Decisão registrada por: {{ detail.technician or 'Autor não registrado' }}.</p>
+          {% endif %}
+          {% if detail.review_created_at != event.occurred_at %}<p>Proposta criada em: {{ detail.review_created_at }}.</p>{% endif %}
+          {% if detail.review_reason %}<p class="work-block">Motivo: {{ detail.review_reason }}</p>{% endif %}
+          {% if detail.reference_configuration_id %}
+            <p><a href="{{ url_for('collections.configuration_history', case_id=history.asset.id, _anchor='configuration-' ~ detail.reference_configuration_id) }}">Configuração de referência da revisão</a></p>
+          {% endif %}
+          {% if detail.result_version_id %}
+            <p>{{ 'Configuração confirmada nesta decisão' if detail.confirms_version else 'Configuração resultante da revisão' }}:
+              <a href="{{ url_for('collections.configuration_history', case_id=history.asset.id, _anchor='configuration-' ~ detail.result_version_id) }}">versão {{ detail.version_number }}</a>.
+            </p>
+          {% endif %}
+        {% endif %}
+      </article>
+    {% endfor %}
+  </section>
+{% else %}
+  <p class="internal-empty" role="status">Nenhum evento para os filtros selecionados.</p>
+{% endif %}
+
+{% if history.next_cursor or request.args.get('antes') %}
+  <nav class="work-flow" aria-label="Paginação do histórico">
+    {% if request.args.get('antes') %}
+      <a href="{{ url_for('computer_cases.case_history', computer_case_id=history.asset.id, assunto=history.subject, inicio=history.start_date, fim=history.end_date) }}">Voltar aos eventos mais recentes</a>
+    {% endif %}
+    {% if history.next_cursor %}
+      <a href="{{ url_for('computer_cases.case_history', computer_case_id=history.asset.id, assunto=history.subject, inicio=history.start_date, fim=history.end_date, antes=history.next_cursor) }}">Ver eventos mais antigos</a>
+    {% endif %}
+  </nav>
+{% endif %}
+{% endblock %}

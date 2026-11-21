@@ -178,6 +178,18 @@ class ComputerCaseFlowTestCase(unittest.TestCase):
 
         self.assertEqual(404, response.status_code)
 
+    def test_forms_and_detail_do_not_offer_purchase_date(self):
+        self._login("tecnico@ifrs.edu.br")
+        computer_case = self._create_computer_case()
+
+        for path in ("/computer-cases/new", f"/computer-cases/{computer_case.id}/edit",
+                     f"/computer-cases/{computer_case.id}"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(200, response.status_code)
+                self.assertNotIn(b'purchase_date', response.data)
+                self.assertNotIn(b'Purchase date', response.data)
+
     def _create_computer_case(self):
         return self.inventory_service.create_computer_case(self._computer_case_data())
 
@@ -188,7 +200,6 @@ class ComputerCaseFlowTestCase(unittest.TestCase):
             "manufacturer": "Dell",
             "model": "OptiPlex 3040",
             "batch": "Lote 2022-A",
-            "purchase_date": "2022-03-15",
             "processor_model": "Intel Core i3-6100",
             "processor_frequency_ghz": "3.70",
             "motherboard_model": "Dell 0XJ8C4",

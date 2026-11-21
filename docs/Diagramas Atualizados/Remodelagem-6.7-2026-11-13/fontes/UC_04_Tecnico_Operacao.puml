@@ -1,0 +1,45 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam ArrowColor #555555
+skinparam nodesep 42
+skinparam ranksep 62
+skinparam padding 6
+title Casos de uso — Técnico — operação
+left to right direction
+actor "Técnico — operação" as A
+rectangle "VITTAL Inventaris" {
+  usecase "Autenticar-se" as U0 <<existente>>
+  usecase "Gerenciar laboratórios e estações" as U1 <<existente>>
+  usecase "Gerenciar monitores e alocações" as U2 <<existente>>
+  usecase "Manter tipos de serviço" as U3 <<existente; adaptar>>
+  usecase "Consultar inventário, chamados e OSs" as U4 <<existente>>
+  usecase "Criar, assumir e registrar OS" as U5 <<existente; adaptar>>
+  usecase "Registrar atendimento por equipamento" as U6 <<previsto>>
+  usecase "Classificar e ampliar atendimento" as U7 <<previsto>>
+  usecase "Finalizar OS com suas exigências" as U8 <<existente; adaptar>>
+  usecase "Resolver chamado com solução\nindependentemente da OS" as U9 <<previsto>>
+  usecase "Consultar indicadores\nse autorizado" as U10 <<previsto>>
+}
+A -- U0
+A -- U1
+A -- U2
+A -- U3
+A -- U4
+A -- U5
+A -- U6
+A -- U7
+A -- U8
+A -- U9
+A -- U10
+legend bottom left
+Técnico ativo. Indicadores exigem permissão adicional. Descarte e política pública ampliada continuam fora deste recorte.
+«existente» = capacidade observada; «previsto» = comportamento aprovado ainda a entregar.
+A presença no diagrama não certifica cobertura uniforme dos guards ou testes.
+endlegend
+
+footer VITTAL Inventaris | desenho 6.7 | versão 2026-11-13 | revisão independente pendente
+@enduml

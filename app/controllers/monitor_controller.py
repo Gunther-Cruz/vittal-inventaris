@@ -1,9 +1,13 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask_login import current_user
 
 from app.domain.enums import DisplayConnection, OperationalStatus
 from app.security.decorators import permissao_requerida
 from app.security.permissions import can_manage_monitors, can_view_monitors
+from app.services.asset_field_errors import AssetFieldError
 from app.services.inventory_service import InventoryService
+from app.repositories.asset_disposal_repository import AssetDisposalRepository
+from app.services.asset_disposal_service import AssetDisposalService, DisposedAssetError
 
 monitors_bp = Blueprint("monitors", __name__, url_prefix="/monitors")
 
@@ -17,6 +21,7 @@ def list_monitors():
         "monitors/list.html",
         monitors=inventory_service.list_monitors(),
         assigned_monitor_ids=inventory_service.list_assigned_monitor_ids(),
+        disposed_ids=AssetDisposalRepository().disposed_ids('MONITOR'),
         statuses=OperationalStatus,
     )
 
@@ -38,7 +43,9 @@ def create_monitor():
     """Registers a new monitor as an independent inventory asset."""
     inventory_service = InventoryService()
     try:
-        monitor = inventory_service.create_monitor(request.form)
+        monitor = inventory_service.create_monitor(request.form, current_user)
+    except PermissionError:
+        abort(403)
     except ValueError as exc:
         flash(str(exc), "error")
         return (
@@ -47,6 +54,7 @@ def create_monitor():
                 statuses=OperationalStatus,
                 display_connections=DisplayConnection,
                 form_data=request.form,
+                field_errors=_field_errors(exc),
             ),
             400,
         )
@@ -65,7 +73,28 @@ def show_monitor(monitor_id: int):
         "monitors/detail.html",
         monitor=monitor,
         allocation_history=inventory_service.list_monitor_allocations(monitor),
+        disposal=AssetDisposalRepository().find('MONITOR', monitor.id),
+        disposal_url=url_for('monitors.dispose_monitor', monitor_id=monitor.id),
+        can_dispose=can_manage_monitors(current_user) and current_user.ativo,
     )
+
+
+@monitors_bp.post('/<int:monitor_id>/dispose')
+@permissao_requerida(can_manage_monitors)
+def dispose_monitor(monitor_id):
+    if set(request.form) - {'csrf_token', 'reason'} or len(request.form.getlist('reason')) != 1:
+        abort(400)
+    try:
+        AssetDisposalService().dispose('MONITOR', monitor_id, current_user, request.form['reason'])
+    except PermissionError:
+        abort(403)
+    except LookupError:
+        abort(404)
+    except ValueError as error:
+        flash(str(error), 'error')
+    else:
+        flash('Descarte registrado. Consulte o histórico do monitor.', 'success')
+    return redirect(url_for('monitors.show_monitor', monitor_id=monitor_id))
 
 
 @monitors_bp.get("/<int:monitor_id>/edit")
@@ -74,6 +103,8 @@ def edit_monitor(monitor_id: int):
     """Shows the edit form for monitor inventory corrections."""
     inventory_service = InventoryService()
     monitor = _get_monitor_or_404(inventory_service, monitor_id)
+    if AssetDisposalRepository().find('MONITOR', monitor.id) is not None:
+        return redirect(url_for('monitors.show_monitor', monitor_id=monitor.id))
     return render_template(
         "monitors/edit.html",
         monitor=monitor,
@@ -90,7 +121,12 @@ def update_monitor(monitor_id: int):
     inventory_service = InventoryService()
     monitor = _get_monitor_or_404(inventory_service, monitor_id)
     try:
-        inventory_service.update_monitor(monitor, request.form)
+        inventory_service.update_monitor(monitor, request.form, current_user)
+    except PermissionError:
+        abort(403)
+    except DisposedAssetError as error:
+        flash(str(error), 'error')
+        return redirect(url_for('monitors.show_monitor', monitor_id=monitor_id))
     except ValueError as exc:
         flash(str(exc), "error")
         return (
@@ -101,6 +137,7 @@ def update_monitor(monitor_id: int):
                 statuses=OperationalStatus,
                 display_connections=DisplayConnection,
                 form_data=request.form,
+                field_errors=_field_errors(exc),
             ),
             400,
         )
@@ -126,6 +163,13 @@ def update_monitor_status(monitor_id: int):
 
     flash("Monitor status updated successfully.", "success")
     return redirect(url_for("monitors.list_monitors"))
+
+
+def _field_errors(error: ValueError) -> dict[str, str]:
+    """Message to show beside the offending field, when the error names one."""
+    if isinstance(error, AssetFieldError):
+        return {error.field: str(error)}
+    return {}
 
 
 def _get_monitor_or_404(inventory_service: InventoryService, monitor_id: int):

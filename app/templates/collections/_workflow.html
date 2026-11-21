@@ -1,0 +1,7 @@
+<nav class="work-flow" aria-label="Etapas de coleta">
+  <a href="{{ url_for('collections.import_form') }}"{% if request.endpoint in ['collections.import_form', 'collections.import_report'] %} aria-current="page"{% endif %}>Importar JSON</a>
+  <a href="{{ url_for('collections.list_receipts') }}"{% if request.endpoint == 'collections.list_receipts' %} aria-current="page"{% endif %}>Recebimentos</a>
+  <a href="{{ url_for('registrations.list_requests') }}"{% if request.endpoint == 'registrations.list_requests' %} aria-current="page"{% endif %}>Solicitações de cadastro</a>
+  <a href="{{ url_for('collections.pending_collections') }}"{% if request.endpoint == 'collections.pending_collections' %} aria-current="page"{% endif %}>Processamento</a>
+  <a href="{{ url_for('collections.review_queue') }}"{% if request.endpoint == 'collections.review_queue' %} aria-current="page"{% endif %}>Revisões</a>
+</nav>

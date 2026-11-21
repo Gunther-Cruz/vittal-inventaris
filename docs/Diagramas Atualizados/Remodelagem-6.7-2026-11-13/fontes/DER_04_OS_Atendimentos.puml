@@ -1,0 +1,106 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam ArrowColor #555555
+skinparam nodesep 42
+skinparam ranksep 62
+skinparam padding 6
+hide circle
+title DER — serviços e atendimentos
+left to right direction
+skinparam linetype polyline
+entity "ordem_servico" as ordem_servico <<existente; adaptar>> #F0F0F0 {
+  id_ordem_servico : INT [NN] <<PK>>
+  id_chamado : INT [?] <<FK>>
+  id_tecnico_responsavel : INT [?] <<FK>>
+  id_tipo_problema : INT [?] <<FK>>
+  alvo_tipo : VARCHAR(40) [NN]
+  id_gabinete : INT [?] <<FK>>
+  id_monitor : INT [?] <<FK>>
+  id_laboratorio : INT [?] <<FK>>
+  id_estacao : INT [?] <<FK>>
+  status_os : VARCHAR(40) [NN]
+  tipo_manutencao : VARCHAR(40) [?]
+  data_abertura_os : TIMESTAMPTZ [NN]
+  data_fechamento_os : TIMESTAMPTZ [?]
+  diagnostico : TEXT [?]
+  servico_executado : TEXT [?]
+  observacao : TEXT [?]
+  origem : VARCHAR(16) [NN]
+  comportamento_exigido : VARCHAR(16) [NN]
+  regras_classificacao : JSONB [?]
+  encerrado_por_id : INT [?] <<FK>>
+  motivo_cancelamento : TEXT [?]
+}
+entity "tipo_problema" as tipo_problema <<existente; adaptar>> #F0F0F0 {
+  id_tipo_problema : INT [NN] <<PK>>
+  codigo : INT [NN]
+  nome : VARCHAR(160) [NN]
+  descricao : TEXT [?]
+  escopo : VARCHAR(40) [NN]
+  ativo : BOOLEAN [NN]
+  criado_em : TIMESTAMPTZ [NN]
+  atualizado_em : TIMESTAMPTZ [NN]
+  comportamento : VARCHAR(16) [NN]
+  acoes_permitidas : JSONB [NN]
+}
+entity "os_atendimento" as os_atendimento <<prevista>> #FFF0D9 {
+  id : INT [NN] <<PK>>
+  os_id : INT [NN] <<FK>>
+  alvo_tipo : VARCHAR(40) [NN]
+  id_gabinete : INT [?] <<FK>>
+  id_monitor : INT [?] <<FK>>
+  id_estacao : INT [?] <<FK>>
+  id_laboratorio : INT [?] <<FK>>
+  registrado_em : TIMESTAMPTZ [NN]
+  contexto : JSONB [NN]
+  comportamento_exigido : VARCHAR(16) [NN]
+  configuracao_referencia_id : INT [?] <<FK>>
+  coleta_origem_divergencia_id : INT [?] <<FK>>
+  acoes : JSONB [NN]
+  resultado_codigo : VARCHAR(24) [?]
+  resultado_relato : TEXT [?]
+  responsavel_id : INT [?] <<FK>>
+  atendido_em : TIMESTAMPTZ [?]
+  intervencao_em : TIMESTAMPTZ [?]
+  concluido_em : TIMESTAMPTZ [?]
+  coleta_conclusao_id : INT [?] <<FK>>
+  decisao_conclusao_em : TIMESTAMPTZ [?]
+  fonte_modelo_proposto : TEXT [?]
+  fonte_watts_propostos : INT [?]
+  fonte_bivolt_proposto : BOOLEAN [?]
+  fonte_antes : JSONB [?]
+  fonte_depois : JSONB [?]
+}
+entity "os_classificacao_historico" as os_classificacao_historico <<prevista>> #FFF0D9 {
+  id : INT [NN] <<PK>>
+  os_id : INT [NN] <<FK>>
+  tipo_anterior_id : INT [?] <<FK>>
+  tipo_novo_id : INT [NN] <<FK>>
+  alterado_por_id : INT [NN] <<FK>>
+  alterado_em : TIMESTAMPTZ [NN]
+  motivo : TEXT [NN]
+  regras_anteriores : JSONB [?]
+  regras_novas : JSONB [NN]
+  contexto_ajuste : JSONB [?]
+}
+tipo_problema "0..1" <-- "0..*" ordem_servico : id_tipo_problema
+ordem_servico "1" <-- "0..*" os_atendimento : os_id
+ordem_servico "1" <-- "0..*" os_classificacao_historico : os_id
+tipo_problema "0..1" <-- "0..*" os_classificacao_historico : tipo_anterior_id
+tipo_problema "1" <-- "0..*" os_classificacao_historico : tipo_novo_id
+legend bottom left
+Modelo de destino aceito; não é inspeção do banco instalado.
+Cinza: estrutura existente a adaptar. Azul: ORM parcial presente; fluxo previsto.
+Laranja: tabela prevista. Branco: estrutura existente reaproveitada.
+PK/FK = chaves; ? = SQL NULL permitido; NN = NOT NULL.
+FKs compostas e condições de estado: ver matriz de relações e recorte de integridade.
+JSONB guarda composição/fatos; elementos JSONB não têm FK declarativa.
+Cada linha representa um papel de FK; cardinalidade por papel, não total da tabela.
+endlegend
+
+footer VITTAL Inventaris | desenho 6.7 | versão 2026-11-13 | revisão independente pendente
+@enduml

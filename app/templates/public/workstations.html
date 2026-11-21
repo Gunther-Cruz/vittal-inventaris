@@ -1,55 +1,85 @@
-{% extends "base.html" %}
+{% extends "public/base.html" %}
+{% from "public/_workstation.html" import workstation_options %}
 
-{% block title %}{{ laboratory.code }} - Workstations{% endblock %}
+{% block title %}{{ laboratory.code }} | VITTAL Inventaris{% endblock %}
 
-{% block content %}
-<h1>{{ laboratory.code }} - {{ laboratory.name }}</h1>
-<p>Selecione a estacao para continuar o registro do chamado.</p>
+{% block public_content %}
+<nav class="breadcrumb" aria-label="Caminho de navegação">
+  <ol role="list">
+    <li><a href="{{ url_for('public.home') }}">Laboratórios</a></li>
+    <li aria-hidden="true">/</li>
+    <li aria-current="page">{{ laboratory.code }}</li>
+  </ol>
+</nav>
 
-<section aria-label="QA shortcuts">
-  <h2>QA shortcuts</h2>
-  <p>This public view must show only active workstations and guide ticket creation.</p>
-  <a href="{{ url_for('public.home') }}">Back to public laboratories</a>
-  <a href="{{ url_for('public_tickets.new_laboratory_ticket', laboratory_id=laboratory.id) }}">Open laboratory ticket</a>
-  <a href="{{ url_for('public_tickets.lookup_ticket_form') }}">Lookup ticket</a>
-  <a href="{{ url_for('auth.login') }}">Login for internal view</a>
-</section>
+<header class="page-heading lab-heading">
+  <div>
+    <h1>{{ laboratory.name }}</h1>
+    {% if laboratory.pavilion %}<p>{{ laboratory.pavilion }}</p>{% endif %}
+  </div>
+  <a class="primary-action" href="{{ url_for('public_tickets.new_laboratory_ticket', laboratory_id=laboratory.id) }}">
+    Abrir chamado do laboratório
+  </a>
+</header>
 
-<section aria-label="Estacoes">
-  {% if workstations %}
-    <ul>
-      {% for workstation in workstations %}
-        <li>
-          <strong>{{ workstation.code }}</strong>
-          {% if workstation.current_computer_case %}
-            <span>Computer case: {{ workstation.current_computer_case.asset_tag }}</span>
-            <a href="{{ url_for('public_tickets.new_workstation_ticket', workstation_id=workstation.id, scope='COMPUTER_CASE') }}">
-              Abrir chamado do gabinete
-            </a>
-          {% else %}
-            <span>No computer case</span>
-          {% endif %}
-          {% if workstation.current_monitor %}
-            <span>Monitor: {{ workstation.current_monitor.asset_tag }}</span>
-            <a href="{{ url_for('public_tickets.new_workstation_ticket', workstation_id=workstation.id, scope='MONITOR') }}">
-              Abrir chamado do monitor
-            </a>
-          {% else %}
-            <span>No monitor</span>
-          {% endif %}
-          {% if workstation.map_position_x is not none and workstation.map_position_y is not none %}
-            <span>Posicao: {{ workstation.map_position_x }}, {{ workstation.map_position_y }}</span>
-          {% endif %}
-          <a href="{{ url_for('public_tickets.new_workstation_ticket', workstation_id=workstation.id, scope='WORKSTATION') }}">
-            Abrir chamado da estacao
-          </a>
-        </li>
+<section aria-labelledby="stations-title">
+  <div class="station-heading">
+    <h2 id="stations-title">Estações</h2>
+    {% if rows %}
+      <a class="view-link" href="{{ url_for('public.public_workstations', laboratory_id=laboratory.id, view='map' if show_list else 'list', _anchor='stations-title') }}">
+        {{ 'Ver no mapa' if show_list else 'Ver como lista' }}
+      </a>
+    {% endif %}
+  </div>
+
+  {% if rows or unplaced_workstations %}
+    <p class="station-hint">Selecione uma estação para ver os tipos de chamado disponíveis.</p>
+  {% else %}
+    <p class="empty-state">Nenhuma estação disponível neste laboratório.</p>
+  {% endif %}
+
+  {% if rows and show_list %}
+    <ol class="station-list">
+      {% for row, stations in rows.items() %}
+        {% for column, workstation in stations.items() %}
+          <li>{{ workstation_options(workstation, 'Linha %s, coluna %s'|format(row, column)) }}</li>
+        {% endfor %}
+      {% endfor %}
+    </ol>
+  {% elif rows %}
+    <div class="station-map">
+      {% for row, stations in rows.items() %}
+        <section class="station-row" aria-labelledby="linha-{{ row }}">
+          <h3 id="linha-{{ row }}">Linha {{ row }}</h3>
+          <div class="station-pairs">
+            {% for first_column in range(1, columns + 1, 2) %}
+              <div class="station-pair">
+                {% for column in range(first_column, first_column + 2) %}
+                  {% set workstation = stations.get(column) %}
+                  {% if workstation %}
+                    {{ workstation_options(workstation, 'Coluna %s'|format(column)) }}
+                  {% else %}
+                    <div class="station-empty">
+                      <strong>Coluna {{ column }}</strong>
+                      <span>Sem estação disponível</span>
+                    </div>
+                  {% endif %}
+                {% endfor %}
+              </div>
+            {% endfor %}
+          </div>
+        </section>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if unplaced_workstations %}
+    <h3>Estações sem posição no mapa</h3>
+    <ul class="unplaced-stations" role="list">
+      {% for workstation in unplaced_workstations %}
+        <li>{{ workstation_options(workstation) }}</li>
       {% endfor %}
     </ul>
-  {% else %}
-    <p>Nenhuma estacao ativa disponivel neste laboratorio.</p>
   {% endif %}
 </section>
-
-<p><a href="{{ url_for('public.home') }}">Voltar para laboratorios</a></p>
 {% endblock %}

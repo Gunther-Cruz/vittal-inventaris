@@ -1,54 +1,34 @@
 {% extends "base.html" %}
+{% from "internal/_inventory.html" import asset_status %}
 
-{% block title %}Monitors - VITTAL Inventaris{% endblock %}
+{% block title %}Monitores | VITTAL Inventaris{% endblock %}
 
 {% block content %}
-<h1>Monitors</h1>
-
-<section aria-label="QA shortcuts">
-  <h2>QA shortcuts</h2>
-  <p>Use this page to test monitor access, display connection options, and status lock for assigned monitors.</p>
-  <a href="{{ url_for('laboratories.list_laboratories') }}">Go to laboratories</a>
-  <a href="{{ url_for('computer_cases.list_computer_cases') }}">Go to computer cases</a>
-  {% if current_user.perfil.value == "TECNICO" %}
-    <a href="{{ url_for('monitors.new_monitor') }}">Create monitor</a>
-  {% else %}
-    <p>Your profile can inspect monitors but cannot create or edit technical inventory data.</p>
+<div class="internal-heading">
+  <h1>Monitores</h1>
+  {% if inventory_access.edit_monitors %}
+    <a class="internal-button" href="{{ url_for('monitors.new_monitor') }}">Novo monitor</a>
   {% endif %}
-</section>
+</div>
 
-<table>
-  <thead>
-    <tr>
-      <th>Asset tag</th>
-      <th>Serial number</th>
-      <th>Manufacturer</th>
-      <th>Model</th>
-      <th>Connection</th>
-      <th>Operational status</th>
-      <th>Actions</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for monitor in monitors %}
-      <tr>
-        <td>{{ monitor.asset_tag }}</td>
-        <td>{{ monitor.serial_number or "Not defined" }}</td>
-        <td>{{ monitor.manufacturer }}</td>
-        <td>{{ monitor.model }}</td>
-        <td>{{ monitor.display_connection.value if monitor.display_connection else "Not defined" }}</td>
-        <td>{{ monitor.operational_status.value }}</td>
-        <td>
-          <a href="{{ url_for('monitors.show_monitor', monitor_id=monitor.id) }}">Details</a>
-          {% if current_user.perfil.value == "TECNICO" %}
-            <a href="{{ url_for('monitors.edit_monitor', monitor_id=monitor.id) }}">Edit</a>
-            <p>Status changes through assignment, unassignment, or future service orders.</p>
-          {% else %}
-            <span>Read only</span>
-          {% endif %}
-        </td>
-      </tr>
-    {% endfor %}
-  </tbody>
-</table>
+{% if monitors %}
+  <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Lista de monitores">
+    <table class="internal-table">
+      <thead><tr><th scope="col">Patrimônio</th><th scope="col">Equipamento</th><th scope="col">Número de série</th><th scope="col">Conexão</th><th scope="col">Situação</th></tr></thead>
+      <tbody>
+        {% for asset in monitors %}
+          <tr>
+            <th scope="row"><a class="asset-code" href="{{ url_for('monitors.show_monitor', monitor_id=asset.id) }}">{{ asset.asset_tag }}</a></th>
+            <td>{{ asset.manufacturer }} {{ asset.model }}</td>
+            <td>{{ asset.serial_number or '—' }}</td>
+            <td>{{ asset.display_connection.value if asset.display_connection else '—' }}</td>
+            <td><span class="internal-status">{{ asset_status('DESCARTADO' if asset.id in disposed_ids else asset.operational_status.value) }}</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="internal-empty">Nenhum monitor cadastrado.</p>
+{% endif %}
 {% endblock %}

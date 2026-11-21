@@ -1,5 +1,10 @@
 # Avaliacao Arquitetural do VITTAL Inventaris
 
+**Registro historico, nao diagnostico atual.** Para orientacao vigente, usar
+[arquitetura](arquitetura.md), [decisoes](decisoes-vigentes.md) e
+[estado/evidencias](estado-e-rastreabilidade.md). O texto abaixo foi preservado
+para rastrear a evolucao, inclusive afirmacoes qualificadas posteriormente.
+
 Este documento registra uma avaliacao arquitetural do estado atual do VITTAL
 Inventaris e os principais cuidados tecnicos para os proximos blocos de
 desenvolvimento.

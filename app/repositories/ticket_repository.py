@@ -1,6 +1,7 @@
 from app.domain.enums import TicketScope, TicketStatus
 from app.domain.models import Ticket
 from app.extensions import db
+from sqlalchemy import select
 
 
 class TicketRepository:
@@ -8,6 +9,13 @@ class TicketRepository:
 
     def find_by_id(self, ticket_id: int) -> Ticket | None:
         return db.session.get(Ticket, ticket_id)
+
+    def lock_for_resolution(self, ticket_id: int) -> Ticket | None:
+        # Cooperating ticket writers share this row lock through their commit
+        # or rollback. populate_existing replaces stale identity-map state
+        # before any writer validates status; P1 B admission precedes this call.
+        statement = select(Ticket).where(Ticket.id == ticket_id).with_for_update().execution_options(populate_existing=True)
+        return db.session.execute(statement).scalar_one_or_none()
 
     def find_by_protocol(self, protocol: str) -> Ticket | None:
         return Ticket.query.filter_by(protocol=protocol.strip().upper()).first()

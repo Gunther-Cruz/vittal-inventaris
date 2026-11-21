@@ -1,3 +1,5 @@
+from sqlalchemy import update
+
 from app.domain.models import MonitorAllocation
 from app.extensions import db
 from app.transactions import rollback_preserving_error
@@ -42,6 +44,33 @@ class MonitorAllocationRepository:
 
     def save(self, allocation: MonitorAllocation) -> MonitorAllocation:
         db.session.add(allocation)
+        return self.commit(allocation)
+
+    def close_if_open(self, allocation_id: int, monitor_id: int, workstation_id: int,
+                      *, end_at, withdrawal_technician_id: int, withdrawal_reason: str,
+                      withdrawal_notes: str | None) -> bool:
+        """Close only the expected allocation if its identity is still open."""
+        result = db.session.execute(
+            update(MonitorAllocation).where(
+                MonitorAllocation.id == allocation_id,
+                MonitorAllocation.monitor_id == monitor_id,
+                MonitorAllocation.workstation_id == workstation_id,
+                MonitorAllocation.end_at.is_(None),
+            ).values(
+                end_at=end_at,
+                withdrawal_technician_id=withdrawal_technician_id,
+                withdrawal_reason=withdrawal_reason,
+                withdrawal_notes=withdrawal_notes,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    def commit_unassignment(self, allocation: MonitorAllocation) -> MonitorAllocation:
+        # These conditional statements deliberately do not synchronize stale
+        # ORM snapshots. Admission excluded pending caller mutations; expire the
+        # clean snapshots before commit, including their loaded relationships.
+        db.session.expire_all()
         return self.commit(allocation)
 
     def commit(self, allocation: MonitorAllocation | None = None):
