@@ -1,6 +1,8 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
+from app.controllers.internal_work import work_message
+
 from app.controllers.form_flags import read_explicit_flag
 from app.security.decorators import permissao_requerida
 from app.security.permissions import can_manage_workstations, can_view_workstations
@@ -39,10 +41,10 @@ def create_workstation(laboratory_id: int):
     except PermissionError:
         abort(403)
     except ValueError as exc:
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return render_template("workstations/new.html", laboratory=laboratory), 400
 
-    flash(f"Workstation created successfully: {workstation.code}", "success")
+    flash(f"Estação criada: {workstation.code}", "success")
     return redirect(url_for("workstations.list_workstations", laboratory_id=laboratory.id))
 
 
@@ -66,10 +68,10 @@ def update_workstation(workstation_id: int):
     except PermissionError:
         abort(403)
     except ValueError as exc:
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return render_template("workstations/edit.html", workstation=workstation), 400
 
-    flash("Workstation updated successfully.", "success")
+    flash("Estação atualizada.", "success")
     return redirect(url_for("workstations.list_workstations", laboratory_id=workstation.laboratory_id))
 
 
@@ -86,12 +88,12 @@ def update_workstation_status(workstation_id: int):
         abort(403)
     except WorkstationOccupiedError as exc:
         # Well-formed request refused by the current state: nothing was written.
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return _render_workstation_list(inventory_service, workstation.laboratory), 409
     except ValueError as exc:
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return _render_workstation_list(inventory_service, workstation.laboratory), 400
-    flash("Workstation status updated successfully.", "success")
+    flash("Situação da estação atualizada.", "success")
     return redirect(url_for("workstations.list_workstations", laboratory_id=workstation.laboratory_id))
 
 

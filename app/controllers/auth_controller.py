@@ -210,6 +210,24 @@ def _google_result(result: str):
     return redirect(url_for(endpoint, google=result))
 
 
+_BACKSLASH = chr(92)
+
+
 def _is_safe_next(next_url: str) -> bool:
+    """Only an internal absolute path: one slash, then a character that is not a slash or backslash.
+
+    Browsers read a leading slash plus backslash, or two slashes, as another host, and control characters
+    can be stripped or reinterpreted, so all of them are refused. A percent-encoded
+    backslash is refused too because some clients decode it before navigating.
+    """
+    if not isinstance(next_url, str) or len(next_url) < 1 or len(next_url) > 2048:
+        return False
+    if next_url[0] != "/" or (len(next_url) > 1 and next_url[1] in ("/", _BACKSLASH)):
+        return False
+    if any(ord(char) < 32 or ord(char) == 127 or char == _BACKSLASH for char in next_url):
+        return False
+    lowered = next_url.lower()
+    if lowered.startswith("/%5c") or lowered.startswith("/%2f"):
+        return False
     target = urlsplit(next_url)
-    return next_url.startswith("/") and target.scheme == "" and target.netloc == ""
+    return target.scheme == "" and target.netloc == ""

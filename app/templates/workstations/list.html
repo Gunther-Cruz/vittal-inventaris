@@ -32,7 +32,7 @@
               {% else %}{{ workstation.code }}{% endif %}
             </th>
             <td>{% if workstation in positioned %}Linha {{ workstation.map_position_y }}, coluna {{ workstation.map_position_x }}{% else %}Não definida{% endif %}</td>
-            <td>{{ 'Ativa' if workstation.active else 'Inativa' }}</td>
+            <td>{{ 'Ativa' if workstation.active else 'Arquivada' }}</td>
             {% if can_manage_workstations %}
               <td>
                 <div class="internal-actions">
@@ -40,7 +40,7 @@
                   <form method="post" action="{{ url_for('workstations.update_workstation_status', workstation_id=workstation.id) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="active" value="{{ 'false' if workstation.active else 'true' }}">
-                    <button type="submit">{{ 'Desativar' if workstation.active else 'Reativar' }}<span class="internal-sr"> {{ workstation.code }}</span></button>
+                    <button type="submit">{{ 'Arquivar' if workstation.active else 'Reativar' }}<span class="internal-sr"> {{ workstation.code }}</span></button>
                   </form>
                 </div>
               </td>

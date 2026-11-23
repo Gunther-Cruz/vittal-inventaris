@@ -104,7 +104,7 @@ class LaboratoryFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"Laboratory created successfully", response.data)
+        self.assertIn("Laboratório criado: LAB-10".encode(), response.data)
         self.assertIn(b"LAB-10", response.data)
 
     def test_coordinator_creates_laboratory(self):
@@ -143,7 +143,7 @@ class LaboratoryFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(400, response.status_code)
-        self.assertIn(b"Laboratory code already exists.", response.data)
+        self.assertIn("Código: já existe um laboratório com este código.".encode(), response.data)
 
     def test_technician_updates_laboratory(self):
         laboratory = self.inventory_service.create_laboratory(
@@ -165,7 +165,7 @@ class LaboratoryFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"Laboratory updated successfully.", response.data)
+        self.assertIn("Laboratório atualizado.".encode(), response.data)
         self.assertIn(b"LAB-10A", response.data)
 
     def test_technician_deactivates_and_reactivates_laboratory(self):
@@ -190,10 +190,10 @@ class LaboratoryFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, deactivate_response.status_code)
-        self.assertIn(b"Inactive", deactivate_response.data)
+        self.assertIn("Inativo".encode(), deactivate_response.data)
         self.assertNotIn(b"LAB-10", public_response.data)
         self.assertEqual(200, reactivate_response.status_code)
-        self.assertIn(b"Active", reactivate_response.data)
+        self.assertIn("Ativo".encode(), reactivate_response.data)
 
     def test_internal_laboratory_map_requires_authenticated_user(self):
         laboratory = self.inventory_service.create_laboratory(
@@ -206,7 +206,7 @@ class LaboratoryFlowTestCase(unittest.TestCase):
 
         self.assertEqual(302, anonymous_response.status_code)
         self.assertEqual(200, professor_response.status_code)
-        self.assertIn(b"Internal laboratory map.", professor_response.data)
+        self.assertIn("Mapa de estações".encode(), professor_response.data)
 
     def _login(self, email: str):
         csrf_token = self._csrf_token_from("/auth/login")

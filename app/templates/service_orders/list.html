@@ -12,7 +12,7 @@
       <select id="status" name="status">
         <option value="">Todas</option>
         {% for status in statuses %}
-          <option value="{{ status.value }}"{% if request.args.get('status') == status.value %} selected{% endif %}>{{ work_label(status.value) }}</option>
+          <option value="{{ status.value }}"{% if selected_status == status.value %} selected{% endif %}>{{ work_label(status.value) }}</option>
         {% endfor %}
       </select>
     </label>

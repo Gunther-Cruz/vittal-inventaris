@@ -6,6 +6,7 @@ services:
     container_name: vittal_inventaris_app
     environment:
       FLASK_APP: ${FLASK_APP:-app:create_app}
+      # Local default only. For a real installation set FLASK_ENV=production in .env.
       FLASK_ENV: ${FLASK_ENV-development}
       FLASK_DEBUG: ${FLASK_DEBUG-0}
       SECRET_KEY: ${SECRET_KEY-}
@@ -34,7 +35,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 

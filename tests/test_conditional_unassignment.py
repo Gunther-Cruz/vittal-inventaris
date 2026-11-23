@@ -89,9 +89,11 @@ class ConditionalUnassignmentTestCase(unittest.TestCase):
                 token = self._authenticate(client)
                 route = KINDS[kind][5]
                 response = client.post(f'/workstations/{self.fixture.station_ids[0]}/{route}/unassign',
-                                       data={**self._data(), 'csrf_token': token})
+                                       data={**self._data(), 'expected_allocation_id': original_id, 'csrf_token': token})  # vigente: formulário carrega o vínculo esperado
                 content = response.get_data(as_text=True)
-                return {'status': response.status_code, 'controlled': 'allocation changed' in content.lower(),
+                if response.status_code == 303:  # vigente: conflito de retirada redireciona e avisa na página recarregada
+                    content = client.get(response.headers['Location']).get_data(as_text=True)
+                return {'status': response.status_code, 'controlled': 'o vínculo mudou' in content.lower(),
                         'sql_leaked': 'UPDATE ' in content or 'sqlalchemy.exc' in content}
             with self.app.app_context():
                 try:
@@ -122,7 +124,7 @@ class ConditionalUnassignmentTestCase(unittest.TestCase):
                             'replacement': replacement, 'before_resume': before_resume, 'after': after, 'result': result})
         self.assertEqual(before_resume, after, 'Old removal must not change any old/new history or asset/binding')
         if http:
-            self.assertEqual(400, result['status'])
+            self.assertEqual(303, result['status'])
             self.assertTrue(result['controlled'])
             self.assertFalse(result['sql_leaked'])
         else:
@@ -201,7 +203,7 @@ class ConditionalUnassignmentTestCase(unittest.TestCase):
                     result = self._remove(kind)
                     self.assertEqual(allocation.id, result.id)
                     self.assertIsNotNone(allocation.end_at)
-                    self.assertEqual('Removal fixture', allocation.notes)
+                    self.assertEqual('Removal fixture', allocation.withdrawal_notes)  # vigente: retirada tem nota própria
                     self.assertIsNone(getattr(station, KINDS[kind][3]))
                     self.assertIsNone(getattr(station, 'current_' + kind))
                     self.assertEqual(OperationalStatus.FUNCIONAL_DESALOCADO, asset.operational_status)
@@ -287,13 +289,13 @@ class ConditionalUnassignmentTestCase(unittest.TestCase):
                 self._assign(kind)
                 _, station, technician = self._operands(kind)
                 before = self.fixture._snapshot(kind)
-                with self.assertRaises(DataError) as caught:
+                # Vigente: o limite de 255 caracteres é validado pelo serviço, antes do banco.
+                with self.assertRaisesRegex(ValueError, "at most 255") as caught:
                     getattr(InventoryService(), f'unassign_{kind}_from_workstation')(
                         station, technician, {**self._data(), 'movement_reason': 'R' * 256})
-                self.assertEqual('22001', caught.exception.orig.pgcode)
                 self.assertEqual(before, self.fixture._snapshot(kind))
                 self._recover('RECOVER-DATABASE-' + kind.upper())
-                evidence.append({'kind': kind, 'sqlstate': caught.exception.orig.pgcode,
+                evidence.append({'kind': kind, 'refusal': 'service_limit_255',
                                  'before': before, 'after': self.fixture._snapshot(kind)})
                 self._remove(kind)
         self._record('matrix', evidence)

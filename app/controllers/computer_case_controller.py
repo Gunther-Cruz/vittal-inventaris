@@ -1,6 +1,8 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
+from app.controllers.internal_work import work_message
+
 from app.domain.enums import OperationalStatus
 from app.security.decorators import permissao_requerida
 from app.security.permissions import can_manage_computer_cases, can_view_computer_cases
@@ -53,7 +55,7 @@ def create_computer_case():
     try:
         computer_case = inventory_service.create_computer_case(request.form)
     except ValueError as exc:
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return (
             render_template(
                 "computer_cases/new.html",
@@ -63,7 +65,7 @@ def create_computer_case():
             400,
         )
 
-    flash(f"Computer case created successfully: {computer_case.asset_tag}", "success")
+    flash(f"Gabinete criado: {computer_case.asset_tag}", "success")
     return redirect(url_for("computer_cases.list_computer_cases"))
 
 
@@ -108,7 +110,7 @@ def dispose_computer_case(computer_case_id):
     except LookupError:
         abort(404)
     except ValueError as error:
-        flash(str(error), 'error')
+        flash(work_message(error), 'error')
     else:
         flash('Descarte registrado. Consulte o histórico do gabinete.', 'success')
     return redirect(url_for('computer_cases.show_computer_case', computer_case_id=computer_case_id))
@@ -142,10 +144,10 @@ def update_computer_case(computer_case_id: int):
     except PermissionError:
         abort(403)
     except DisposedAssetError as error:
-        flash(str(error), 'error')
+        flash(work_message(error), 'error')
         return redirect(url_for('computer_cases.show_computer_case', computer_case_id=computer_case_id))
     except ValueError as exc:
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return (
             render_template(
                 "computer_cases/edit.html",
@@ -158,7 +160,7 @@ def update_computer_case(computer_case_id: int):
             400,
         )
 
-    flash("Computer case updated successfully.", "success")
+    flash("Gabinete atualizado.", "success")
     return redirect(url_for("computer_cases.show_computer_case", computer_case_id=computer_case.id))
 
 
@@ -174,10 +176,10 @@ def update_computer_case_status(computer_case_id: int):
             request.form.get("operational_status", ""),
         )
     except ValueError as exc:
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return redirect(url_for("computer_cases.list_computer_cases"))
 
-    flash("Computer case status updated successfully.", "success")
+    flash("Situação do gabinete atualizada.", "success")
     return redirect(url_for("computer_cases.list_computer_cases"))
 
 

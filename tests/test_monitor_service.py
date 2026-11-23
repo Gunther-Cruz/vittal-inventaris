@@ -52,22 +52,16 @@ class MonitorServiceTestCase(unittest.TestCase):
         self.assertIsNone(second.serial_number)
 
     def test_update_monitor(self):
+        # Vigente: após o cadastro só o modelo do monitor pode ser corrigido.
         monitor = self.inventory_service.create_monitor(self._monitor_data())
-
-        self.inventory_service.update_monitor(
-            monitor,
-            self._monitor_data(
-                asset_tag="MON-002",
-                serial_number="MSN-002",
-                model="P2219H",
-                display_connection="DISPLAYPORT",
-            ),
-        )
-
-        self.assertEqual("MON-002", monitor.asset_tag)
-        self.assertEqual("MSN-002", monitor.serial_number)
+        self.inventory_service.update_monitor(monitor, {"model": "P2219H"})
         self.assertEqual("P2219H", monitor.model)
-        self.assertEqual(DisplayConnection.DISPLAYPORT, monitor.display_connection)
+        self.assertEqual("MON-001", monitor.asset_tag)
+        for forbidden in ({"asset_tag": "MON-002"}, {"serial_number": "MSN-002"}, {"display_connection": "VGA"},
+                          {"model": "X1", "operational_status": "DESATIVADO"}):
+            with self.subTest(forbidden=forbidden), self.assertRaises(ValueError):
+                self.inventory_service.update_monitor(monitor, forbidden)
+        self.assertEqual("P2219H", monitor.model)
         self.assertEqual(OperationalStatus.FUNCIONAL_DESALOCADO, monitor.operational_status)
 
     def test_rejects_manual_operational_status_change(self):
@@ -83,7 +77,7 @@ class MonitorServiceTestCase(unittest.TestCase):
             self.inventory_service.create_monitor(self._monitor_data(display_connection="SCART"))
 
     def test_rejects_invalid_screen_size(self):
-        with self.assertRaisesRegex(ValueError, "Screen size must be a valid decimal number."):
+        with self.assertRaisesRegex(ValueError, "Tamanho da tela: informe um número"):
             self.inventory_service.create_monitor(self._monitor_data(screen_size_inches="large"))
 
     def test_get_monitor_not_found(self):

@@ -31,13 +31,13 @@
 {% if context and context.versao_comparacao in [2, 3] %}
 <h3>Conferência e cobertura</h3>
 {% for item in context.indeterminacoes %}<p>Pendente: {{ item.grupo }} — {{ item.estado }} / {{ item.codigo }} / {{ item.disponibilidade }}. Associação não força equivalência; confira a origem e obtenha nova leitura quando necessário.</p>{% endfor %}
-{% for item in context.avisos %}<p>Aviso: {{ item.group }} — {{ item.code }}: {{ item.message }}</p>{% endfor %}
-{% for candidate in context.candidatos %}<p>Candidato: <a href="{{ url_for('service_orders.show_service_order', service_order_id=candidate.os_id, _anchor='atendimento-' ~ candidate.atendimento_id) }}">OS {{ candidate.os_id }}</a>, atendimento {{ candidate.atendimento_id }} — {{ candidate.particao }} / {{ candidate.avaliacao }}: {{ candidate.motivo }}</p>{% endfor %}
+{% for item in context.avisos %}<p>Aviso: {{ item.group }} — {{ item.code }}: {{ work_message(item.message) }}</p>{% endfor %}
+{% for candidate in context.candidatos %}<p>Candidato: <a href="{{ url_for('service_orders.show_service_order', service_order_id=candidate.os_id, _anchor='atendimento-' ~ candidate.atendimento_id) }}">OS {{ candidate.os_id }}</a>, atendimento {{ candidate.atendimento_id }} — {{ candidate.particao }} / {{ candidate.avaliacao }}: {{ work_message(candidate.motivo) }}</p>{% endfor %}
 {% for partition, state in context.particoes.items() %}
 <h4>{{ partition }} — {{ 'Definição pendente' if state.pendente else 'Coberta' }}</h4>
 <p>Componentes considerados: {{ state.componentes | join(', ') }}; atendimentos: {{ state.atendimentos | join(', ') or 'Nenhum' }}.</p>
 <p>Novas diferenças: {{ state.get('novas_diferencas', context.componentes) | join(', ') or 'Nenhuma' }}. Acompanhamento existente: {{ state.get('acompanhamento', []) | join(', ') or 'Nenhum' }}. Cobertura ainda pendente: {{ state.get('componentes_pendentes', []) | join(', ') or 'Nenhuma diferença sem cobertura' }}.</p>
-{% for item in state.get('pendencias_atendimentos', []) %}<p>Atendimento {{ item.atendimento_id }}: {{ item.componentes | join(', ') }} — {{ item.motivo }}</p>{% endfor %}
+{% for item in state.get('pendencias_atendimentos', []) %}<p>Atendimento {{ item.atendimento_id }}: {{ item.componentes | join(', ') }} — {{ work_message(item.motivo) }}</p>{% endfor %}
 {% if not state.componentes %}<p>O serviço existente ainda não informa componentes previstos. Planeje suas ações na OS antes de escolher a cobertura.</p>{% endif %}
 {% if not asset_disposed %}
 <details class="internal-disclosure"><summary>Definir associação · {{ partition }}</summary>
@@ -48,21 +48,19 @@
   <label>Atendimento a vincular
   <select name="attendance_id">
     <option value="">Nenhum (criar OS própria quando houver diferença comprovada)</option>
-    {% for option in (processing.eligible_attendances if processing else []) %}
-      {% if not option.partition or option.partition == partition %}
-        <option value="{{ option.attendance_id }}">OS {{ option.order_id }} · atendimento {{ option.attendance_id }}{% if option.partition %} · {{ option.partition }}{% endif %} · {{ option.order_status }}</option>
-      {% endif %}
+    {% for option in (processing.eligible_attendances.get(partition, []) if processing else []) %}
+      <option value="{{ option.attendance_id }}">OS {{ option.order_id }} · atendimento {{ option.attendance_id }}{% if option.partition %} · {{ option.partition }}{% endif %} · {{ option.order_status }}</option>
     {% endfor %}
   </select>
-  <small>Somente atendimentos observáveis abertos deste gabinete. O sistema confere novamente a elegibilidade ao confirmar.</small>
+  <small>Somente atendimentos que o sistema aceitaria para esta partição, classificação e data da coleta, para ao menos um dos componentes. A elegibilidade depende dos componentes marcados e é conferida de novo ao confirmar.</small>
 </label>
   <label>Motivo técnico <textarea name="reason" required></textarea></label><button class="internal-button">Confirmar associação dos componentes</button>
 </form>
 </details>
 {% endif %}
 {% endfor %}
-{% for definition in context.get('definicoes', []) %}<p>Definição {{ definition.registrado_em }} por usuário {{ definition.autor_id }}: {{ definition.motivo }}; atendimento {{ definition.resultado.atendimento_id }}, cobertura {{ definition.resultado.componentes | join(', ') }}.</p>{% endfor %}
-{% for extension in context.get('ampliacoes_planejamento', []) %}<p>Ampliação de planejamento {{ extension.registrado_em }}, usuário {{ extension.autor_id }}, atendimento {{ extension.atendimento_id }}: {{ extension.motivo }}. Cobertura sustentada {{ extension.cobertura_sustentada | join(', ') or 'Nenhuma' }}; componentes ainda pendentes {{ extension.componentes_pendentes | join(', ') or 'Nenhum' }}. Não constitui execução.</p>{% endfor %}
+{% for definition in context.get('definicoes', []) %}<p>Definição {{ definition.registrado_em }} por {{ user_label(definition.autor_id) }}: {{ definition.motivo }}; atendimento {{ definition.resultado.atendimento_id }}, cobertura {{ definition.resultado.componentes | join(', ') }}.</p>{% endfor %}
+{% for extension in context.get('ampliacoes_planejamento', []) %}<p>Ampliação de planejamento {{ extension.registrado_em }}, {{ user_label(extension.autor_id) }}, atendimento {{ extension.atendimento_id }}: {{ extension.motivo }}. Cobertura sustentada {{ extension.cobertura_sustentada | join(', ') or 'Nenhuma' }}; componentes ainda pendentes {{ extension.componentes_pendentes | join(', ') or 'Nenhum' }}. Não constitui execução.</p>{% endfor %}
 {% endif %}
 {% if processing %}{% for evidence in processing.evidences %}
 {% set attendance = evidence.attendance %}{% set order = attendance.service_order %}

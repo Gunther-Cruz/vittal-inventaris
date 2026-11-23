@@ -4,7 +4,7 @@
 {% block content %}
 <h1>Recebimentos de coletas</h1>
 {% include 'collections/_workflow.html' %}
-<p class="work-meta">Até 100 recibos recentes. Consulte a situação para saber se há cadastro, processamento ou revisão pendente.</p>
+<p class="work-meta">Até 100 recibos recentes (os que ainda exigem ação ficam na <a href="{{ url_for('collections.pending_collections') }}">fila de pendências</a>, paginada). Consulte a situação para saber se há cadastro, processamento ou revisão pendente.</p>
 {% if receipts %}
   <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Recibos recentes">
     <table class="internal-table work-table">

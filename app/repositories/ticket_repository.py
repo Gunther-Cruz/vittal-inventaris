@@ -2,6 +2,7 @@ from app.domain.enums import TicketScope, TicketStatus
 from app.domain.models import Ticket
 from app.extensions import db
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 
 class TicketRepository:
@@ -21,7 +22,11 @@ class TicketRepository:
         return Ticket.query.filter_by(protocol=protocol.strip().upper()).first()
 
     def list_all(self, filters: dict | None = None) -> list[Ticket]:
-        query = Ticket.query.order_by(Ticket.created_at.desc())
+        # Bulk-load what the list shows per row instead of one query per row and relation.
+        query = Ticket.query.options(
+            selectinload(Ticket.assigned_to_user), selectinload(Ticket.laboratory),
+            selectinload(Ticket.workstation), selectinload(Ticket.computer_case), selectinload(Ticket.monitor),
+        ).order_by(Ticket.created_at.desc())
         filters = filters or {}
 
         status = filters.get("status")

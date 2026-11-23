@@ -299,9 +299,9 @@ class RegistrationService:
         Runs after approval was committed, so a later failure never undoes the
         registration. Order is deterministic: collection time, then receipt time,
         then id. Each wait uses the existing single-collection operation (own
-        transaction, own diagnostics, idempotent on replay). The first failure
-        stops the sequence and names the collection left pending; calling this
-        again, or processing a collection manually, resumes from there. The
+        transaction, own diagnostics, idempotent on replay). Calling this again
+        (the "Retomar esperas" action) or processing a collection manually
+        resumes whatever is still waiting, without duplicating anything. The
         fixed base was already processed by the approval itself.
 
         Failure classes (existing error types): a failure of ONE collection
@@ -313,7 +313,11 @@ class RegistrationService:
         """
         from app.services.collection_processing_service import CollectionProcessingService, ProcessingConflict
         require_actor(user,(PerfilUsuario.TECNICO,))
-        waits=[row for row in self.repository.list_waits(self._identity(request_id))
+        request=self.repository.find_request(self._identity(request_id))
+        if request is None: raise LookupError('Solicitação não encontrada.')
+        if request.status!=RegistrationStatus.APPROVED:
+            raise RegistrationConflict('As esperas só podem ser retomadas depois da aprovação do cadastro.')
+        waits=[row for row in self.repository.list_waits(request.id)
                if row.processing_status==CollectionProcessingStatus.WAITING_REGISTRATION]
         waits.sort(key=lambda row:(self._utc(row.collected_at),self._utc(row.received_at),row.id))
         outcome={'processed':[],'pending':[],'remaining':[],'suspended':None}
@@ -358,9 +362,18 @@ class RegistrationService:
         self._flush(); self._commit(); return request
 
     @atomic_service_operation
-    def list_requests(self,user):
+    def waiting_diagnostics(self,request_id,user):
+        """Stored diagnostic of the latest failed attempt for each wait of the request."""
         require_actor(user,(PerfilUsuario.TECNICO,))
-        return self.repository.list_requests(),self.repository.list_unrouted()
+        rows=self.repository.list_waits(self._identity(request_id))
+        return self.repository.last_failures([row.id for row in rows
+            if row.processing_status==CollectionProcessingStatus.WAITING_REGISTRATION])
+
+    @atomic_service_operation
+    def list_requests(self,user,page=1):
+        require_actor(user,(PerfilUsuario.TECNICO,))
+        unrouted,more=self.repository.list_unrouted(page)
+        return self.repository.list_requests(),unrouted,more
 
     @atomic_service_operation
     def get_request(self,request_id,user):

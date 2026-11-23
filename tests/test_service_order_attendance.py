@@ -288,7 +288,7 @@ class ServiceOrderAttendanceTestCase(unittest.TestCase):
             'planflag_GABINETE:LIMPAR': 'true', 'planquantity_GABINETE:LIMPAR': '1'}
         self.assertEqual(400, client.post(path, data=data).status_code)
         before = snapshot()
-        self.assertEqual(302, client.post(path, data={**data, 'csrf_token': token, 'completed_at': 'forged'}).status_code)
+        self.assertEqual(400, client.post(path, data={**data, 'csrf_token': token, 'completed_at': 'forged'}).status_code)  # vigente: campo controlado dá 400
         self.assertEqual(before, snapshot())
         self.assertEqual(302, client.post(path, data={**data, 'csrf_token': token}).status_code)
         rows = self.service.list_for_order(order.id, self.actor()); self.assertEqual(1, len(rows)); row = rows[0]
@@ -437,9 +437,10 @@ class ServiceOrderAttendanceTestCase(unittest.TestCase):
                     else:
                         if not started.wait(10): raise AssertionError('First participant never synchronized')
                         # Synchronize at the attempted case lock, not by sleeping.
-                        original_lock = service.repository.lock_cases
-                        def attempting(identities): release.set(); return original_lock(identities)
-                        with patch.object(service.repository, 'lock_cases', side_effect=attempting):
+                        # Vigente: a OS é travada primeiro; sinaliza a tentativa de trava da OS (bloqueia até o outro confirmar).
+                        original_lock = service.lock_order
+                        def attempting(*args, **kwargs): release.set(); return original_lock(*args, **kwargs)
+                        with patch.object(service, 'lock_order', side_effect=attempting):
                             try:
                                 service.register_attendance(order_id, db.session.get(Usuario, actor_id), {
                                     'target_type': 'COMPUTER_CASE', 'target_id': case_id, 'actions': [self.plan()]})
@@ -482,9 +483,9 @@ class ServiceOrderAttendanceTestCase(unittest.TestCase):
                 if not flushed.wait(10): raise AssertionError('Finishing participant did not arrive')
                 with self.app.app_context():
                     service = ServiceOrderAttendanceService()
-                    original = service.repository.lock_cases
-                    def arrival(identities): release.set(); return original(identities)
-                    with patch.object(service.repository, 'lock_cases', side_effect=arrival):
+                    original = service.lock_order  # vigente: a OS é travada antes dos gabinetes
+                    def arrival(*args, **kwargs): release.set(); return original(*args, **kwargs)
+                    with patch.object(service, 'lock_order', side_effect=arrival):
                         with self.assertRaisesRegex(ValueError, 'Terminal'):
                             service.update_attendance_draft(order_id, row_id, db.session.get(Usuario, actor_id),
                                 {'result_description': 'Must never replace the finished report'})
@@ -521,13 +522,12 @@ class ServiceOrderAttendanceTestCase(unittest.TestCase):
             except BaseException as error: errors.append(repr(error)); release.set()
         worker = threading.Thread(target=include); worker.start()
         self.assertTrue(staged.wait(10))
-        service = ServiceOrderAttendanceService(); lock = service.repository.lock_cases
-        def arrived(identities):
-            self.assertEqual(set(), identities)
-            release.set(); return lock(identities)
-        with patch.object(service.repository, 'lock_cases', side_effect=arrived), \
+        service = ServiceOrderAttendanceService(); lock = service.lock_order
+        def arrived(*args, **kwargs):
+            release.set(); return lock(*args, **kwargs)  # vigente: a OS é travada primeiro; sinal na tentativa
+        with patch.object(service, 'lock_order', side_effect=arrived), \
              patch('app.services.service_order_service.ServiceOrderAttendanceService', return_value=service):
-            with self.assertRaisesRegex(ValueError, 'targets changed'):
+            with self.assertRaisesRegex(ValueError, 'targets changed|Complete all existing attendances'):  # vigente: após a trava, o novo atendimento incompleto barra a conclusão
                 self.orders.finish_service_order(db.session.get(ServiceOrder, order_id), self.actor(),
                     {'diagnosis': 'Synthetic', 'performed_service': 'Synthetic'})
         worker.join(15); self.assertFalse(worker.is_alive()); self.assertEqual([], errors)

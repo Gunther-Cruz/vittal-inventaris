@@ -1,7 +1,7 @@
 """Registration persistence; lock ordering and a single service-owned commit."""
 from sqlalchemy import func, select
-from app.domain.models import Collection, ComputerCase, RegistrationRequest
-from app.domain.enums import CollectionProcessingStatus
+from app.domain.models import Collection, CollectionAttempt, ComputerCase, RegistrationRequest
+from app.domain.enums import CollectionAttemptResult, CollectionProcessingStatus, RegistrationStatus
 from app.extensions import db
 
 
@@ -43,14 +43,39 @@ class RegistrationRepository:
         db.session.flush()
 
     def list_requests(self):
-        return list(db.session.scalars(select(RegistrationRequest).order_by(
-            RegistrationRequest.created_at.desc(),RegistrationRequest.id.desc()).limit(100)))
+        """Every request still awaiting a decision, plus the 100 most recent decided ones.
 
-    def list_unrouted(self):
-        return list(db.session.scalars(select(Collection).where(Collection.is_valid.is_(True),
+        A pending request needs action, so it never falls off the list however
+        many newer requests exist; decided ones are history and stay limited.
+        """
+        order=(RegistrationRequest.created_at.desc(),RegistrationRequest.id.desc())
+        pending=list(db.session.scalars(select(RegistrationRequest)
+            .where(RegistrationRequest.status==RegistrationStatus.PENDING).order_by(*order)))
+        decided=list(db.session.scalars(select(RegistrationRequest)
+            .where(RegistrationRequest.status!=RegistrationStatus.PENDING).order_by(*order).limit(100)))
+        return sorted(pending+decided,key=lambda row:(row.created_at,row.id),reverse=True)
+
+    def list_unrouted(self,page=1):
+        """Receipts awaiting routing, oldest first, 100 per page; fetches one extra row to flag a next page."""
+        rows=list(db.session.scalars(select(Collection).where(Collection.is_valid.is_(True),
             Collection.processing_status==CollectionProcessingStatus.RECEIVED,
             Collection.registration_request_id.is_(None),Collection.computer_case_id.is_(None))
-            .order_by(Collection.received_at,Collection.id).limit(100)))
+            .order_by(Collection.received_at,Collection.id).offset((page-1)*100).limit(101)))
+        return rows[:100],len(rows)>100
+
+    def last_failures(self, collection_ids):
+        """Latest stored processing-failure diagnostic per collection, as {id: [messages]}."""
+        if not collection_ids: return {}
+        rows=db.session.scalars(select(CollectionAttempt).where(
+            CollectionAttempt.collection_id.in_(collection_ids),
+            CollectionAttempt.result==CollectionAttemptResult.PROCESSING_FAILURE)
+            .order_by(CollectionAttempt.received_at.desc(),CollectionAttempt.id.desc()))
+        found={}
+        for row in rows:
+            if row.collection_id in found: continue
+            found[row.collection_id]=[item.get('mensagem') or item.get('codigo') or 'Falha sem detalhe.'
+                for item in (row.errors or []) if isinstance(item,dict)] or ['Falha sem detalhe.']
+        return found
 
     def list_waits(self, request_id):
         return list(db.session.scalars(select(Collection).where(Collection.registration_request_id==request_id)

@@ -35,7 +35,7 @@ def seed_reference_rows():
     lab=Laboratory(code='S10-LAB',name='Synthetic lab',pavilion='Synthetic',active=True)
     monitor=Monitor(asset_tag='S10-M',manufacturer='Synthetic',model='Monitor',
                     operational_status=OperationalStatus.FUNCIONAL_DESALOCADO)
-    types=[ProblemType(code=3090+i,name='Synthetic type '+str(i),scope=ProblemScope.COMPUTER_CASE,active=True, behavior=ServiceBehavior.RECORD, allowed_actions=[]) for i in range(2)]
+    types=[ProblemType(code=3090+i,name='Synthetic type '+str(i),scope=ProblemScope.COMPUTER_CASE,active=True, behavior=ServiceBehavior.RECORD, allowed_actions=[{'componente':'GABINETE','acao':'REPARAR'}]) for i in range(2)]
     db.session.add_all([*users,*cases,lab,monitor,*types]); db.session.commit()
     ids={'users':[row.id for row in users],'cases':[row.id for row in cases],
          'types':[row.id for row in types],'lab':lab.id,'monitor':monitor.id}
@@ -161,8 +161,12 @@ class ServiceOrderStructuresTestCase(unittest.TestCase):
                     for relation in kind.__mapper__.relationships:
                         getattr(row,relation.key)
         before=snapshot()
-        with self.assertRaises(IntegrityError) as caught:
+        from app.domain.retention import RetentionError
+        retained=model in (ComputerCase,Laboratory,Monitor,Workstation)  # vigente: exclusão física recusada pela retenção
+        with self.assertRaises(RetentionError if retained else IntegrityError) as caught:
             db.session.delete(parent); db.session.flush()
+        if retained:
+            db.session.rollback(); self.assertEqual(before,snapshot()); self.recover(); return
         self.assertEqual('23503',caught.exception.orig.pgcode)
         if constraint: self.assertEqual(constraint,caught.exception.orig.diag.constraint_name)
         db.session.rollback(); self.assertEqual(before,snapshot()); self.recover()
@@ -171,7 +175,7 @@ class ServiceOrderStructuresTestCase(unittest.TestCase):
 
     def test_field_counts_relationship_paths_and_no_mapper_warnings(self):
         self.assertEqual([26,9,10],[len(model.__table__.columns) for model in NEW_MODELS])
-        self.assertEqual(18,len(db.metadata.tables))
+        self.assertEqual(21,len(db.metadata.tables))  # modelo vigente: 21 tabelas
         with warnings.catch_warnings():
             warnings.simplefilter('error',SAWarning); configure_mappers()
         for model in NEW_MODELS:

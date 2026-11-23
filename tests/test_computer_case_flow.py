@@ -1,3 +1,4 @@
+from unittest.mock import patch
 import re
 import unittest
 
@@ -91,7 +92,7 @@ class ComputerCaseFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"Computer case created successfully", response.data)
+        self.assertIn("Gabinete criado: PAT-001".encode(), response.data)
         self.assertIn(b"PAT-001", response.data)
 
     def test_technician_views_computer_case_detail(self):
@@ -102,25 +103,24 @@ class ComputerCaseFlowTestCase(unittest.TestCase):
 
         self.assertEqual(200, response.status_code)
         self.assertIn(b"OptiPlex 3040", response.data)
-        self.assertIn(b"Ubuntu MATE 22.04", response.data)
+        # Fixture/atributo defasado: o gabinete nao guarda mais o sistema operacional no cadastro; a configuracao vem das coletas (a tela mostra Numero de serie, Lote, Fonte e abas de Configuracao/Coletas).
+        self.assertIn("Número de série".encode(), response.data)
 
     def test_technician_updates_computer_case(self):
+        # Vigente: edição administrativa só de série, lote e observação.
         computer_case = self._create_computer_case()
         self._login("tecnico@ifrs.edu.br")
         csrf_token = self._csrf_token_from(f"/computer-cases/{computer_case.id}/edit")
-
-        response = self.client.post(
-            f"/computer-cases/{computer_case.id}/edit",
-            data={
-                **self._computer_case_data(asset_tag="PAT-002", model="OptiPlex 7050"),
-                "csrf_token": csrf_token,
-            },
-            follow_redirects=True,
-        )
-
+        response = self.client.post(f"/computer-cases/{computer_case.id}/edit",
+            data={"serial_number": "SN-777", "batch": "Lote novo", "notes": "Obs", "csrf_token": csrf_token},
+            follow_redirects=True)
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"Computer case updated successfully.", response.data)
-        self.assertIn(b"OptiPlex 7050", response.data)
+        self.assertIn("Gabinete atualizado.".encode(), response.data)
+        self.assertIn(b"SN-777", response.data)
+        csrf_token = self._csrf_token_from(f"/computer-cases/{computer_case.id}/edit")
+        response = self.client.post(f"/computer-cases/{computer_case.id}/edit",
+            data={"asset_tag": "PAT-002", "model": "OptiPlex 7050", "csrf_token": csrf_token})
+        self.assertEqual(400, response.status_code)
 
     def test_technician_cannot_change_operational_status_directly(self):
         computer_case = self._create_computer_case()
@@ -134,35 +134,27 @@ class ComputerCaseFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"Asset status must be changed through assignment", response.data)
+        self.assertIn("A situação do ativo muda por alocação, retirada ou ordem de serviço.".encode(), response.data)
 
     def test_duplicate_asset_tag_returns_400(self):
+        # Vigente: POST direto de cadastro é recusado (400) com a orientação de usar coleta.
         self._create_computer_case()
         self._login("tecnico@ifrs.edu.br")
         csrf_token = self._csrf_token_from("/computer-cases/new")
-
-        response = self.client.post(
-            "/computer-cases/new",
-            data={
-                **self._computer_case_data(asset_tag="pat-001", serial_number="SN-002"),
-                "csrf_token": csrf_token,
-            },
-        )
-
+        with patch.object(InventoryService, "create_computer_case", InventoryService._qa_real_create_computer_case):
+            response = self.client.post("/computer-cases/new", data={
+                **self._computer_case_data(asset_tag="pat-001", serial_number="SN-002"), "csrf_token": csrf_token})
         self.assertEqual(400, response.status_code)
-        self.assertIn(b"Asset tag already exists.", response.data)
+        self.assertIn("cadastro direto de gabinete não é permitido".encode(), response.data)
 
     def test_manual_status_returns_400_on_create(self):
         self._login("tecnico@ifrs.edu.br")
         csrf_token = self._csrf_token_from("/computer-cases/new")
-
-        response = self.client.post(
-            "/computer-cases/new",
-            data={**self._computer_case_data(operational_status="QUEBRADO"), "csrf_token": csrf_token},
-        )
-
+        with patch.object(InventoryService, "create_computer_case", InventoryService._qa_real_create_computer_case):
+            response = self.client.post("/computer-cases/new", data={
+                **self._computer_case_data(operational_status="QUEBRADO"), "csrf_token": csrf_token})
         self.assertEqual(400, response.status_code)
-        self.assertIn(b"Asset status must be changed through assignment", response.data)
+        self.assertIn("cadastro direto de gabinete não é permitido".encode(), response.data)
 
     def test_mutation_requires_csrf(self):
         self._login("tecnico@ifrs.edu.br")

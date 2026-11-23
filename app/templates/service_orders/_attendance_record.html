@@ -20,7 +20,7 @@
   <p>Laboratório: {{ row.context.get('laboratorio_id', 'Desconhecido') }} — {{ row.context.get('laboratorio_nome', 'Desconhecido') }};
     estação: {{ row.context.get('estacao_id', 'Desconhecido') }} — {{ row.context.get('estacao_codigo', 'Desconhecido') }}</p>
   {% for item in row.context.get('complementos', []) %}
-    <p>Complemento de contexto {{ loop.index }}: {{ item.registrado_em }}; autor {{ item.autor_id }}; {{ item.origem }}; {{ item.motivo }}</p>
+    <p>Complemento de contexto {{ loop.index }}: {{ item.registrado_em }}; autor {{ user_label(item.autor_id) }}; {{ item.origem }}; {{ item.motivo }}</p>
     <p>Antes: {{ item.antes.get('laboratorio_id', 'Desconhecido') }} / {{ item.antes.get('laboratorio_nome', 'Desconhecido') }};
       {{ item.antes.get('estacao_id', 'Desconhecido') }} / {{ item.antes.get('estacao_codigo', 'Desconhecido') }}</p>
     <p>Depois: {{ item.depois.get('laboratorio_id', 'Desconhecido') }} / {{ item.depois.get('laboratorio_nome', 'Desconhecido') }};
@@ -34,7 +34,7 @@
         <td>{{ 'Sim' if action.prevista else 'Não' }} / {{ action.get('quantidade_prevista') if action.get('quantidade_prevista') is not none else 'Desconhecido' }}</td>
         <td>{{ ('Sim' if action.get('executada') else 'Não') if action.get('executada') is not none else 'Desconhecido' }} / {{ action.get('quantidade_executada') if action.get('quantidade_executada') is not none else 'Desconhecido' }}</td>
         <td>{{ action.get('justificativa') or '-' }}; {{ action.get('observacao') or '-' }}</td>
-        <td>{% if action.get('adicionada_por_id') %}{{ action.adicionada_em }}; autor {{ action.adicionada_por_id }}; {{ action.motivo_acrescimo }}{% else %}Planejamento inicial{% endif %}</td></tr>
+        <td>{% if action.get('adicionada_por_id') %}{{ action.adicionada_em }}; autor {{ user_label(action.adicionada_por_id) }}; {{ action.motivo_acrescimo }}{% else %}Planejamento inicial{% endif %}</td></tr>
     {% else %}<tr><td colspan="6">Nenhuma ação registrada.</td></tr>{% endfor %}</tbody>
   </table>
   </div>

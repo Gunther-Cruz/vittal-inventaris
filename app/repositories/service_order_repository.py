@@ -1,6 +1,7 @@
 from app.domain.enums import ServiceOrderStatus
 from app.domain.models import ServiceOrder, ServiceOrderAttendance, ServiceOrderClassificationChange
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 from app.extensions import db
 from app.transactions import rollback_preserving_error
 
@@ -30,7 +31,13 @@ class ServiceOrderRepository:
             .order_by(ServiceOrderClassificationChange.changed_at, ServiceOrderClassificationChange.id)))
 
     def list_all(self, filters: dict | None = None) -> list[ServiceOrder]:
-        query = ServiceOrder.query.order_by(ServiceOrder.opened_at.desc(), ServiceOrder.id.desc())
+        # The list screen shows ticket, technician and target per row; loading those
+        # relations in bulk replaces one query per row and relation (was N+1).
+        query = ServiceOrder.query.options(
+            selectinload(ServiceOrder.ticket), selectinload(ServiceOrder.technician),
+            selectinload(ServiceOrder.laboratory), selectinload(ServiceOrder.workstation),
+            selectinload(ServiceOrder.computer_case), selectinload(ServiceOrder.monitor),
+        ).order_by(ServiceOrder.opened_at.desc(), ServiceOrder.id.desc())
         filters = filters or {}
 
         status = filters.get("status")

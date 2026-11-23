@@ -1,6 +1,7 @@
 from collections.abc import Mapping
 
 from app.domain.enums import ProblemScope
+from app.domain.field_limits import PROBLEM_TYPE_NAME_MAX
 from app.domain.models import ProblemType
 from app.repositories.problem_type_repository import ProblemTypeRepository
 
@@ -49,9 +50,9 @@ class ProblemTypeService:
         current = self.problem_type_repository.find_current_by_id(problem_type.id)
         if current is None:
             raise ValueError('Service no longer exists.')
-        name = self._normalize_required_text(data.get('name', current.name), 'Name is required.')
+        name = self._checked_name(data.get('name', current.name))
         description = self._normalize_optional_text(data.get('description', current.description))
-        behavior = ServiceBehavior(data.get('behavior', current.behavior))
+        behavior = self._behavior(data.get('behavior', current.behavior))
         actions = self._actions(data, current.allowed_actions)
         actions = validate_rules(current.scope, behavior, actions)
         current.name, current.description = name, description
@@ -136,11 +137,11 @@ class ProblemTypeService:
         return ProblemType(
             code=code,
             scope=scope,
-            name=self._normalize_required_text(data.get("name", ""), "Name is required."),
+            name=self._checked_name(data.get("name", "")),
             description=self._normalize_optional_text(data.get("description", "")),
             active=True,
-            behavior=ServiceBehavior(data.get('behavior')),
-            allowed_actions=validate_rules(scope, ServiceBehavior(data.get('behavior')), self._actions(data)),
+            behavior=self._behavior(data.get('behavior')),
+            allowed_actions=validate_rules(scope, self._behavior(data.get('behavior')), self._actions(data)),
         )
 
     def _normalize_filters(self, filters: dict) -> dict:
@@ -157,6 +158,25 @@ class ProblemTypeService:
             normalized["active"] = active.lower() == "true"
 
         return normalized
+
+    @staticmethod
+    def _behavior(value: object) -> ServiceBehavior:
+        try:
+            return value if isinstance(value, ServiceBehavior) else ServiceBehavior(value)
+        except ValueError:
+            raise ValueError("Selecione um comportamento de serviço válido.") from None
+
+    @staticmethod
+    def _checked_name(value: object) -> str:
+        """Required name within the column limit; the message names the field."""
+        name = str(value).strip() if value is not None else ""
+        if not name:
+            raise ValueError("Nome: campo obrigatório.")
+        if "\x00" in name or any(0xD800 <= ord(char) <= 0xDFFF for char in name):
+            raise ValueError("Nome: contém caracteres inválidos.")
+        if len(name) > PROBLEM_TYPE_NAME_MAX:
+            raise ValueError(f"Nome: no máximo {PROBLEM_TYPE_NAME_MAX} caracteres (informado: {len(name)}).")
+        return name
 
     @staticmethod
     def _normalize_required_text(value: object, message: str) -> str:
@@ -198,8 +218,8 @@ class ProblemTypeService:
         first_code, last_code = self.CODE_RANGES[scope]
         if not first_code <= code <= last_code:
             raise ValueError(
-                f"Code {code} is incompatible with scope {scope.value}. "
-                f"Expected range: {first_code}-{last_code}."
+                f"O código {code} é incompatível com o escopo {scope.value}. "
+                f"Faixa esperada: {first_code}-{last_code}."
             )
 
     def _ensure_unique_code(self, code: int) -> None:

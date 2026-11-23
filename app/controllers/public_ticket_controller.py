@@ -2,6 +2,7 @@ from flask import Blueprint, abort, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from app.domain.enums import TicketScope
+from app.domain.local_time import local_date
 from app.services.asset_disposal_service import DisposedAssetError
 from app.services.inventory_service import InventoryService
 from app.services.ticket_service import TicketService
@@ -12,6 +13,8 @@ _FIELD_ERRORS = {
     "Requester name is required.": ("requester_name", "Informe seu nome."),
     "Invalid institutional email.": ("requester_email", "Informe um e-mail institucional válido, terminado em @ifrs.edu.br."),
     "Description is required.": ("description", "Descreva o problema encontrado."),
+    "Requester name is too long.": ("requester_name", "O nome deve ter no máximo 160 caracteres."),
+    "Description has invalid characters.": ("description", "A descrição contém caracteres inválidos."),
 }
 _PROTOCOL_NOT_FOUND = "Protocolo não encontrado. Confira o número informado."
 
@@ -95,7 +98,7 @@ def public_ticket_success(protocol: str):
         "tickets/public_detail.html",
         protocol=ticket.protocol,
         status=ticket.status.value,
-        opened_on=ticket.created_at.date(),
+        opened_on=local_date(ticket.created_at),
     )
 
 

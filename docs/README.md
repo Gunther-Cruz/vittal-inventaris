@@ -16,8 +16,8 @@ nos textos de referencia, sem rotulos extensos nas imagens.
 Fontes anteriores e imagens dos slides estao no [acervo](historico/diagramas-anteriores-2026-10-28/README.md).
 
 1. [Arquitetura](arquitetura.md): organizacao, dependencias e limites reais.
-2. [Decisoes vigentes](decisoes-vigentes.md): regras e escolhas, com origem,
-   substituicoes e assuntos ainda indefinidos.
+2. [Decisoes vigentes](decisoes-vigentes.md): somente as regras que valem hoje e
+   os pontos indefinidos; o que foi substituido esta em `historico/`.
 3. [Estado e rastreabilidade](estado-e-rastreabilidade.md): implementacao,
    evidencias historicas e lacunas, sem confundir codigo com aceite.
 4. [Modelo relacional](modelo-relacional.md), [classes](diagrama-classes.md) e

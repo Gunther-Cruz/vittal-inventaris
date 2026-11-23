@@ -1,6 +1,8 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
+from app.controllers.internal_work import work_message
+
 from app.controllers.form_flags import read_explicit_flag
 from app.security.decorators import permissao_requerida
 from app.security.permissions import pode_criar_usuarios, pode_gerenciar_usuarios
@@ -38,7 +40,7 @@ def criar_usuario():
             ator=current_user,
         )
     except (PermissionError, ValueError) as exc:
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return (
             render_template(
                 "usuarios/novo.html",
@@ -75,7 +77,7 @@ def atualizar_usuario(usuario_id: int):
     except PermissionError:
         abort(403)
     except ValueError as exc:
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return (
             render_template(
                 "usuarios/editar.html",
@@ -100,7 +102,7 @@ def alterar_perfil(usuario_id: int):
     except PermissionError:
         abort(403)
     except ValueError as exc:
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return redirect(url_for("usuarios.editar_usuario", usuario_id=usuario.id))
 
     flash("Perfil atualizado com sucesso.", "success")
@@ -116,14 +118,14 @@ def alterar_status_usuario(usuario_id: int):
     try:
         ativo = read_explicit_flag(request.form, "ativo", UsuarioService.ATIVIDADE_INVALIDA)
     except ValueError as exc:
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return _renderizar_lista(usuario_service), 400
     try:
         usuario_service.alterar_status_usuario(usuario, ativo, ator=current_user)
     except PermissionError:
         abort(403)
     except ValueError as exc:
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return redirect(url_for("usuarios.listar_usuarios"))
 
     flash("Status do usuario atualizado com sucesso.", "success")
@@ -144,7 +146,7 @@ def definir_permissao_dashboard(usuario_id: int):
     except PermissionError:
         abort(403)
     except ValueError as exc:
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return _renderizar_lista(usuario_service), 400
     flash("Permissao de dashboard atualizada com sucesso.", "success")
     return redirect(url_for("usuarios.listar_usuarios"))

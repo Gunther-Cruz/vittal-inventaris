@@ -61,7 +61,7 @@ def seed_configuration_read_fixture():
     case.installed_memory_gb = 999
     case.storage_description = "LEGACY-STORAGE-DO-NOT-USE"
     case.operating_system = "LEGACY-OS-DO-NOT-USE"
-    case.power_supply_description = "Independent legacy PSU"
+    case.power_supply_model = "Independent legacy PSU"
     other = db.session.get(ComputerCase, ids["cases"][1])
     other.serial_number = "SERIAL-DUP"
     base = db.session.get(CaseConfiguration, ids["configurations"][0])
@@ -90,8 +90,9 @@ def seed_configuration_read_fixture():
     ids["current"] = current.id
     ids["legacy"] = ids["cases"][1]
     # This fixture remains confirmed too; create a third, genuinely legacy case.
+    # Vigente: o gabinete não guarda mais CPU/memória; "legado" = gabinete sem configuração confirmada.
     legacy = ComputerCase(asset_tag="S106-LEGACY", manufacturer="Synthetic", model="Legacy model",
-                          processor_model="Legacy processor", operational_status=other.operational_status)
+                          operational_status=other.operational_status)
     db.session.add(legacy)
     db.session.commit()
     ids["legacy"] = legacy.id
@@ -110,6 +111,11 @@ class ConfirmedComputerCaseConfigurationTestCase(unittest.TestCase):
         db.create_all()
         self.addCleanup(self.cleanup_database)
         self.ids = seed_configuration_read_fixture()
+        # Vigente: serviços exigem ator persistido; cria o técnico de preparo já no início para os
+        # instantâneos de antes/depois não registrarem a criação tardia dele.
+        from tests._legacy_prep import _prep_actor
+        _prep_actor()
+        db.session.remove()
         self.service = InventoryService()
         self.observations = []
 
@@ -218,7 +224,7 @@ class ConfirmedComputerCaseConfigurationTestCase(unittest.TestCase):
         self.assertNotIn('<script>alert', html)
         self.assertNotIn("private_nested_marker", html)
         self.assertNotIn("private_firmware_marker", html)
-        self.assertIn("Not defined", html)
+        self.assertIn("Desconhecido", html)
 
     def test_incomplete_capacities_never_produce_partial_totals_or_legacy_fallback(self):
         for modules, disks in (([{"capacidade_bytes": GIB}, {}], [{"capacidade_bytes": "bad"}]),
@@ -247,7 +253,7 @@ class ConfirmedComputerCaseConfigurationTestCase(unittest.TestCase):
             sa.event.remove(db.engine, "before_cursor_execute", record)
         self.assertEqual(200, response.status_code)
         html = response.get_data(as_text=True)
-        for text in ("Confirmed CPU v2", "Confirmed Board v2", "Confirmed OS", "8.00 GiB", "384.00 GiB",
+        for text in ("Confirmed CPU v2", "Confirmed Board v2", "Confirmed OS", "8,00 GiB", "384,00 GiB",
                      "Independent legacy PSU", "Synthetic actor 0", "AGENT"):
             self.assertIn(text, html)
         self.assertEqual(2, html.count("1333,0 MHz"))
@@ -257,7 +263,7 @@ class ConfirmedComputerCaseConfigurationTestCase(unittest.TestCase):
                      "LEGACY-OS-DO-NOT-USE", "PENDING-DO-NOT-USE", "RAW-REPORT-DO-NOT-USE", "9.99",
                      "senha_hash", "proposta_controlada"):
             self.assertNotIn(text, html)
-        configuration_html = html.split('<section aria-label="Confirmed configuration">', 1)[1].split('<h2>Allocation history</h2>', 1)[0]
+        configuration_html = html.split('id="configuracao"', 1)[1].split('id="movimentacoes"', 1)[0]
         # The existing navigation shows the viewer's own email. The new
         # configuration/history sections must not expose any author's email.
         self.assertNotIn("@example.invalid", configuration_html)
@@ -429,7 +435,7 @@ class ConfirmedComputerCaseConfigurationTestCase(unittest.TestCase):
         self.assertEqual(before, snapshot())
         response = client.post(path, data={"notes": "Rejected HTTP", "asset_tag": "BAD", "csrf_token": token})
         self.assertEqual(400, response.status_code)
-        self.assertIn(b"Only serial number, batch and notes", response.data)
+        self.assertIn("aqui só é possível editar série, lote e observação".encode(), response.data)
         self.assertEqual(before, snapshot())
         response = client.post(path, data={"serial_number": " http-serial ", "batch": "", "notes": "HTTP note", "csrf_token": token})
         self.assertEqual(302, response.status_code)
@@ -452,27 +458,31 @@ class ConfirmedComputerCaseConfigurationTestCase(unittest.TestCase):
         self.assertEqual("HTTP note", self.durable_case()["notes"])
 
     def test_no_version_preserves_legacy_form_detail_and_update(self):
+        # Vigente: gabinete sem configuração confirmada também só edita série, lote e observação.
         case = self.case("legacy")
         details = self.service.get_computer_case_configuration_details(case)
         self.assertIsNone(details["current"])
         self.assertEqual([], details["history"])
-        self.service.update_computer_case(case, {"asset_tag": "S106-LEGACY", "manufacturer": "Synthetic",
-                                               "model": "Updated legacy", "processor_model": "Updated legacy CPU"})
-        self.assertEqual("Updated legacy CPU", self.durable_case(self.ids["legacy"])["processor_model"])
+        self.service.update_computer_case(case, {"serial_number": "legacy-sn", "batch": "L1", "notes": "Nota legado"})
+        self.assertEqual("LEGACY-SN", self.durable_case(self.ids["legacy"])["serial_number"])
+        with self.assertRaises(ValueError):
+            self.service.update_computer_case(case, {"asset_tag": "S106-LEGACY", "model": "Updated legacy",
+                                                   "processor_model": "Updated legacy CPU"})
+        self.assertEqual("Legacy model", self.durable_case(self.ids["legacy"])["model"])
         client = self.login()
         path = f'/computer-cases/{self.ids["legacy"]}'
         html = client.get(path).get_data(as_text=True)
-        self.assertIn("Updated legacy CPU", html)
-        self.assertNotIn("Confirmed configuration history", html)
+        self.assertIn("Nenhuma configuração confirmada para este gabinete.", html)
         form = client.get(path + "/edit").get_data(as_text=True)
-        self.assertIn('name="asset_tag"', form)
-        self.assertIn('name="processor_model"', form)
+        self.assertIn('name="serial_number"', form)
+        self.assertNotIn('name="asset_tag"', form)
+        self.assertNotIn('name="processor_model"', form)
 
     def test_version_created_between_get_and_post_rejects_stale_legacy_form(self):
         client = self.login()
         path = f'/computer-cases/{self.ids["legacy"]}/edit'
         token = self.token(client, path)
-        self.assertIn('name="asset_tag"', client.get(path).get_data(as_text=True))
+        self.assertIn('name="serial_number"', client.get(path).get_data(as_text=True))
         with Session(db.engine) as publisher:
             base = publisher.get(CaseConfiguration, self.ids["current"])
             values = {attr.key: deepcopy(getattr(base, attr.key)) for attr in sa.inspect(CaseConfiguration).column_attrs if attr.key != "id"}
@@ -546,7 +556,7 @@ class ConfirmedComputerCaseConfigurationTestCase(unittest.TestCase):
             worker.join(15)
             self.assertFalse(worker.is_alive())
             self.assertEqual("ValueError", result["outcome"])
-            self.assertIn("Only serial number, batch and notes", result["message"])
+            self.assertIn("Only serial number, batch and notes", result["message"])  # mensagem do serviço (a tela traduz)
             self.assertTrue(result["active"])
             self.assertNotEqual("STALE", self.durable_case(identity)["asset_tag"])
             with Session(engine) as reader:
@@ -581,16 +591,17 @@ class ConfirmedComputerCaseConfigurationTestCase(unittest.TestCase):
         before = snapshot()
         # Simulate a serial becoming unavailable after the precheck; let the
         # real unique constraint fail instead of replacing the commit method.
-        from sqlalchemy.exc import IntegrityError
+        # Vigente: a violação real da unicidade é traduzida em erro de campo em português (AssetFieldError).
+        from app.services.asset_field_errors import AssetFieldError
         with patch.object(self.service.computer_case_repository, "find_by_serial_number", return_value=None):
-            with self.assertRaises(IntegrityError) as caught:
+            with self.assertRaises(AssetFieldError) as caught:
                 self.service.update_computer_case(case, {"serial_number": "SERIAL-DUP", "notes": "Must roll back"})
-        self.assertEqual("23505", caught.exception.orig.pgcode)
+        self.assertEqual("serial_number", caught.exception.field)
+        self.assertIn("número de série", str(caught.exception))
         self.assertEqual(before, snapshot())
         self.service.update_computer_case(case, {"notes": "Recovered real error"})
         self.assertEqual("Recovered real error", self.durable_case()["notes"])
-        self.observations.append({"sqlstate": "23505", "constraint": caught.exception.orig.diag.constraint_name,
-                                  "preserved": True, "recovered": True})
+        self.observations.append({"translated_field_error": caught.exception.field, "preserved": True, "recovered": True})
 
     def test_publisher_waits_until_administrative_commit_releases_case_lock(self):
         engine = db.engine

@@ -2,6 +2,7 @@ import re
 from collections.abc import Mapping
 
 from app.domain.enums import PerfilUsuario
+from app.domain.field_limits import EMAIL_MAX, USER_NAME_MAX
 from app.domain.models import Usuario
 from app.repositories.usuario_repository import UsuarioRepository
 from app.security.permissions import garantir_pode_criar_usuario, perfis_criaveis_por
@@ -17,6 +18,12 @@ class UsuarioService:
 
     ATIVIDADE_INVALIDA = "Informe um valor de atividade válido (verdadeiro ou falso). A situação não foi alterada."
     PERMISSAO_INVALIDA = "Informe um valor de permissão válido (verdadeiro ou falso). A permissão não foi alterada."
+    ULTIMO_COORDENADOR_PERFIL = (
+        "Este é o último coordenador ativo. Cadastre ou ative outro coordenador antes de mudar o perfil deste usuário."
+    )
+    ULTIMO_COORDENADOR_STATUS = (
+        "Este é o último coordenador ativo. Cadastre ou ative outro coordenador antes de desativar este usuário."
+    )
 
     def __init__(
         self,
@@ -53,11 +60,8 @@ class UsuarioService:
     def atualizar_usuario(self, usuario: Usuario, dados: Mapping[str, object], ator: Usuario | None = None) -> Usuario:
         """Atualiza dados administrativos sem alterar senha ou autenticacao."""
         self._exigir_coordenador(ator)
-        nome = str(dados.get("nome", "")).strip()
+        nome = self._validar_nome(dados.get("nome", ""))
         email = self._normalizar_email(str(dados.get("email", "")))
-
-        if not nome:
-            raise ValueError("Nome nao pode ser vazio.")
 
         existente = self.usuario_repository.buscar_por_email(email)
         if existente is not None and existente.id != usuario.id:
@@ -71,7 +75,10 @@ class UsuarioService:
         self, usuario: Usuario, perfil: PerfilUsuario | str, ator: Usuario | None = None,
     ) -> Usuario:
         self._exigir_coordenador(ator)
-        usuario.perfil = self._normalizar_perfil(perfil)
+        novo_perfil = self._normalizar_perfil(perfil)
+        if novo_perfil != PerfilUsuario.COORDENADOR:
+            self._proteger_ultimo_coordenador(usuario, ator, self.ULTIMO_COORDENADOR_PERFIL)
+        usuario.perfil = novo_perfil
         return self.usuario_repository.commit(usuario)
 
     def alterar_status_usuario(self, usuario: Usuario, ativo: bool, ator: Usuario | None = None) -> Usuario:
@@ -79,7 +86,9 @@ class UsuarioService:
         if not isinstance(ativo, bool):
             raise ValueError(self.ATIVIDADE_INVALIDA)
         if ator.id == usuario.id and not ativo:
-            raise ValueError("You cannot deactivate your own user.")
+            raise ValueError("Você não pode desativar o próprio usuário.")
+        if not ativo:
+            self._proteger_ultimo_coordenador(usuario, ator, self.ULTIMO_COORDENADOR_STATUS)
 
         usuario.ativo = ativo
         return self.usuario_repository.commit(usuario)
@@ -103,6 +112,24 @@ class UsuarioService:
 
         return usuario
 
+    def _proteger_ultimo_coordenador(self, usuario: Usuario, ator, mensagem: str) -> None:
+        """Recusa a mudanca que deixaria o sistema sem coordenador ativo.
+
+        So interessa quando o alvo e hoje um coordenador ativo. Todos os
+        coordenadores sao travados em ordem de id antes da contagem: duas
+        mudancas simultaneas (uma em cada coordenador) se serializam e a segunda
+        enxerga o estado ja gravado pela primeira.
+        """
+        if usuario.perfil != PerfilUsuario.COORDENADOR or not usuario.ativo:
+            return
+        coordenadores = self.usuario_repository.lock_coordenadores()
+        # O ator pode ter perdido o acesso enquanto esperava a trava.
+        self._exigir_coordenador(ator)
+        if usuario.perfil != PerfilUsuario.COORDENADOR or not usuario.ativo:
+            return
+        if not any(item.ativo and item.id != usuario.id for item in coordenadores):
+            raise ValueError(mensagem)
+
     @staticmethod
     def _exigir_coordenador(ator) -> Usuario:
         """Gestao de usuarios e do painel: coordenador ativo e persistido."""
@@ -113,12 +140,9 @@ class UsuarioService:
         return perfis_criaveis_por(usuario)
 
     def _construir_usuario(self, dados: Mapping[str, object], perfil: PerfilUsuario) -> Usuario:
-        nome = str(dados.get("nome", "")).strip()
+        nome = self._validar_nome(dados.get("nome", ""))
         email = self._normalizar_email(str(dados.get("email", "")))
         senha = str(dados.get("senha", ""))
-
-        if not nome:
-            raise ValueError("Nome nao pode ser vazio.")
 
         self._validar_senha(senha)
 
@@ -130,8 +154,21 @@ class UsuarioService:
         )
 
     @staticmethod
+    def _validar_nome(valor: object) -> str:
+        nome = str(valor).strip()
+        if not nome:
+            raise ValueError("Nome: campo obrigatório.")
+        if "\x00" in nome or any(0xD800 <= ord(char) <= 0xDFFF for char in nome):
+            raise ValueError("Nome: contém caracteres inválidos.")
+        if len(nome) > USER_NAME_MAX:
+            raise ValueError(f"Nome: no máximo {USER_NAME_MAX} caracteres (informado: {len(nome)}).")
+        return nome
+
+    @staticmethod
     def _normalizar_email(email: str) -> str:
         email_normalizado = email.strip().lower()
+        if len(email_normalizado) > EMAIL_MAX:
+            raise ValueError(f"E-mail: no máximo {EMAIL_MAX} caracteres (informado: {len(email_normalizado)}).")
         if not EMAIL_INSTITUCIONAL_RE.match(email_normalizado):
             raise ValueError("Email institucional invalido.")
 

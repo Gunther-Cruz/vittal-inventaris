@@ -4,7 +4,7 @@
 {% block content %}
 <h1>Solicitações de cadastro</h1>
 {% include 'collections/_workflow.html' %}
-<p class="work-meta">Até 100 solicitações recentes. Abra o patrimônio para conferir a coleta base, as esperas e a decisão.</p>
+<p class="work-meta">Todas as solicitações pendentes e as 100 decididas mais recentes. Abra o patrimônio para conferir a coleta base, as esperas e a decisão.</p>
 {% if registrations %}
   <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Solicitações de cadastro">
     <table class="internal-table work-table">
@@ -28,6 +28,13 @@
       <a href="{{ url_for('collections.show_receipt', collection_id=item.id) }}">{{ item.external_collection_id }} · {{ item.asset_tag }}</a>
       <button class="internal-button">Encaminhar ou retomar</button>
     </form>
-  {% else %}<p>Nenhum recibo válido aguardando encaminhamento.</p>{% endfor %}
+  {% else %}<p>Nenhum recibo válido aguardando encaminhamento{% if page > 1 %} nesta página{% endif %}.</p>{% endfor %}
+  {% if page > 1 or more_unrouted %}
+    <nav class="work-meta" aria-label="Páginas de recibos aguardando encaminhamento">
+      {% if page > 1 %}<a href="{{ url_for('registrations.list_requests', pagina=page - 1) }}">Página anterior</a>{% endif %}
+      Página {{ page }}
+      {% if more_unrouted %}<a href="{{ url_for('registrations.list_requests', pagina=page + 1) }}">Próxima página</a>{% endif %}
+    </nav>
+  {% endif %}
 </section>
 {% endblock %}

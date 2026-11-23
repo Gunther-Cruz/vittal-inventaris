@@ -32,7 +32,7 @@ def bound_receipt_request(endpoint, values):
 @collections_bp.errorhandler(RequestEntityTooLarge)
 def upload_too_large(error):
     if not can_access_receipts(current_user):
-        return 'Upload limit exceeded.', 413
+        return 'O arquivo excede o limite de envio.', 413
     return render_template('collections/import.html', upload_error='O arquivo excede o limite de 2 MiB.'), 413
 
 
@@ -62,7 +62,7 @@ def import_report():
     except PermissionError:
         abort(403)
     except ValueError as error:
-        return render_template('collections/import.html', upload_error=str(error)), 400
+        return render_template('collections/import.html', upload_error=work_message(error)), 400
     messages = {
         CollectionAttemptResult.RECEIVED: 'Recibo salvo. Consulte a situação e as próximas ações abaixo.',
         CollectionAttemptResult.REPLAY: 'Execução reenviada. O recibo e o resultado de validação anteriores foram preservados.',
@@ -82,7 +82,7 @@ def import_report():
             try:
                 RegistrationService().route_collection(result.collection_id,current_user)
             except DisposedAssetError as error:
-                flash(str(error), 'error')
+                flash(work_message(error), 'error')
             except (ValueError,SQLAlchemyError,PermissionError) as error:
                 current_app.logger.error('Receipt stored but registration routing failed (%s).',type(error).__name__)
                 flash('Recibo salvo, mas o encaminhamento não foi concluído. Retome pela fila de cadastros.','error')
@@ -224,20 +224,29 @@ def _render_review(identity, result=None, status=200):
     return render_template('collections/review.html', details=details, result=result), status
 
 
+# The conference numbers travel in hidden fields; an old or edited form can omit or corrupt them.
+_INCOMPLETE_REVIEW_FORM = 'Os dados da conferência estão incompletos. Reabra a revisão e confira de novo.'
+
+
 @collections_bp.post('/<int:collection_id>/review/check')
 @permissao_requerida(can_access_receipts)
 def check_review(collection_id):
     if set(request.form) - {'csrf_token', 'base_seen', 'relevant_seen'}:
         abort(400)
     try:
-        result = ConfigurationService().check_collection_review(collection_id, current_user,
-            int(request.form.get('base_seen', '')), int(request.form.get('relevant_seen', '')))
+        base_seen = int(request.form.get('base_seen', ''))
+        relevant_seen = int(request.form.get('relevant_seen', ''))
+    except (ValueError, TypeError):
+        flash(_INCOMPLETE_REVIEW_FORM, 'error')
+        return _render_review(collection_id, status=400)
+    try:
+        result = ConfigurationService().check_collection_review(collection_id, current_user, base_seen, relevant_seen)
     except PermissionError:
         abort(403)
     except LookupError:
         abort(404)
     except ValueError as error:
-        flash(str(error), 'error')
+        flash(work_message(error), 'error')
         return _render_review(collection_id, status=400)
     return _render_review(collection_id, result, 200 if result.status == 'checked' else 409)
 
@@ -249,6 +258,10 @@ def decide_review(collection_id):
         abort(400)
     try:
         token = {field: int(request.form.get(field, '')) for field in ('base_id', 'relevant_id', 'checked_by_id')}
+    except (ValueError, TypeError):
+        flash(_INCOMPLETE_REVIEW_FORM, 'error')
+        return _render_review(collection_id, status=400)
+    try:
         token['checked_at'] = request.form.get('checked_at')
         result = ConfigurationService().decide_collection(collection_id, current_user, request.form.get('action'), token,
             request.form.get('reason') or None)
@@ -257,7 +270,7 @@ def decide_review(collection_id):
     except LookupError:
         abort(404)
     except ValueError as error:
-        flash(str(error), 'error')
+        flash(work_message(error), 'error')
         return _render_review(collection_id, status=400)
     return _render_review(collection_id, result, 200 if result.status in ('approved', 'rejected', 'already_decided') else 409)
 

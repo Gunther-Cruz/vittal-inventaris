@@ -92,7 +92,7 @@ class MonitorFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"Monitor created successfully", response.data)
+        self.assertIn("Monitor criado: MON-001".encode(), response.data)
         self.assertIn(b"MON-001", response.data)
 
     def test_technician_views_monitor_detail(self):
@@ -106,23 +106,19 @@ class MonitorFlowTestCase(unittest.TestCase):
         self.assertIn(b"HDMI", response.data)
 
     def test_technician_updates_monitor(self):
+        # Vigente: só o modelo é editável; outros campos dão 400.
         monitor = self._create_monitor()
         self._login("tecnico@ifrs.edu.br")
         csrf_token = self._csrf_token_from(f"/monitors/{monitor.id}/edit")
-
-        response = self.client.post(
-            f"/monitors/{monitor.id}/edit",
-            data={
-                **self._monitor_data(asset_tag="MON-002", model="P2219H", display_connection="DISPLAYPORT"),
-                "csrf_token": csrf_token,
-            },
-            follow_redirects=True,
-        )
-
+        response = self.client.post(f"/monitors/{monitor.id}/edit",
+            data={"model": "P2219H", "csrf_token": csrf_token}, follow_redirects=True)
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"Monitor updated successfully.", response.data)
+        self.assertIn("Modelo do monitor atualizado.".encode(), response.data)
         self.assertIn(b"P2219H", response.data)
-        self.assertIn(b"DISPLAYPORT", response.data)
+        csrf_token = self._csrf_token_from(f"/monitors/{monitor.id}/edit")
+        response = self.client.post(f"/monitors/{monitor.id}/edit",
+            data={"model": "P2219H", "asset_tag": "MON-002", "csrf_token": csrf_token})
+        self.assertEqual(400, response.status_code)
 
     def test_technician_cannot_change_operational_status_directly(self):
         monitor = self._create_monitor()
@@ -136,7 +132,7 @@ class MonitorFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"Asset status must be changed through assignment", response.data)
+        self.assertIn("A situação do ativo muda por alocação, retirada ou ordem de serviço.".encode(), response.data)
 
     def test_duplicate_asset_tag_returns_400(self):
         self._create_monitor()
@@ -161,7 +157,7 @@ class MonitorFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(400, response.status_code)
-        self.assertIn(b"Invalid display connection.", response.data)
+        self.assertIn("Conexão de vídeo inválida.".encode(), response.data)
 
     def test_mutation_requires_csrf(self):
         self._login("tecnico@ifrs.edu.br")

@@ -1,6 +1,8 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
+from app.controllers.internal_work import work_message
+
 from app.domain.enums import DisplayConnection, OperationalStatus
 from app.security.decorators import permissao_requerida
 from app.security.permissions import can_manage_monitors, can_view_monitors
@@ -47,7 +49,7 @@ def create_monitor():
     except PermissionError:
         abort(403)
     except ValueError as exc:
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return (
             render_template(
                 "monitors/new.html",
@@ -59,7 +61,7 @@ def create_monitor():
             400,
         )
 
-    flash(f"Monitor created successfully: {monitor.asset_tag}", "success")
+    flash(f"Monitor criado: {monitor.asset_tag}", "success")
     return redirect(url_for("monitors.list_monitors"))
 
 
@@ -91,7 +93,7 @@ def dispose_monitor(monitor_id):
     except LookupError:
         abort(404)
     except ValueError as error:
-        flash(str(error), 'error')
+        flash(work_message(error), 'error')
     else:
         flash('Descarte registrado. Consulte o histórico do monitor.', 'success')
     return redirect(url_for('monitors.show_monitor', monitor_id=monitor_id))
@@ -125,10 +127,10 @@ def update_monitor(monitor_id: int):
     except PermissionError:
         abort(403)
     except DisposedAssetError as error:
-        flash(str(error), 'error')
+        flash(work_message(error), 'error')
         return redirect(url_for('monitors.show_monitor', monitor_id=monitor_id))
     except ValueError as exc:
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return (
             render_template(
                 "monitors/edit.html",
@@ -142,7 +144,7 @@ def update_monitor(monitor_id: int):
             400,
         )
 
-    flash("Monitor updated successfully.", "success")
+    flash("Modelo do monitor atualizado.", "success")
     return redirect(url_for("monitors.show_monitor", monitor_id=monitor.id))
 
 
@@ -158,10 +160,10 @@ def update_monitor_status(monitor_id: int):
             request.form.get("operational_status", ""),
         )
     except ValueError as exc:
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return redirect(url_for("monitors.list_monitors"))
 
-    flash("Monitor status updated successfully.", "success")
+    flash("Situação do monitor atualizada.", "success")
     return redirect(url_for("monitors.list_monitors"))
 
 

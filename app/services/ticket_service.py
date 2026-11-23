@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from datetime import datetime, timezone
 from sqlalchemy import inspect
 
+from app.domain.field_limits import EMAIL_MAX, REQUESTER_NAME_MAX
 from app.domain.enums import PerfilUsuario, TicketHistoryEvent, TicketScope, TicketStatus
 from app.domain.models import ComputerCase, Laboratory, Monitor, Ticket, TicketHistory, Usuario, Workstation
 from app.extensions import db
@@ -209,9 +210,14 @@ class TicketService:
             requester_name=self._normalize_required_text(
                 data.get("requester_name", ""),
                 "Requester name is required.",
+                limit=REQUESTER_NAME_MAX,
+                limit_message="Requester name is too long.",
             ),
             requester_email=self._normalize_institutional_email(data.get("requester_email", "")),
-            description=self._normalize_required_text(data.get("description", ""), "Description is required."),
+            description=self._normalize_required_text(
+                data.get("description", ""), "Description is required.",
+                invalid_message="Description has invalid characters.",
+            ),
             laboratory=context["laboratory"],
             workstation=context["workstation"],
             computer_case=context["computer_case"],
@@ -253,6 +259,11 @@ class TicketService:
         elif scope == TicketScope.WORKSTATION:
             if workstation is None:
                 raise ValueError("Workstation is required for workstation tickets.")
+            # Shared row lock: a confirmed archiving happens-before this read
+            # (we then see it); an archiving that starts later waits for us.
+            workstation = self.workstation_repository.lock_for_share(workstation.id)
+            if workstation is None:
+                raise ValueError("Workstation is required for workstation tickets.")
             laboratory = workstation.laboratory
         elif scope == TicketScope.COMPUTER_CASE:
             computer_case = self._find_computer_case(data.get("computer_case_id"))
@@ -273,6 +284,13 @@ class TicketService:
                 raise ValueError("Monitor is not currently assigned to this workstation.")
             laboratory = workstation.laboratory
 
+        # Lock order is asset -> workstation -> laboratory, like allocation.
+        # The shared lock refreshes the row, so a deactivation that was already
+        # confirmed is seen here and one that starts later waits for this commit.
+        if laboratory is not None:
+            laboratory = self.laboratory_repository.lock_for_share(laboratory.id)
+            if laboratory is None:
+                raise ValueError("Laboratory is required for laboratory tickets.")
         if laboratory is not None and not laboratory.active:
             raise ValueError("Inactive laboratories cannot receive public tickets.")
         if workstation is not None and not workstation.active:
@@ -335,17 +353,25 @@ class TicketService:
         return self.monitor_repository.find_by_id(identifier) if identifier is not None else None
 
     @staticmethod
-    def _normalize_required_text(value: object, message: str) -> str:
+    def _normalize_required_text(
+        value: object, message: str, *, limit: int | None = None,
+        limit_message: str | None = None, invalid_message: str | None = None,
+    ) -> str:
         normalized = str(value).strip()
         if not normalized:
             raise ValueError(message)
+        # NUL and lone surrogates cannot be stored by PostgreSQL; refuse them here.
+        if "\x00" in normalized or any(0xD800 <= ord(char) <= 0xDFFF for char in normalized):
+            raise ValueError(invalid_message or message)
+        if limit is not None and len(normalized) > limit:
+            raise ValueError(limit_message or message)
 
         return normalized
 
     @staticmethod
     def _normalize_institutional_email(value: object) -> str:
         email = str(value).strip().lower()
-        if not EMAIL_INSTITUCIONAL_RE.match(email):
+        if len(email) > EMAIL_MAX or not EMAIL_INSTITUCIONAL_RE.match(email):
             raise ValueError("Invalid institutional email.")
 
         return email

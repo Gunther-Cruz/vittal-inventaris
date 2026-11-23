@@ -1,7 +1,9 @@
 import unittest
 
 from app import create_app
-from app.commands.auth_commands import COORDENADOR_INICIAL_EMAIL, COORDENADOR_INICIAL_SENHA
+from app.commands.auth_commands import COORDENADOR_INICIAL_EMAIL
+
+COORDENADOR_INICIAL_SENHA = 'SenhaQA-Inicial-123'  # a senha deixou de existir no codigo (R-08): informada via --senha
 from app.domain.enums import PerfilUsuario
 from app.extensions import db
 from app.repositories.usuario_repository import UsuarioRepository
@@ -66,7 +68,7 @@ class AuthCommandsTestCase(unittest.TestCase):
         self.assertIn("Ja existe usuario cadastrado", segundo.output)
 
     def test_criar_coordenador_inicial_por_cli(self):
-        result = self.runner.invoke(args=["auth", "criar-coordenador-inicial"])
+        result = self.runner.invoke(args=["auth", "criar-coordenador-inicial", "--senha", COORDENADOR_INICIAL_SENHA])
 
         self.assertEqual(0, result.exit_code, result.output)
         self.assertIn("Coordenador inicial criado", result.output)
@@ -77,8 +79,8 @@ class AuthCommandsTestCase(unittest.TestCase):
         self.assertIsNotNone(AuthService().autenticar(COORDENADOR_INICIAL_EMAIL, COORDENADOR_INICIAL_SENHA))
 
     def test_criar_coordenador_inicial_e_idempotente(self):
-        primeiro = self.runner.invoke(args=["auth", "criar-coordenador-inicial"])
-        segundo = self.runner.invoke(args=["auth", "criar-coordenador-inicial"])
+        primeiro = self.runner.invoke(args=["auth", "criar-coordenador-inicial", "--senha", COORDENADOR_INICIAL_SENHA])
+        segundo = self.runner.invoke(args=["auth", "criar-coordenador-inicial", "--senha", COORDENADOR_INICIAL_SENHA])
 
         self.assertEqual(0, primeiro.exit_code, primeiro.output)
         self.assertEqual(0, segundo.exit_code, segundo.output)

@@ -101,7 +101,7 @@ class LaboratoryExtraQaTestCase(unittest.TestCase):
         )
 
         self.assertEqual(400, response.status_code)
-        self.assertIn(b"Code is required.", response.data)
+        self.assertIn("Código: campo obrigatório.".encode(), response.data)
         self.assertEqual([], self.inventory_service.list_laboratories())
 
     def test_missing_laboratory_routes_return_404_for_authenticated_user(self):
@@ -123,7 +123,7 @@ class LaboratoryExtraQaTestCase(unittest.TestCase):
 
         self.assertEqual(200, internal_response.status_code)
         self.assertIn(b"QA-INACTIVE", internal_response.data)
-        self.assertIn(b"Inactive", internal_response.data)
+        self.assertIn("Inativo".encode(), internal_response.data)
         self.assertNotIn(b"QA-INACTIVE", public_response.data)
 
     def test_update_laboratory_normalizes_code_and_notes(self):

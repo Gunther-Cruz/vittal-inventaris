@@ -1,5 +1,6 @@
 from sqlalchemy import select, update
 
+from app.domain.enums import PerfilUsuario
 from app.domain.models import Usuario
 from app.extensions import db
 
@@ -13,6 +14,14 @@ class UsuarioRepository:
     def find_current_by_id(self, user_id: int) -> Usuario | None:
         """Refresh persisted authorization state without committing caller work."""
         return db.session.get(Usuario, user_id, populate_existing=True)
+
+    def lock_coordenadores(self) -> list[Usuario]:
+        """Trava todos os coordenadores (ativos ou nao) em ordem de id, com estado atual."""
+        return list(db.session.execute(
+            select(Usuario).where(Usuario.perfil == PerfilUsuario.COORDENADOR)
+            .order_by(Usuario.id).with_for_update()
+            .execution_options(populate_existing=True),
+        ).scalars())
 
     def buscar_por_email(self, email: str) -> Usuario | None:
         return Usuario.query.filter_by(email=email.strip().lower()).first()

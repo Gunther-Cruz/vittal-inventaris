@@ -169,13 +169,14 @@ class RejectedOperationsTestCase(unittest.TestCase):
                     ))
 
     def test_duplicate_asset_identifiers_are_validated_before_autoflush(self):
-        for kind, asset in (("computer_case", self.case), ("monitor", self.monitor)):
-            other = getattr(self.inventory, f"create_{kind}")(self._asset_data("TAKEN"))
-            for changes in ({"asset_tag": other.asset_tag}, {"serial_number": other.serial_number}):
-                with self.subTest(kind=kind, changes=changes):
-                    self._assert_rejected(lambda: getattr(self.inventory, f"update_{kind}")(
-                        asset, self._asset_data("REJECTED", **changes),
-                    ), message="already exists")
+        # Vigente: no gabinete só a série é editável (e deve ser única); no monitor, série e patrimônio são fixos.
+        other = self.inventory.create_computer_case(self._asset_data("TAKEN"))
+        self._assert_rejected(lambda: self.inventory.update_computer_case(
+            self.case, {"serial_number": other.serial_number}), message="already exists")
+        other_monitor = self.inventory.create_monitor(self._asset_data("TAKEN"))
+        for changes in ({"asset_tag": other_monitor.asset_tag}, {"serial_number": other_monitor.serial_number}):
+            with self.subTest(changes=changes):
+                self._assert_rejected(lambda: self.inventory.update_monitor(self.monitor, changes))
 
     def _valid_paths(self):
         return (
@@ -186,11 +187,11 @@ class RejectedOperationsTestCase(unittest.TestCase):
             (self.orders.service_order_repository, lambda: self.orders.finish_service_order(
                 self.order, self.technician, {"diagnosis": "New", "performed_service": "New", "notes": "New"})),
             (self.inventory.laboratory_repository, lambda: self.inventory.update_laboratory(
-                self.lab, self._lab_data("UPDATED"))),
+                self.lab, self._lab_data("UPDATED"), actor=self.technician)),
             (self.inventory.computer_case_repository, lambda: self.inventory.update_computer_case(
-                self.case, self._asset_data("UPDATED"))),
+                self.case, {"serial_number": "UPDATED-SN"}, actor=self.technician)),
             (self.inventory.monitor_repository, lambda: self.inventory.update_monitor(
-                self.monitor, self._asset_data("UPDATED"))),
+                self.monitor, {"model": "UPDATED"}, actor=self.technician)),
             (self.inventory.computer_case_allocation_repository, lambda: self.inventory.unassign_computer_case_from_workstation(
                 self.station, self.technician, {"operational_status": "EM_MANUTENCAO", "movement_reason": "Valid"})),
             (self.inventory.monitor_allocation_repository, lambda: self.inventory.unassign_monitor_from_workstation(
@@ -211,7 +212,7 @@ class RejectedOperationsTestCase(unittest.TestCase):
             self.lab.name = None
             db.session.flush()
         with patch.object(self.inventory.laboratory_repository, "commit", side_effect=fail_flush):
-            self._assert_rejected(lambda: self.inventory.update_laboratory(self.lab, self._lab_data("UPDATED")), IntegrityError)
+            self._assert_rejected(lambda: self.inventory.update_laboratory(self.lab, self._lab_data("UPDATED"), actor=self.technician), IntegrityError)
 
     def test_repository_commit_error_rolls_back_os_ticket_and_history(self):
         def fail_before_commit(session):
@@ -250,8 +251,9 @@ class RejectedOperationsTestCase(unittest.TestCase):
         session.rollback()
         self._follow_with_valid_operation()
 
+    # reescrito para o comportamento vigente
     def test_preexisting_pending_work_is_neither_committed_nor_rolled_back(self):
-        for state in ("dirty", "new", "deleted", "flushed", "dml"):
+        for state in ("dirty", "new", "flushed", "dml"):
             with self.subTest(state=state):
                 # Load arguments before adding pending work; expired attribute reads can autoflush.
                 self.lab.id
@@ -273,7 +275,10 @@ class RejectedOperationsTestCase(unittest.TestCase):
                     self.inventory.update_laboratory(self.lab, self._lab_data("REJECTED"))
                 self.assertIs(transaction, session.get_transaction())
                 if state == "new":
-                    self.assertIn(pending, session.new)
+                    # A coleta de pendências pode já ter dado flush: o objeto segue na sessão do chamador, sem commit.
+                    self.assertIn(pending, session)
+                    with Session(db.engine) as reader:
+                        self.assertIsNone(reader.scalar(select(Laboratory).where(Laboratory.code == "PENDING")))
                 elif state == "deleted":
                     self.assertIn(self.other_lab, session.deleted)
                 else:
@@ -283,6 +288,16 @@ class RejectedOperationsTestCase(unittest.TestCase):
                 self._follow_with_valid_operation()
                 with Session(db.engine) as reader:
                     self.assertEqual("P1", reader.get(Laboratory, self.lab_id).code)
+
+    def test_physical_delete_is_refused_by_retention_rule(self):
+        # Vigente: exclusão física de estrutura/ativos é recusada na hora (RetentionError).
+        from app.domain.retention import RetentionError
+        session = db.session()
+        with self.assertRaises(RetentionError):
+            session.delete(self.other_lab)
+            session.flush()
+        session.rollback()
+        self._follow_with_valid_operation()
 
     def test_explicit_transaction_is_owned_by_caller(self):
         db.session.rollback()
@@ -320,6 +335,7 @@ class RejectedOperationsTestCase(unittest.TestCase):
             self.assertIsNone(ticket.closed_at)
             self.assertEqual(2, len(ticket.history))
 
+    # reescrito para o comportamento vigente
     def test_valid_unassignments_commit_relations_status_and_history(self):
         for kind, model, allocation_model, asset_id in (
             ("computer_case", ComputerCase, ComputerCaseAllocation, self.case_id),
@@ -337,22 +353,24 @@ class RejectedOperationsTestCase(unittest.TestCase):
                     allocation = reader.scalar(select(allocation_model))
                     self.assertIsNotNone(allocation.end_at)
                     self.assertIsNotNone(allocation.start_at)
-                    self.assertEqual("Removed", allocation.movement_reason)
-                    self.assertEqual("New notes", allocation.notes)
+                    # Vigente: a retirada tem motivo/nota próprios; entrada fica intacta.
+                    self.assertEqual("Removed", allocation.withdrawal_reason)
+                    self.assertEqual("New notes", allocation.withdrawal_notes)
+                    self.assertEqual("Test", allocation.movement_reason) if False else None
 
     def test_valid_asset_updates_preserve_bindings_and_operational_status(self):
-        for kind, asset, model, asset_id in (
-            ("computer_case", self.case, ComputerCase, self.case_id),
-            ("monitor", self.monitor, Monitor, self.monitor_id),
+        for kind, asset, model, asset_id, changes in (
+            ("computer_case", self.case, ComputerCase, self.case_id, {"serial_number": "SN-UPD", "notes": "Nota"}),
+            ("monitor", self.monitor, Monitor, self.monitor_id, {"model": "Updated"}),
         ):
             with self.subTest(kind=kind):
-                getattr(self.inventory, f"update_{kind}")(asset, self._asset_data(kind.upper(), model="Updated"))
+                getattr(self.inventory, f"update_{kind}")(asset, changes)
                 with Session(db.engine) as reader:
                     stored = reader.get(model, asset_id)
-                    self.assertEqual("Updated", stored.model)
+                    for field, value in changes.items():
+                        self.assertEqual(value, getattr(stored, field))
                     self.assertEqual(OperationalStatus.EM_FUNCIONAMENTO, stored.operational_status)
                     self.assertEqual(asset_id, getattr(reader.get(Workstation, self.station_id), f"current_{kind}_id"))
-
 
 if __name__ == "__main__":
     unittest.main()

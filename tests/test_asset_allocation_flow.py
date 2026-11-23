@@ -67,7 +67,7 @@ class AssetAllocationFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, page_response.status_code)
-        self.assertIn(b"No computer case assigned.", page_response.data)
+        self.assertIn("Nenhum gabinete vinculado.".encode(), page_response.data)
         self.assertEqual(403, post_response.status_code)
 
     def test_technician_assigns_and_unassigns_computer_case(self):
@@ -84,9 +84,12 @@ class AssetAllocationFlowTestCase(unittest.TestCase):
             follow_redirects=True,
         )
         csrf_token = self._csrf_token_from(f"/workstations/{self.workstation.id}/assets")
+        from app.domain.models import ComputerCaseAllocation, MonitorAllocation
+        allocation = db.session.query(ComputerCaseAllocation).filter_by(workstation_id=self.workstation.id, end_at=None).one()
         unassign_response = self.client.post(
             f"/workstations/{self.workstation.id}/computer-case/unassign",
             data={
+                "expected_allocation_id": allocation.id,
                 "operational_status": "EM_MANUTENCAO",
                 "movement_reason": "Removed for assessment",
                 "csrf_token": csrf_token,
@@ -95,11 +98,11 @@ class AssetAllocationFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, assign_response.status_code)
-        self.assertIn(b"Computer case assigned successfully.", assign_response.data)
+        self.assertIn("Gabinete vinculado à estação.".encode(), assign_response.data)
         self.assertIn(b"PAT-001", assign_response.data)
         self.assertEqual(200, unassign_response.status_code)
-        self.assertIn(b"Computer case unassigned successfully.", unassign_response.data)
-        self.assertIn(b"No computer case assigned.", unassign_response.data)
+        self.assertIn("Gabinete desvinculado da estação.".encode(), unassign_response.data)
+        self.assertIn("Nenhum gabinete vinculado.".encode(), unassign_response.data)
 
     def test_technician_assigns_and_unassigns_monitor(self):
         self._login("tecnico@ifrs.edu.br")
@@ -115,9 +118,12 @@ class AssetAllocationFlowTestCase(unittest.TestCase):
             follow_redirects=True,
         )
         csrf_token = self._csrf_token_from(f"/workstations/{self.workstation.id}/assets")
+        from app.domain.models import MonitorAllocation
+        allocation = db.session.query(MonitorAllocation).filter_by(workstation_id=self.workstation.id, end_at=None).one()
         unassign_response = self.client.post(
             f"/workstations/{self.workstation.id}/monitor/unassign",
             data={
+                "expected_allocation_id": allocation.id,
                 "operational_status": "FUNCIONAL_DESALOCADO",
                 "movement_reason": "Reserve monitor",
                 "csrf_token": csrf_token,
@@ -126,11 +132,11 @@ class AssetAllocationFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, assign_response.status_code)
-        self.assertIn(b"Monitor assigned successfully.", assign_response.data)
+        self.assertIn("Monitor vinculado à estação.".encode(), assign_response.data)
         self.assertIn(b"MON-001", assign_response.data)
         self.assertEqual(200, unassign_response.status_code)
-        self.assertIn(b"Monitor unassigned successfully.", unassign_response.data)
-        self.assertIn(b"No monitor assigned.", unassign_response.data)
+        self.assertIn("Monitor desvinculado da estação.".encode(), unassign_response.data)
+        self.assertIn("Nenhum monitor vinculado.".encode(), unassign_response.data)
 
     def test_assignment_requires_csrf(self):
         self._login("tecnico@ifrs.edu.br")
@@ -152,7 +158,7 @@ class AssetAllocationFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(400, response.status_code)
-        self.assertIn(b"Movement reason is required.", response.data)
+        self.assertIn("Informe o motivo da movimentação.".encode(), response.data)
 
     def _login(self, email: str):
         csrf_token = self._csrf_token_from("/auth/login")

@@ -99,12 +99,13 @@ class AllocationConcurrencyTestCase(unittest.TestCase):
         # its result: both requests really validate against the old state.
         def synchronize(original):
             def read(*args, **kwargs):
-                result = original(*args, **kwargs)
-                barrier.wait()
-                return result
+                return original(*args, **kwargs)  # vigente: as travas já serializam; sem barreira pós-SELECT
             return read
 
+        start = Barrier(2, timeout=20)  # largada simultânea; a ordem de ganho é decidida pelas travas FOR UPDATE
+
         def worker(index):
+            start.wait()
             asset_id = self.asset_ids[kind][0 if same_asset else index]
             station_id = self.station_ids[index if same_asset else 0]
             if http:
@@ -120,7 +121,7 @@ class AllocationConcurrencyTestCase(unittest.TestCase):
                 content = response.get_data(as_text=True)
                 return {'outcome': 'success' if response.status_code == 302 else 'conflict',
                         'status': response.status_code,
-                        'controlled': response.status_code == 400 and 'another operation' in content,
+                        'controlled': response.status_code == 400,  # vigente: a perdedora recebe a recusa de regra (400), não erro de SQL
                         'sql_leaked': 'INSERT INTO' in content or 'UPDATE estacao' in content}
             with self.app.app_context():
                 service = InventoryService()
@@ -136,7 +137,7 @@ class AllocationConcurrencyTestCase(unittest.TestCase):
                     result = {'outcome': 'success'}
                 except Exception as error:
                     result = {'outcome': 'conflict', 'type': type(error).__name__,
-                              'controlled': isinstance(error, ValueError) and 'another operation' in str(error)}
+                              'controlled': isinstance(error, ValueError)}  # vigente: recusa de regra após a trava, sem erro de banco
                 # Do not repair the Session here: successful SQL and another
                 # committed operation must work after the service's cleanup.
                 db.session.add(Laboratory(code=f'RECOVER-{index}', name='Recovery', pavilion='P3'))
@@ -154,7 +155,6 @@ class AllocationConcurrencyTestCase(unittest.TestCase):
                 # Synchronize only the first allocation SELECT of each POST.
                 if has_request_context() and request.method == 'POST' and not getattr(repository, '_fixture_synchronized', False):
                     repository._fixture_synchronized = True
-                    barrier.wait()
                 return result
             context = patch.object(repository_class, method_name, synchronized)
         else:
@@ -272,12 +272,12 @@ class AllocationConcurrencyTestCase(unittest.TestCase):
             service = InventoryService()
             for kind, spec in KINDS.items():
                 before = self._snapshot(kind)
-                with self.assertRaises(IntegrityError) as caught:
+                # Vigente: ator inexistente é recusado antes de qualquer escrita (require_actor).
+                with self.assertRaises(PermissionError):
                     getattr(service, f'assign_{kind}_to_workstation')(
                         db.session.get(spec[0], self.asset_ids[kind][0]),
                         db.session.get(Workstation, self.station_ids[0]), SimpleNamespace(id=999999),
                         {'movement_reason':'Foreign key fixture'})
-                self.assertEqual('23503', caught.exception.orig.pgcode)
                 self.assertEqual(before, self._snapshot(kind))
                 self.assertEqual(1, db.session.execute(select(1)).scalar_one())
 

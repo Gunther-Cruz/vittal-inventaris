@@ -1,6 +1,8 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
+from app.controllers.internal_work import work_message
+
 from app.controllers.form_flags import read_explicit_flag
 from app.security.decorators import permissao_requerida
 from app.security.permissions import can_manage_laboratories, can_view_laboratories
@@ -33,10 +35,10 @@ def create_laboratory():
     except PermissionError:
         abort(403)
     except ValueError as exc:
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return render_template("laboratories/new.html"), 400
 
-    flash(f"Laboratory created successfully: {laboratory.code}", "success")
+    flash(f"Laboratório criado: {laboratory.code}", "success")
     return redirect(url_for("laboratories.list_laboratories"))
 
 
@@ -60,10 +62,10 @@ def update_laboratory(laboratory_id: int):
     except PermissionError:
         abort(403)
     except ValueError as exc:
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return render_template("laboratories/edit.html", laboratory=laboratory), 400
 
-    flash("Laboratory updated successfully.", "success")
+    flash("Laboratório atualizado.", "success")
     return redirect(url_for("laboratories.list_laboratories"))
 
 
@@ -79,9 +81,9 @@ def update_laboratory_status(laboratory_id: int):
     except PermissionError:
         abort(403)
     except ValueError as exc:
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return _render_laboratory_list(inventory_service), 400
-    flash("Laboratory status updated successfully.", "success")
+    flash("Situação do laboratório atualizada.", "success")
     return redirect(url_for("laboratories.list_laboratories"))
 
 

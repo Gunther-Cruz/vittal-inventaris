@@ -129,6 +129,10 @@ class CollectionProcessingService:
             # rolled back or committed by failure logging. No raw driver text,
             # report data or submitted values are recorded in diagnostics.
             rollback_preserving_error(db.session(), error)
+            if isinstance(error, PermissionError):
+                # A refused permission is not a processing failure of the
+                # collection: no diagnostic attempt is recorded for it.
+                raise
             if not db.session.is_active or db.session().get_transaction() is not None:
                 # A failed cleanup must not be followed by a diagnostic commit
                 # that could accidentally confirm the failed processing work.
@@ -573,25 +577,13 @@ class CollectionProcessingService:
             raise ValueError('An explicit extension plan must be a list of actions.')
         if new_actions == []:
             new_actions = None
-        current_configuration = self.repository.current_configuration(case.id)
-        configuration = self.repository.configuration(context['origem_configuracao_id'])
-        if current_configuration is None or configuration is None or configuration.computer_case_id != case.id:
-            raise ValueError('The original confirmed reference does not belong to this case.')
         continuity_service = ConfigurationContinuityService()
-        if current_configuration.id != configuration.id:
-            # The late link belongs to B's original comparison, even though B
-            # already established a successor. Prove that chain before using C1.
-            if receipt.reference_configuration_id != configuration.id:
-                raise ValueError('The approved review and the association context have different original references.')
-            proof = continuity_service.approved_origin_chain(receipt, current_configuration, groups)
-            if proof['status'] != 'PROVEN':
-                raise ValueError('The confirmed reference changed and continuity is unproven: ' + proof['reason'])
+        configuration = self.check_reference_chain(receipt, case, context, groups, continuity_service)
         reference = self.reference(configuration)
         report = self.report(receipt.id)
         original_binding = context['versao_comparacao']
         comparison = compare_collection(reference, report, algorithm_version=comparison_algorithm_version(original_binding))
-        if not comparison['valid'] or any(comparison['controlled'][group]['status'] not in ('EQUAL', 'DIFFERENT') for group in groups):
-            raise ValueError('Technical association cannot force an indeterminate comparison into a proved change.')
+        self.check_comparison_groups(comparison, groups)
         now = datetime.now(timezone.utc)
         if attendance_id is None:
             previous_link = next((item for item in context['resultado'] if item['particao'] == partition
@@ -608,48 +600,9 @@ class CollectionProcessingService:
                 raise ValueError('A new automatic attendance requires supported detected differences.')
             row = self.create_automatic(receipt, configuration, partition, groups, now)
         else:
-            self.identity(attendance_id)
-            row = next((item for item in attendances if item.id == attendance_id), None)
-            if row is None or row.computer_case_id != case.id or row.required_behavior != ServiceBehavior.OBSERVABLE or row.completed_at:
-                raise ValueError('The selected attendance is not an open observable target of this case.')
-            order = next((item for item in orders if item.id == row.service_order_id), None)
-            if order is None or order.status in TERMINAL or order.required_behavior != ServiceBehavior.OBSERVABLE:
-                raise ValueError('The selected service order is terminal or incompatible.')
-            continuity = continuity_service.evaluate(row, configuration, receipt, groups)
-            if continuity['status'] != 'PROVEN':
-                raise ValueError('The selected attendance has no demonstrated component continuity for this reference: ' + continuity['reason'])
-            service = row.context.get('servico_coleta')
-            if service and service.get('particao') != partition:
-                raise ValueError('The selected attendance belongs to another service partition.')
-            own_origin = row.divergence_source_collection_id == receipt.id
-            if not own_origin and self.utc(receipt.collected_at) < self.utc(order.opened_at):
-                raise ValueError('A pre-opening collection cannot be associated as later evidence.')
-            if row.intervention_at and self.utc(receipt.collected_at) <= self.utc(row.intervention_at):
-                raise ValueError('Evidence must be strictly later than the intervention.')
-            previous_groups = self.obligations(row)
-            if not order.classification_rules:
-                if not service or not groups <= previous_groups or new_actions:
-                    raise ValueError('Classify the service before extending its original obligation.')
-            else:
-                new_context = deepcopy(row.context)
-                new_context['servico_coleta'] = {'versao': 1, 'particao': partition,
-                    'componentes_obrigatorios': sorted(previous_groups | groups)}
-                validate_obligations(new_context, order.classification_rules)
-                planner = ServiceOrderAttendanceService()
-                actions = deepcopy(row.actions)
-                if new_actions is not None:
-                    if not isinstance(new_actions, list) or not new_actions:
-                        raise ValueError('An explicit non-empty extension plan is required.')
-                    sequence = max((item['sequencia'] for item in actions), default=0)
-                    actions.extend(planner.plan(item, sequence + index + 1, actor, reason)
-                        for index, item in enumerate(new_actions))
-                planner.validate_actions(order, row, actions)
-                if not groups <= previous_groups:
-                    aliases = {'PLACA' if item == 'PLACA_MAE' else item for item in groups - previous_groups}
-                    if not new_actions or not aliases <= {item['componente'] for item in new_actions}:
-                        raise ValueError('Extending an obligation requires explicit compatible planned actions.')
-                # Prepare locally. Idempotent requests must not dirty the ORM,
-                # append audit entries or replace the original human decision.
+            row, order, previous_groups, new_context, actions = self.check_link_target(
+                receipt, case, attendances, orders, configuration, groups, partition, attendance_id,
+                new_actions, actor, reason, continuity_service)
             existing = next((item for item in self.repository.evidences(receipt.id) if item.attendance_id == row.id), None)
             if existing is not None:
                 resolve_binding(existing.comparison_version)
@@ -705,6 +658,89 @@ class CollectionProcessingService:
             receipt.association_reason = None
         self.prepare_evidence_review(receipt, configuration, reference, comparison, now)
         return evidence
+
+    def check_reference_chain(self, receipt, case, context, groups, continuity_service):
+        """Original reference of the association and, when a successor exists, the proof of its chain.
+
+        Read-only. Shared by the association and by the selector, so the screen
+        applies the same successor-chain rule the backend applies on confirmation.
+        Returns the original configuration.
+        """
+        current_configuration = self.repository.current_configuration(case.id)
+        configuration = self.repository.configuration(context['origem_configuracao_id'])
+        if current_configuration is None or configuration is None or configuration.computer_case_id != case.id:
+            raise ValueError('The original confirmed reference does not belong to this case.')
+        if current_configuration.id != configuration.id:
+            # The late link belongs to B's original comparison, even though B
+            # already established a successor. Prove that chain before using C1.
+            if receipt.reference_configuration_id != configuration.id:
+                raise ValueError('The approved review and the association context have different original references.')
+            proof = continuity_service.approved_origin_chain(receipt, current_configuration, groups)
+            if proof['status'] != 'PROVEN':
+                raise ValueError('The confirmed reference changed and continuity is unproven: ' + proof['reason'])
+        return configuration
+
+    @staticmethod
+    def check_comparison_groups(comparison, groups):
+        """A technical association never turns an indeterminate comparison into a proved change."""
+        if not comparison['valid'] or any(comparison['controlled'][group]['status'] not in ('EQUAL', 'DIFFERENT') for group in groups):
+            raise ValueError('Technical association cannot force an indeterminate comparison into a proved change.')
+
+    def check_link_target(self, receipt, case, attendances, orders, configuration, groups, partition,
+                          attendance_id, new_actions, actor, reason, continuity_service):
+        """Every rule that decides whether an attendance may receive this evidence.
+
+        Pure with respect to the database and the ORM objects (it only deep-copies
+        what it simulates), so it serves both the association itself and the
+        selector shown to the technician: the screen offers exactly what the
+        backend would accept. Returns (row, order, previous_groups, new_context,
+        actions); ``new_context`` and ``actions`` are None for an unclassified order.
+        """
+        from app.services.service_order_attendance_service import ServiceOrderAttendanceService
+        new_context = actions = None
+        self.identity(attendance_id)
+        row = next((item for item in attendances if item.id == attendance_id), None)
+        if row is None or row.computer_case_id != case.id or row.required_behavior != ServiceBehavior.OBSERVABLE or row.completed_at:
+            raise ValueError('The selected attendance is not an open observable target of this case.')
+        order = next((item for item in orders if item.id == row.service_order_id), None)
+        if order is None or order.status in TERMINAL or order.required_behavior != ServiceBehavior.OBSERVABLE:
+            raise ValueError('The selected service order is terminal or incompatible.')
+        continuity = continuity_service.evaluate(row, configuration, receipt, groups)
+        if continuity['status'] != 'PROVEN':
+            raise ValueError('The selected attendance has no demonstrated component continuity for this reference: ' + continuity['reason'])
+        service = row.context.get('servico_coleta')
+        if service and service.get('particao') != partition:
+            raise ValueError('The selected attendance belongs to another service partition.')
+        own_origin = row.divergence_source_collection_id == receipt.id
+        if not own_origin and self.utc(receipt.collected_at) < self.utc(order.opened_at):
+            raise ValueError('A pre-opening collection cannot be associated as later evidence.')
+        if row.intervention_at and self.utc(receipt.collected_at) <= self.utc(row.intervention_at):
+            raise ValueError('Evidence must be strictly later than the intervention.')
+        previous_groups = self.obligations(row)
+        if not order.classification_rules:
+            if not service or not groups <= previous_groups or new_actions:
+                raise ValueError('Classify the service before extending its original obligation.')
+        else:
+            new_context = deepcopy(row.context)
+            new_context['servico_coleta'] = {'versao': 1, 'particao': partition,
+                'componentes_obrigatorios': sorted(previous_groups | groups)}
+            validate_obligations(new_context, order.classification_rules)
+            planner = ServiceOrderAttendanceService()
+            actions = deepcopy(row.actions)
+            if new_actions is not None:
+                if not isinstance(new_actions, list) or not new_actions:
+                    raise ValueError('An explicit non-empty extension plan is required.')
+                sequence = max((item['sequencia'] for item in actions), default=0)
+                actions.extend(planner.plan(item, sequence + index + 1, actor, reason)
+                    for index, item in enumerate(new_actions))
+            planner.validate_actions(order, row, actions)
+            if not groups <= previous_groups:
+                aliases = {'PLACA' if item == 'PLACA_MAE' else item for item in groups - previous_groups}
+                if not new_actions or not aliases <= {item['componente'] for item in new_actions}:
+                    raise ValueError('Extending an obligation requires explicit compatible planned actions.')
+            # Prepare locally. Idempotent requests must not dirty the ORM,
+            # append audit entries or replace the original human decision.
+        return row, order, previous_groups, new_context, actions
 
     @atomic_service_operation
     def define_collection_association(self, identity, user, partition, components, attendance_id=None, reason=None):
@@ -767,13 +803,23 @@ class CollectionProcessingService:
             'eligible_attendances': self.eligible_attendances(receipt)}
 
     def eligible_attendances(self, receipt):
-        """Open observable attendances of the receipt's own case, for the selector.
+        """Attendances the association would accept, per service partition: {partition: [options]}.
 
-        Display only: the association itself revalidates case, behavior, open
-        state, order status, partition, continuity and timing under its locks.
+        Each candidate goes through ``check_link_target``, the same rule the
+        association applies under its locks (case, behavior, open state, order
+        status, classification, partition, continuity, timing). A candidate the
+        backend would refuse is not offered. The association still revalidates
+        everything at confirmation, so a stale screen can never link anything.
         """
-        if receipt.computer_case_id is None:
-            return []
+        context = receipt.association_context
+        if (receipt.computer_case_id is None or receipt.processing_status != Processing.PROCESSED
+                or not isinstance(context, dict) or context.get('versao_comparacao') not in (2, 3)):
+            return {}
+        case = receipt.computer_case
+        origin_id = context.get('origem_configuracao_id')
+        configuration = self.repository.configuration(origin_id) if type(origin_id) is int else None
+        if configuration is None or configuration.computer_case_id != case.id:
+            return {}
         rows = db.session.execute(
             db.select(ServiceOrderAttendance, ServiceOrder)
             .join(ServiceOrder, ServiceOrder.id == ServiceOrderAttendance.service_order_id)
@@ -782,9 +828,46 @@ class CollectionProcessingService:
                    ServiceOrderAttendance.completed_at.is_(None),
                    ServiceOrder.status.notin_(TERMINAL))
             .order_by(ServiceOrder.id, ServiceOrderAttendance.id)).all()
-        return [{'attendance_id': attendance.id, 'order_id': order.id,
-                 'partition': (attendance.context.get('servico_coleta') or {}).get('particao'),
-                 'order_status': order.status.value} for attendance, order in rows]
+        attendances = [attendance for attendance, _ in rows]
+        orders = [order for _, order in rows]
+        continuity = ConfigurationContinuityService()
+        try:
+            # Same preconditions the association checks before any attendance:
+            # case eligibility and the (single) comparison of this collection.
+            AssetDisposalService().require_eligible('COMPUTER_CASE', case.id)
+            comparison = compare_collection(self.reference(configuration), self.report(receipt.id),
+                algorithm_version=comparison_algorithm_version(context['versao_comparacao']))
+        except (ValueError, KeyError, LookupError):
+            return {}
+        result = {}
+        for partition, state in (context.get('particoes') or {}).items():
+            if partition not in PARTITIONS:
+                continue
+            considered = set(state.get('componentes') or PARTITIONS[partition])
+            # The technician may tick only some components, and continuity and
+            # obligations depend on that subset. Offer an attendance when the
+            # whole set or at least one single component would be accepted.
+            candidates = [considered] + [{item} for item in sorted(considered)] if len(considered) > 1 else [considered]
+            options = []
+            for attendance, order in rows:
+                accepted = False
+                for groups in candidates:
+                    try:
+                        self.check_reference_chain(receipt, case, context, groups, continuity)
+                        self.check_comparison_groups(comparison, groups)
+                        self.check_link_target(receipt, case, attendances, orders, configuration, groups,
+                                               partition, attendance.id, None, None, None, continuity)
+                    except (ValueError, KeyError, LookupError):
+                        continue
+                    accepted = True
+                    break
+                if not accepted:
+                    continue
+                options.append({'attendance_id': attendance.id, 'order_id': order.id,
+                                'partition': (attendance.context.get('servico_coleta') or {}).get('particao'),
+                                'order_status': order.status.value})
+            result[partition] = options
+        return result
 
     def principal_evidence(self, attendance_id):
         """Dynamic principal only. Equal newest timestamps return all tied refs."""

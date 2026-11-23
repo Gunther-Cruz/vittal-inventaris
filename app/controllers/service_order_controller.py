@@ -20,7 +20,7 @@ service_orders_bp = Blueprint("service_orders", __name__, url_prefix="/service-o
 def list_service_orders():
     """Internal queue of technical service orders."""
     service = ServiceOrderService()
-    status_code, filter_error, orders = 200, None, []
+    status_code, filter_error, orders, filters = 200, None, [], {}
     try:
         filters = read_filters(request.args, {
             "status": ("Situação", accepted_values(item.value for item in ServiceOrderStatus)),
@@ -33,6 +33,7 @@ def list_service_orders():
         "service_orders/list.html",
         service_orders=orders,
         filter_error=filter_error,
+        selected_status=filters.get("status", ""),
         statuses=ServiceOrderStatus,
         can_manage=can_manage_service_orders(current_user),
     ), status_code
@@ -224,10 +225,10 @@ def finish_service_order(service_order_id: int):
             if len(values) != 1:
                 raise ValueError('Cada campo de conclusão deve ser enviado uma única vez.')
             if name.startswith('completion_evidence_'):
-                attendance_id = int(name.removeprefix('completion_evidence_'))
+                attendance_id = _form_identity(name.removeprefix('completion_evidence_'))
                 if attendance_id in selections:
                     raise ValueError('Escolha um único vínculo por atendimento.')
-                selections[attendance_id] = int(values[0])
+                selections[attendance_id] = _form_identity(values[0])
             else:
                 data[name] = values[0]
         if 'evidence_selections' in data:
@@ -324,7 +325,18 @@ def classify_service_order(service_order_id):
 def _form_integer(value):
     if not value or not str(value).strip():
         return None
-    return int(value)
+    try:
+        return int(value)
+    except (ValueError, TypeError):
+        raise ValueError('Informe um número inteiro válido.') from None
+
+
+def _form_identity(value):
+    """Identifier sent by the form's own fields; anything else means an old or edited form."""
+    try:
+        return int(value)
+    except (ValueError, TypeError):
+        raise ValueError('Os dados do formulário estão incompletos ou inválidos. Recarregue a página e tente de novo.') from None
 
 
 def _planned_actions(form):
@@ -368,7 +380,7 @@ def _attendance_form(operation):
     execution = []
     for key in form:
         if key.startswith('executed_'):
-            sequence = int(key.removeprefix('executed_'))
+            sequence = _form_identity(key.removeprefix('executed_'))
             keys = {f'executed_{sequence}', f'quantity_{sequence}', f'justification_{sequence}', f'observation_{sequence}'}
             dynamic |= keys
             value = form[key]

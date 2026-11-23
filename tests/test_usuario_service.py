@@ -60,6 +60,7 @@ class UsuarioServiceTestCase(unittest.TestCase):
         self.usuario_service.atualizar_usuario(
             usuario,
             {"nome": "Tecnico Atualizado", "email": "tecnico.atualizado@ifrs.edu.br"},
+            ator=self.coordenador,
         )
 
         self.assertEqual("Tecnico Atualizado", usuario.nome)
@@ -68,16 +69,16 @@ class UsuarioServiceTestCase(unittest.TestCase):
     def test_alterar_perfil_status_e_dashboard(self):
         usuario = self._criar_tecnico()
 
-        self.usuario_service.alterar_perfil(usuario, "PROFESSOR")
+        self.usuario_service.alterar_perfil(usuario, "PROFESSOR", ator=self.coordenador)
         self.usuario_service.alterar_status_usuario(usuario, False, ator=self.coordenador)
-        self.usuario_service.definir_permissao_dashboard(usuario, True)
+        self.usuario_service.definir_permissao_dashboard(usuario, True, ator=self.coordenador)
 
         self.assertEqual(PerfilUsuario.PROFESSOR, usuario.perfil)
         self.assertFalse(usuario.ativo)
         self.assertTrue(usuario.pode_visualizar_dashboard)
 
     def test_usuario_nao_pode_desativar_a_si_mesmo(self):
-        with self.assertRaisesRegex(ValueError, "You cannot deactivate your own user."):
+        with self.assertRaisesRegex(ValueError, "Você não pode desativar o próprio usuário."):
             self.usuario_service.alterar_status_usuario(self.coordenador, False, ator=self.coordenador)
 
         self.assertTrue(self.coordenador.ativo)

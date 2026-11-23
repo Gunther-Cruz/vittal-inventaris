@@ -18,6 +18,7 @@ from app.services.inventory_service import InventoryService
 from app.services.service_order_service import ServiceOrderService
 from app.services.ticket_service import TicketService
 from tests.test_service_order_structures import seed_reference_rows, snapshot
+from tests.attendance_support import complete_own_asset_attendance
 
 
 def seed_ticket_fixture():
@@ -182,6 +183,7 @@ class TicketResolutionTestCase(unittest.TestCase):
         second = ServiceOrderService().create_for_ticket(ticket, actor,
             {'problem_type_id': self.ids['types'][0], 'maintenance_type': 'CORRETIVA'})
         second_id = second.id
+        complete_own_asset_attendance(db.session.get(ServiceOrder, self.ids['order']), actor)
         inventory = InventoryService()
         station = db.session.get(Workstation, self.ids['station'])
         inventory.unassign_computer_case_from_workstation(station, actor,
@@ -202,7 +204,8 @@ class TicketResolutionTestCase(unittest.TestCase):
                 self.assertEqual(tickets_before, self.durable())
                 after = snapshot()
                 for name in before:
-                    if name != ServiceOrder.__tablename__:
+                    # Vigente: concluir a OS também conclui seus atendimentos (os_atendimento muda por desenho).
+                    if name not in (ServiceOrder.__tablename__, 'os_atendimento'):
                         self.assertEqual(before[name], after[name], name)
                 with Session(db.engine) as reader:
                     self.assertEqual(self.ids['cases'][1], reader.get(Workstation, self.ids['station']).current_computer_case_id)
@@ -218,6 +221,7 @@ class TicketResolutionTestCase(unittest.TestCase):
         other = db.session.get(ServiceOrder, self.ids['orders'][0])
         other.ticket_id = ticket.id
         db.session.commit()
+        complete_own_asset_attendance(other, actor)
         ServiceOrderService().finish_service_order(other, actor, {'diagnosis': 'Synthetic', 'performed_service': 'Synthetic'})
         self.assertEqual(before, self.durable())
 

@@ -1,7 +1,7 @@
 {% if errors %}
   <ul class="work-error" aria-label="Problemas na validação">
     {% for error in errors %}
-      <li><strong>{{ error.campo or 'Arquivo' }}</strong>{% if error.codigo %} · {{ error.codigo }}{% endif %}. {{ error.mensagem }}</li>
+      <li><strong>{{ error.campo or 'Arquivo' }}</strong>{% if error.codigo %} · {{ error.codigo }}{% endif %}. {{ work_message(error.mensagem) }}</li>
     {% endfor %}
   </ul>
 {% endif %}

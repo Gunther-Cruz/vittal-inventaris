@@ -9,6 +9,7 @@ from app.services.problem_type_service import ProblemTypeService
 from app.services.service_order_service import ServiceOrderService
 from app.services.ticket_service import TicketService
 from app.services.usuario_service import UsuarioService
+from tests.attendance_support import complete_own_asset_attendance
 
 
 class ServiceOrderServiceTestCase(unittest.TestCase):
@@ -121,6 +122,7 @@ class ServiceOrderServiceTestCase(unittest.TestCase):
             {"problem_type_id": self.problem_case.id, "maintenance_type": "CORRETIVA"},
         )
 
+        complete_own_asset_attendance(service_order, self.technician)
         self.service_order_service.finish_service_order(
             service_order,
             self.technician,
@@ -167,7 +169,9 @@ class ServiceOrderServiceTestCase(unittest.TestCase):
 
     def _problem(self, code: int, scope: str, name: str):
         return self.problem_type_service.create_problem_type(
-            service_data({"code": code, "scope": scope, "name": name, "description": "Test"}),
+            service_data({"code": code, "scope": scope, "name": name, "description": "Test",
+                          **({"allowed_actions": [{"componente": "GABINETE", "acao": "REPARAR"}]}
+                             if scope == "COMPUTER_CASE" else {})}),
             user=service_actor(),
         )
 

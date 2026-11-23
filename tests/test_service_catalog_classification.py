@@ -22,6 +22,7 @@ from app.services.problem_type_service import ProblemTypeService
 from app.services.service_order_service import ServiceOrderService
 from app.services.inventory_service import InventoryService
 from tests.test_service_order_structures import snapshot
+from tests.attendance_support import complete_own_asset_attendance
 
 
 class ClassificationFormParser(HTMLParser):
@@ -173,7 +174,7 @@ class ServiceCatalogClassificationTestCase(unittest.TestCase):
                 event.adjustment_context)
             self.assertEqual(self.ids['users'][0], event.changed_by_id)
         page = client.get(f'/service-orders/{identity}').get_data(as_text=True)
-        self.assertIn('CORRETIVA → PREVENTIVA', page)
+        self.assertIn('Corretiva → Preventiva', page)
 
     def test_classification_form_requires_explicit_service_without_a_type(self):
         order = self.automatic()
@@ -329,6 +330,7 @@ class ServiceCatalogClassificationTestCase(unittest.TestCase):
         html=client.get(f'/service-orders/{identity}').get_data(as_text=True)
         self.assertIn('Limpeza do gabinete',html)
         self.assertNotIn('Changed after opening',html)
+        complete_own_asset_attendance(order,self.actor())
         self.orders.finish_service_order(order,self.actor(),{'diagnosis':'Synthetic','performed_service':'Synthetic'})
         self.assertEqual(self.ids['users'][0],self.durable(identity)['closed_by_id'])
 
@@ -431,8 +433,8 @@ class ServiceCatalogClassificationTestCase(unittest.TestCase):
         client=self.login()
         self.assertEqual(200,client.get('/service-orders').status_code)
         html=client.get(f'/service-orders/{identity}').get_data(as_text=True)
-        self.assertIn('Awaiting classification',html)
-        self.assertIn('Not assigned',html)
+        self.assertIn('Aguardando classificação',html)
+        self.assertIn('Sem responsável',html)
         self.orders.classify(order,self.actor(),{'problem_type_id':self.service(3803).id,'reason':'Classify future synthetic automatic'})
         value=self.durable(identity)
         self.assertIsNone(value['technician_id']); self.assertIsNone(value['maintenance_type'])
@@ -449,7 +451,7 @@ class ServiceCatalogClassificationTestCase(unittest.TestCase):
             with self.subTest(code=code):
                 order=self.open_order(code)
                 before=snapshot()
-                with self.assertRaisesRegex(ValueError,'stage 14'):
+                with self.assertRaisesRegex(ValueError,'Registre pelo menos um atendimento antes de concluir.'):
                     self.orders.finish_service_order(order,self.actor(),{'diagnosis':'Synthetic','performed_service':'Synthetic'})
                 with self.assertRaises(ValueError): self.orders.change_status(order,'FINALIZADA',self.actor(),'Bypass')
                 self.assertEqual(before,snapshot())
@@ -470,7 +472,7 @@ class ServiceCatalogClassificationTestCase(unittest.TestCase):
     def test_http_authorization_csrf_selection_and_server_authorship(self):
         client=self.login()
         token=self.token(client,'/service-orders/new')
-        form=client.get('/service-orders/new').get_data(as_text=True)
+        form=client.get('/service-orders/new?target_type=COMPUTER_CASE').get_data(as_text=True)
         self.assertIn('<select id="problem_type_id"',form)
         self.assertNotIn('name="origin"',form)
         before=snapshot()

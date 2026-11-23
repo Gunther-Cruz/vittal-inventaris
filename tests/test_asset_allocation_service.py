@@ -249,10 +249,9 @@ class AssetAllocationServiceTestCase(unittest.TestCase):
             )
 
     def test_rejects_manual_status_on_asset_creation(self):
-        with self.assertRaisesRegex(ValueError, "Asset status must be changed through assignment"):
-            self.inventory_service.create_computer_case(
-                self._computer_case_data(asset_tag="PAT-003", serial_number="SN-003", operational_status="EM_FUNCIONAMENTO")
-            )
+        # Vigente: gabinete nasce de coleta confirmada; o cadastro direto é recusado, qualquer que seja o dado.
+        with self.assertRaisesRegex(ValueError, "cadastro direto de gabinete não é permitido"):
+            self.inventory_service._qa_real_create_computer_case(self._computer_case_data(asset_tag="PAT-003", serial_number="SN-003", operational_status="EM_FUNCIONAMENTO"))
 
     def _computer_case_data(self, **overrides):
         data = {

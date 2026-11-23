@@ -14,6 +14,11 @@ class WorkstationRepository:
         return db.session.scalar(select(Workstation).where(Workstation.id == workstation_id)
             .with_for_update().execution_options(populate_existing=True))
 
+    def lock_for_share(self, workstation_id: int) -> Workstation | None:
+        """Let tickets coexist while an archiving waits for them to finish."""
+        return db.session.scalar(select(Workstation).where(Workstation.id == workstation_id)
+            .with_for_update(read=True).execution_options(populate_existing=True))
+
     def find_by_code_in_laboratory(self, laboratory_id: int, code: str) -> Workstation | None:
         return Workstation.query.filter_by(
             laboratory_id=laboratory_id,

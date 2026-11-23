@@ -77,7 +77,7 @@ class ProblemTypeFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"Problem type created successfully", response.data)
+        self.assertIn("Tipo de problema criado: 3091".encode(), response.data)
         self.assertIn(b'3091', response.data)
 
     def test_coordinator_creates_problem_type(self):
@@ -115,7 +115,7 @@ class ProblemTypeFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(400, response.status_code)
-        self.assertIn(b"incompatible with scope MONITOR", response.data)
+        self.assertIn("incompatível com o escopo MONITOR".encode(), response.data)
 
     def test_update_changes_name_and_description_only(self):
         problem_type = self._create_problem_type()
@@ -133,7 +133,7 @@ class ProblemTypeFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"Problem type updated successfully.", response.data)
+        self.assertIn("Tipo de problema atualizado.".encode(), response.data)
         self.assertIn(b"Falha de inicializacao", response.data)
 
     def test_update_rejects_code_or_scope_payload(self):
@@ -152,7 +152,7 @@ class ProblemTypeFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(400, response.status_code)
-        self.assertIn(b"code and scope cannot be changed", response.data)
+        self.assertIn("não podem ser alterados depois da criação".encode(), response.data)
 
     def test_status_toggle(self):
         problem_type = self._create_problem_type()
@@ -166,7 +166,7 @@ class ProblemTypeFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"Inactive", response.data)
+        self.assertIn("Inativo".encode(), response.data)
 
     def test_mutation_requires_csrf(self):
         self._login("tecnico@ifrs.edu.br")

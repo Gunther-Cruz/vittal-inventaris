@@ -1,6 +1,8 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
+from app.controllers.internal_work import work_message
+
 from app.domain.enums import OperationalStatus
 from app.security.decorators import permissao_requerida
 from app.security.permissions import can_manage_asset_allocations, can_view_asset_allocations
@@ -175,7 +177,7 @@ def _render_allocation_error(inventory_service, workstation, action, error, *, e
     return _render_assets_page(
         inventory_service, workstation, failed_action=action if keep_form else None,
         form_data=request.form if keep_form else None,
-        error_message=descriptions.get(str(error), str(error)),
+        error_message=descriptions.get(str(error)) or work_message(error),
         expected_allocation_id=expected_allocation_id,
     )
 

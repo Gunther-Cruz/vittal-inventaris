@@ -47,7 +47,7 @@ class ProblemTypeServiceTestCase(unittest.TestCase):
             self._create_problem_type(code=999, scope="LABORATORY")
 
     def test_rejects_code_incompatible_with_scope(self):
-        with self.assertRaisesRegex(ValueError, "incompatible with scope MONITOR"):
+        with self.assertRaisesRegex(ValueError, "incompatível com o escopo MONITOR"):
             self._create_problem_type(code=3091, scope="MONITOR")
 
     def test_rejects_invalid_scope(self):
@@ -55,7 +55,7 @@ class ProblemTypeServiceTestCase(unittest.TestCase):
             self._create_problem_type(code=3091, scope="PRINTER")
 
     def test_rejects_blank_name(self):
-        with self.assertRaisesRegex(ValueError, "Name is required."):
+        with self.assertRaisesRegex(ValueError, "Nome: campo obrigatório."):
             self._create_problem_type(code=3091, scope="COMPUTER_CASE", name=" ")
 
     def test_update_changes_only_name_and_description(self):

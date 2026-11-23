@@ -100,7 +100,7 @@ class WorkstationFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"Workstation created successfully", response.data)
+        self.assertIn("Estação criada: E01".encode(), response.data)
         self.assertIn(b"E01", response.data)
 
     def test_coordinator_creates_workstation(self):
@@ -130,7 +130,7 @@ class WorkstationFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(400, response.status_code)
-        self.assertIn(b"Workstation code already exists in this laboratory.", response.data)
+        self.assertIn("Código: já existe uma estação com este código neste laboratório.".encode(), response.data)
 
     def test_same_workstation_code_in_different_laboratory_is_allowed(self):
         self._create_workstation(self.laboratory, "E01")
@@ -147,23 +147,19 @@ class WorkstationFlowTestCase(unittest.TestCase):
         self.assertIn(b"E01", response.data)
 
     def test_technician_updates_workstation(self):
+        # Vigente: só a observação muda; trocar o código dá 400.
         workstation = self._create_workstation(self.laboratory, "E01")
         self._login("tecnico@ifrs.edu.br")
         csrf_token = self._csrf_token_from(f"/workstations/{workstation.id}/edit")
-
-        response = self.client.post(
-            f"/workstations/{workstation.id}/edit",
-            data={
-                "code": "E02",
-                "notes": "Updated",
-                "csrf_token": csrf_token,
-            },
-            follow_redirects=True,
-        )
-
+        response = self.client.post(f"/workstations/{workstation.id}/edit",
+            data={"code": "E01", "notes": "Atualizada", "csrf_token": csrf_token}, follow_redirects=True)
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"Workstation updated successfully.", response.data)
-        self.assertIn(b"E02", response.data)
+        db.session.refresh(workstation)
+        self.assertEqual("Atualizada", workstation.notes)
+        csrf_token = self._csrf_token_from(f"/workstations/{workstation.id}/edit")
+        response = self.client.post(f"/workstations/{workstation.id}/edit",
+            data={"code": "E02", "notes": "x", "csrf_token": csrf_token})
+        self.assertEqual(400, response.status_code)
 
     def test_technician_deactivates_and_reactivates_workstation(self):
         workstation = self._create_workstation(self.laboratory, "E01")
@@ -185,10 +181,10 @@ class WorkstationFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, deactivate_response.status_code)
-        self.assertIn(b"Inactive", deactivate_response.data)
+        self.assertIn("Arquivada".encode(), deactivate_response.data)
         self.assertNotIn(b"E01", public_response.data)
         self.assertEqual(200, reactivate_response.status_code)
-        self.assertIn(b"Active", reactivate_response.data)
+        self.assertIn("Ativa".encode(), reactivate_response.data)
 
     def test_internal_laboratory_map_shows_workstations(self):
         self._create_workstation(self.laboratory, "E01")
@@ -198,7 +194,7 @@ class WorkstationFlowTestCase(unittest.TestCase):
 
         self.assertEqual(200, response.status_code)
         self.assertIn(b"E01", response.data)
-        self.assertIn(b"Internal laboratory map.", response.data)
+        self.assertIn("Mapa de estações".encode(), response.data)
 
     def test_missing_workstation_routes_return_404(self):
         self._login("tecnico@ifrs.edu.br")

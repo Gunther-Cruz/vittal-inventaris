@@ -2,6 +2,7 @@
 from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import func, select
+from app.domain.local_time import local_day_start_utc
 from app.domain.models import AssetDisposal, ComputerCase, Monitor, Workstation, Laboratory, ServiceOrder, ServiceOrderAttendance
 from app.extensions import db
 
@@ -111,11 +112,11 @@ class ServiceOrderAttendanceRepository:
         if kind is not None and identity is not None:
             statement = statement.where(getattr(ServiceOrderAttendance, self.TARGETS[kind][1]) == identity)
         if start is not None:
-            statement = statement.where(moment >= datetime.combine(start, time.min, tzinfo=timezone.utc))
+            statement = statement.where(moment >= local_day_start_utc(start))
         # The last day the parser accepts (9999-12-31) has no "next day" to use
         # as an exclusive bound; every instant is already within it.
         if end is not None and end < date.max:
-            statement = statement.where(moment < datetime.combine(end + timedelta(days=1), time.min, tzinfo=timezone.utc))
+            statement = statement.where(moment < local_day_start_utc(end + timedelta(days=1)))
         rows = list(db.session.scalars(statement.order_by(moment, ServiceOrderAttendance.id)))
         if laboratory_id is not None or workstation_id is not None:
             def matches(row):

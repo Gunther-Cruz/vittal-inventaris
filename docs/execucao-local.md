@@ -98,22 +98,25 @@ http://127.0.0.1:5000/auth/login
 
 ## Primeiro coordenador
 
-Depois de aplicar a migration da tabela `usuario`, crie o primeiro coordenador de desenvolvimento:
+Depois de aplicar a migration da tabela `usuario`, crie o primeiro coordenador.
+O comando pede a senha (oculta, com confirmacao); nenhuma senha fica no codigo:
 
 ```powershell
 python -m flask --app app:create_app auth criar-coordenador-inicial
 ```
 
-Credenciais iniciais de desenvolvimento:
+- email do coordenador inicial: `coordenador.inicial@ifrs.edu.br`
+- senha: a que voce digitar no comando.
 
-- email: `coordenador.inicial@ifrs.edu.br`
-- senha: `SenhaCoordenador123!`
+Em producao o comando e recusado: use `auth criar-usuario` com perfil
+COORDENADOR e senha definidos por quem instala, e troque a senha no primeiro acesso.
 
-Essas credenciais sao apenas para desenvolvimento e devem ser trocadas/removidas antes de qualquer uso real.
-
-Esse comando e demonstracao local, nao bootstrap real seguro. O pacote 2 nao
-alterou a politica nem o codigo da CLI administrativa; tratar sua restricao
-e o provisionamento real antes da implantacao institucional.
+Cuidados: a opcao `--senha` deixa a senha no historico do terminal, entao prefira
+o prompt oculto. Ao subir em modo desenvolvimento o sistema registra um aviso no
+log; o padrao dos arquivos de exemplo continua `development` para permitir login
+local em http, e producao exige chave propria e cookies Secure. Datas publicas e
+filtros usam o dia local (UTC-3 fixo); sem a base de fusos do sistema, o calculo
+cai nesse deslocamento fixo sem aviso.
 
 ## Criacao de usuarios
 

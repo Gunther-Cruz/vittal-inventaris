@@ -63,20 +63,18 @@ class WorkstationServiceTestCase(unittest.TestCase):
         self.assertEqual("E01", second.code)
 
     def test_update_workstation(self):
+        # Vigente: a estação é posto fixo; só a observação muda (código só se igual).
         workstation = self._create_workstation(self.lab_10, "E01")
-
-        self.inventory_service.update_workstation(
-            workstation,
-            {
-                "code": "E02",
-                "notes": " ",
-            },
-        )
-
-        self.assertEqual("E02", workstation.code)
-        self.assertEqual(1, workstation.map_position_x)
-        self.assertEqual(1, workstation.map_position_y)
+        self.inventory_service.update_workstation(workstation, {"code": "E01", "notes": " "})
         self.assertIsNone(workstation.notes)
+        self.inventory_service.update_workstation(workstation, {"notes": "Janela"})
+        self.assertEqual("Janela", workstation.notes)
+        self.assertEqual("E01", workstation.code)
+        for forbidden in ({"code": "E02"}, {"map_position_x": "3"}, {"laboratory_id": "1"}):
+            with self.subTest(forbidden=forbidden), self.assertRaises(ValueError):
+                self.inventory_service.update_workstation(workstation, forbidden)
+        self.assertEqual("E01", workstation.code)
+        self.assertEqual(1, workstation.map_position_x)
 
     def test_update_rejects_duplicate_in_same_laboratory(self):
         self._create_workstation(self.lab_10, "E01")

@@ -4,6 +4,8 @@ from app.controllers.list_filters import INVALID_FILTER_STATUS, FilterError, acc
 from app.domain.enums import ProblemScope, ServiceBehavior
 from app.domain.service_rules import SERVICE_CATALOG
 from flask_login import current_user
+
+from app.controllers.internal_work import work_message
 from app.security.decorators import permissao_requerida
 from app.security.permissions import can_manage_problem_types, can_view_problem_types
 from app.services.problem_type_service import ProblemTypeService
@@ -53,7 +55,7 @@ def create_problem_type():
     except (PermissionError, ValueError) as exc:
         if isinstance(exc, PermissionError):
             abort(403)
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return (
             render_template(
                 "problem_types/new.html",
@@ -63,7 +65,7 @@ def create_problem_type():
             400,
         )
 
-    flash(f"Problem type created successfully: {problem_type.code}", "success")
+    flash(f"Tipo de problema criado: {problem_type.code}", "success")
     return redirect(url_for("problem_types.list_problem_types"))
 
 
@@ -87,7 +89,7 @@ def update_problem_type(problem_type_id: int):
     except (PermissionError, ValueError) as exc:
         if isinstance(exc, PermissionError):
             abort(403)
-        flash(str(exc), "error")
+        flash(work_message(exc), "error")
         return (
             render_template(
                 "problem_types/edit.html",
@@ -98,7 +100,7 @@ def update_problem_type(problem_type_id: int):
             400,
         )
 
-    flash("Problem type updated successfully.", "success")
+    flash("Tipo de problema atualizado.", "success")
     return redirect(url_for("problem_types.list_problem_types"))
 
 
@@ -114,7 +116,10 @@ def update_problem_type_status(problem_type_id: int):
         problem_type_service.set_problem_type_status(problem_type, request.form.get('active') == 'true', current_user)
     except PermissionError:
         abort(403)
-    flash("Problem type status updated successfully.", "success")
+    except ValueError as exc:
+        flash(work_message(exc), "error")
+        return redirect(url_for("problem_types.list_problem_types"))
+    flash("Situação do tipo de problema atualizada.", "success")
     return redirect(url_for("problem_types.list_problem_types"))
 
 

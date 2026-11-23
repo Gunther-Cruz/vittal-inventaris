@@ -128,18 +128,19 @@ Invoke-RestMethod http://127.0.0.1:5000/health
 
 ## Primeiro coordenador
 
-Depois de aplicar as migrations, crie o coordenador inicial de desenvolvimento:
+Depois de aplicar as migrations, crie o coordenador inicial. A senha nao fica no
+codigo: o comando a pede (oculta, com confirmacao) ou a recebe por opcao.
 
 ```powershell
 python -m flask --app app:create_app auth criar-coordenador-inicial
 ```
 
-Credenciais de desenvolvimento:
+- email do coordenador inicial: `coordenador.inicial@ifrs.edu.br`
+- senha: a que voce digitar no comando.
 
-- email: `coordenador.inicial@ifrs.edu.br`
-- senha: `SenhaCoordenador123!`
-
-Essas credenciais devem ser trocadas/removidas antes de qualquer uso real.
+Em producao esse comando e recusado. Para criar o primeiro coordenador em uma
+instalacao real, quem instala usa `auth criar-usuario`, definindo e-mail, perfil
+COORDENADOR e senha proprios, e troca a senha depois do primeiro acesso.
 
 ## Testes
 

@@ -30,7 +30,8 @@ from app.services.asset_field_errors import AssetFieldError, translate_identifie
 from app.services.service_authorization import require_actor
 from app.services.asset_disposal_service import AssetDisposalService
 from app.domain.field_limits import (
-    ASSET_TAG_MAX, BATCH_MAX, MANUFACTURER_MAX, MODEL_MAX, SCREEN_SIZE_MAX, SERIAL_NUMBER_MAX,
+    ASSET_TAG_MAX, BATCH_MAX, LABORATORY_CODE_MAX, LABORATORY_NAME_MAX, LABORATORY_PAVILION_MAX,
+    MANUFACTURER_MAX, MODEL_MAX, SCREEN_SIZE_MAX, SERIAL_NUMBER_MAX, WORKSTATION_CODE_MAX,
 )
 
 
@@ -94,23 +95,17 @@ class InventoryService:
         require_actor(actor, self.STRUCTURE_ROLES)
         laboratory = self._build_laboratory(data)
         if self.laboratory_repository.find_by_code(laboratory.code) is not None:
-            raise ValueError("Laboratory code already exists.")
+            raise AssetFieldError("code", "Código: já existe um laboratório com este código.")
 
         return self.laboratory_repository.save(laboratory)
 
     @atomic_service_operation
     def update_laboratory(self, laboratory: Laboratory, data: Mapping[str, object], actor=None) -> Laboratory:
         require_actor(actor, self.STRUCTURE_ROLES)
-        code = self._normalize_required_text(data.get("code", ""), "Code is required.").upper()
+        code, name, pavilion = self._laboratory_texts(data)
         existing = self.laboratory_repository.find_by_code(code)
         if existing is not None and existing.id != laboratory.id:
-            raise ValueError("Laboratory code already exists.")
-
-        name = self._normalize_required_text(data.get("name", ""), "Name is required.")
-        pavilion = self._normalize_required_text(
-            data.get("pavilion", ""),
-            "Pavilion is required.",
-        )
+            raise AssetFieldError("code", "Código: já existe um laboratório com este código.")
         notes = self._normalize_optional_text(data.get("notes", ""))
         laboratory.code = code
         laboratory.name = name
@@ -147,14 +142,20 @@ class InventoryService:
 
         return laboratory
 
+    def _laboratory_texts(self, data: Mapping[str, object]) -> tuple[str, str, str]:
+        """Required laboratory texts, within the column limits (80/160/80)."""
+        return (
+            self._checked_text(data.get("code", ""), "code", "Código", LABORATORY_CODE_MAX, uppercase=True),
+            self._checked_text(data.get("name", ""), "name", "Nome", LABORATORY_NAME_MAX),
+            self._checked_text(data.get("pavilion", ""), "pavilion", "Pavilhão", LABORATORY_PAVILION_MAX),
+        )
+
     def _build_laboratory(self, data: Mapping[str, object]) -> Laboratory:
+        code, name, pavilion = self._laboratory_texts(data)
         return Laboratory(
-            code=self._normalize_required_text(data.get("code", ""), "Code is required.").upper(),
-            name=self._normalize_required_text(data.get("name", ""), "Name is required."),
-            pavilion=self._normalize_required_text(
-                data.get("pavilion", ""),
-                "Pavilion is required.",
-            ),
+            code=code,
+            name=name,
+            pavilion=pavilion,
             active=True,
             notes=self._normalize_optional_text(data.get("notes", "")),
         )
@@ -167,7 +168,7 @@ class InventoryService:
         require_actor(actor, self.STRUCTURE_ROLES)
         workstation = self._build_workstation(laboratory, data)
         if self.workstation_repository.find_by_code_in_laboratory(laboratory.id, workstation.code):
-            raise ValueError("Workstation code already exists in this laboratory.")
+            raise AssetFieldError("code", "Código: já existe uma estação com este código neste laboratório.")
 
         return self.workstation_repository.save(workstation)
 
@@ -208,6 +209,12 @@ class InventoryService:
             or self.monitor_allocation_repository.find_active_by_workstation(locked.id) is not None
         ):
             raise WorkstationOccupiedError(self.OCCUPIED_WORKSTATION_MESSAGE)
+        if active and not locked.active:
+            # Same lock order as an allocation (station, then laboratory in shared
+            # mode): a concurrent laboratory deactivation waits for this change.
+            laboratory = self.laboratory_repository.lock_for_share(locked.laboratory_id)
+            if laboratory is None or not laboratory.active:
+                raise ValueError("O laboratório desta estação está desativado. Reative o laboratório antes de reativar a estação.")
         locked.active = active
         return self.workstation_repository.commit(locked)
 
@@ -231,7 +238,7 @@ class InventoryService:
         map_position_x, map_position_y = self._calculate_next_workstation_position(laboratory)
         return Workstation(
             laboratory_id=laboratory.id,
-            code=self._normalize_required_text(data.get("code", ""), "Code is required.").upper(),
+            code=self._checked_text(data.get("code", ""), "code", "Código", WORKSTATION_CODE_MAX, uppercase=True),
             map_position_x=map_position_x,
             map_position_y=map_position_y,
             active=True,
@@ -340,12 +347,14 @@ class InventoryService:
         return self.computer_case_repository.find_by_asset_tag(asset_tag)
 
     def list_available_computer_cases(self) -> list[ComputerCase]:
+        # Two set queries instead of one allocation lookup per asset (was N+1).
         disposed = AssetDisposalService().repository.disposed_ids('COMPUTER_CASE')
+        allocated = self.computer_case_allocation_repository.list_active_computer_case_ids()
         return [
             computer_case
             for computer_case in self.computer_case_repository.list_all()
             if computer_case.id not in disposed and computer_case.operational_status == OperationalStatus.FUNCIONAL_DESALOCADO
-            and self.computer_case_allocation_repository.find_active_by_computer_case(computer_case.id) is None
+            and computer_case.id not in allocated
         ]
 
     def list_assigned_computer_case_ids(self) -> set[int]:
@@ -396,11 +405,12 @@ class InventoryService:
 
     def list_available_monitors(self) -> list[Monitor]:
         disposed = AssetDisposalService().repository.disposed_ids('MONITOR')
+        allocated = self.monitor_allocation_repository.list_active_monitor_ids()
         return [
             monitor
             for monitor in self.monitor_repository.list_all()
             if monitor.id not in disposed and monitor.operational_status == OperationalStatus.FUNCIONAL_DESALOCADO
-            and self.monitor_allocation_repository.find_active_by_monitor(monitor.id) is None
+            and monitor.id not in allocated
         ]
 
     def list_assigned_monitor_ids(self) -> set[int]:

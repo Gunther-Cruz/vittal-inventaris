@@ -112,12 +112,12 @@ Evitar docker compose config/inspect completos em logs: podem revelar segredos.
 
 ## Bootstrap e limites
 
-auth criar-coordenador-inicial conserva credenciais fixas de DEMONSTRACAO
-local. Nao e bootstrap seguro real e nao foi alterado neste pacote. Sua
-retirada/restricao em producao envolve CLI e politica, a decidir antes de uso
-institucional. O comando criar-usuario ja permite credenciais informadas pelo
-operador, com senha oculta; nao se declara por isso uma politica institucional
-de provisionamento concluida.
+auth criar-coordenador-inicial nao tem mais senha no codigo: a senha e
+informada por quem executa (prompt oculto ou opcao) e o comando e recusado em
+producao (correcao da Etapa 20, politica P-06 aceita em 2026-11-22). Em uma
+instalacao real o primeiro coordenador e criado com auth criar-usuario, com
+perfil COORDENADOR e senha definidos por quem instala. Isso nao declara concluida
+a politica institucional de provisionamento (solicitacao de conta, etapa 18).
 
 WSGI/proxy/HTTPS, certificados, rede/portas, privilegios, credenciais reais,
 backup/restauracao e operacao no destino continuam adiados conforme

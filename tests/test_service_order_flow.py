@@ -89,7 +89,7 @@ class ServiceOrderFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"Service order created successfully.", response.data)
+        self.assertIn("Ordem de serviço criada.".encode(), response.data)
         self.assertIn(b"WORKSTATION", response.data)
 
     def test_technician_creates_service_order_from_ticket(self):
@@ -116,7 +116,7 @@ class ServiceOrderFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"Service order created for ticket.", response.data)
+        self.assertIn("Ordem de serviço criada para este chamado.".encode(), response.data)
         self.assertIn(ticket.protocol.encode(), response.data)
 
     def test_finish_service_order_updates_ticket(self):
@@ -148,8 +148,8 @@ class ServiceOrderFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"Service order finished successfully.", response.data)
-        self.assertIn(b"FINALIZADA", response.data)
+        self.assertIn("Ordem de serviço concluída.".encode(), response.data)
+        self.assertIn("Finalizada".encode(), response.data)
         self.assertEqual("EM_ATENDIMENTO", ticket.status.value)
 
     def test_mutation_requires_csrf(self):

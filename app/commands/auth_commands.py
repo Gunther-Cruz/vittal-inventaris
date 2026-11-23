@@ -1,4 +1,5 @@
 import click
+from flask import current_app
 from flask.cli import AppGroup
 
 from app.domain.enums import PerfilUsuario
@@ -10,7 +11,7 @@ from app.services.usuario_service import UsuarioService
 auth_cli = AppGroup("auth")
 COORDENADOR_INICIAL_NOME = "Coordenador Inicial"
 COORDENADOR_INICIAL_EMAIL = "coordenador.inicial@ifrs.edu.br"
-COORDENADOR_INICIAL_SENHA = "SenhaCoordenador123!"
+COORDENADOR_INICIAL_SENHA_ENV = "VITTAL_COORDENADOR_INICIAL_SENHA"
 
 
 @auth_cli.command("purge-expired-google-attempts")
@@ -56,8 +57,27 @@ def criar_usuario(nome: str, email: str, perfil: str, senha: str) -> None:
 
 
 @auth_cli.command("criar-coordenador-inicial")
-def criar_coordenador_inicial() -> None:
-    """Cria o primeiro coordenador de desenvolvimento de forma idempotente."""
+@click.option(
+    "--senha",
+    default=None,
+    envvar=COORDENADOR_INICIAL_SENHA_ENV,
+    help="Senha do coordenador inicial. Informe-a aqui, no prompt ou pela variavel "
+         f"{COORDENADOR_INICIAL_SENHA_ENV}; nao ha senha padrao.",
+)
+def criar_coordenador_inicial(senha: str | None) -> None:
+    """Cria o primeiro coordenador de desenvolvimento de forma idempotente.
+
+    A credencial e sempre fornecida por quem executa o comando; nenhuma senha
+    fica no codigo. Em producao o comando e recusado: use `criar-usuario`.
+    """
+    if current_app.config.get("ENV") == "production":
+        raise click.ClickException(
+            "Em producao nao se cria o coordenador inicial por este comando. "
+            "Use `flask auth criar-usuario` com um perfil e uma senha definidos pelo responsavel."
+        )
+    if senha is None:
+        # Asked only after the production refusal above, never before it.
+        senha = click.prompt("Senha do coordenador inicial", hide_input=True, confirmation_prompt=True)
     usuario_repository = UsuarioRepository()
     existente = usuario_repository.buscar_por_email(COORDENADOR_INICIAL_EMAIL)
 
@@ -75,7 +95,7 @@ def criar_coordenador_inicial() -> None:
         {
             "nome": COORDENADOR_INICIAL_NOME,
             "email": COORDENADOR_INICIAL_EMAIL,
-            "senha": COORDENADOR_INICIAL_SENHA,
+            "senha": senha,
             "perfil": PerfilUsuario.COORDENADOR,
         }
     )

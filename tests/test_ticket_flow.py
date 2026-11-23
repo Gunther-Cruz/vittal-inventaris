@@ -60,11 +60,11 @@ class TicketFlowTestCase(unittest.TestCase):
         workstations_response = self.client.get(f"/public/laboratories/{self.laboratory.id}/workstations")
 
         self.assertEqual(200, laboratories_response.status_code)
-        self.assertIn(b"Abrir chamado do laboratorio", laboratories_response.data)
+        self.assertIn("abrir um chamado".encode(), laboratories_response.data)
         self.assertEqual(200, workstations_response.status_code)
-        self.assertIn(b"Abrir chamado da estacao", workstations_response.data)
-        self.assertIn(b"Abrir chamado do gabinete", workstations_response.data)
-        self.assertIn(b"Abrir chamado do monitor", workstations_response.data)
+        self.assertIn("Chamado da estação".encode(), workstations_response.data)
+        self.assertIn("Chamado do gabinete".encode(), workstations_response.data)
+        self.assertIn("Chamado do monitor".encode(), workstations_response.data)
 
     def test_public_opens_laboratory_ticket_and_sees_protocol(self):
         csrf_token = self._csrf_token_from(f"/public/laboratories/{self.laboratory.id}/ticket/new")
@@ -84,7 +84,7 @@ class TicketFlowTestCase(unittest.TestCase):
 
         self.assertEqual(200, response.status_code)
         self.assertIn(b"Chamado VIT-", response.data)
-        self.assertIn(b"Guarde este protocolo", response.data)
+        self.assertIn("Guarde o protocolo para consultar o andamento.".encode(), response.data)
 
     def test_public_opens_computer_case_ticket(self):
         csrf_token = self._csrf_token_from(
@@ -106,7 +106,9 @@ class TicketFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"PAT-001", response.data)
+        # Decisao: a pagina publica do protocolo mostra so protocolo, situacao e data; nunca dados internos como o patrimonio.
+        self.assertIn("Chamado registrado".encode(), response.data)
+        self.assertNotIn(b"PAT-001", response.data)
 
     def test_public_ticket_requires_institutional_email(self):
         csrf_token = self._csrf_token_from(f"/public/laboratories/{self.laboratory.id}/ticket/new")
@@ -124,7 +126,7 @@ class TicketFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(400, response.status_code)
-        self.assertIn(b"Invalid institutional email.", response.data)
+        self.assertIn("Informe um e-mail institucional válido, terminado em @ifrs.edu.br.".encode(), response.data)
 
     def test_lookup_ticket_by_protocol(self):
         ticket = self._open_ticket()
@@ -166,8 +168,8 @@ class TicketFlowTestCase(unittest.TestCase):
         self.assertEqual(200, list_response.status_code)
         self.assertIn(ticket.protocol.encode(), list_response.data)
         self.assertEqual(200, assign_response.status_code)
-        self.assertIn(b"Ticket assigned successfully.", assign_response.data)
-        self.assertIn(b"EM_ATENDIMENTO", assign_response.data)
+        self.assertIn("Chamado assumido.".encode(), assign_response.data)
+        self.assertIn("Em atendimento".encode(), assign_response.data)
 
     def test_technician_cannot_change_status_manually(self):
         ticket = self._open_ticket()
@@ -193,8 +195,8 @@ class TicketFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"Ticket status updated successfully.", response.data)
-        self.assertIn(b"CANCELED", response.data)
+        self.assertIn("Situação do chamado atualizada.".encode(), response.data)
+        self.assertIn("Cancelado".encode(), response.data)
 
     def _open_ticket(self):
         return self.ticket_service.open_public_ticket(

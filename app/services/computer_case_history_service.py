@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
 
 from app.domain.enums import PerfilUsuario
+from app.domain.local_time import local_day_start_utc
 from app.repositories.computer_case_history_repository import ComputerCaseHistoryRepository
 from app.security.permissions import can_view_asset_allocations, can_view_service_orders
 from app.services.service_authorization import require_actor
@@ -72,8 +73,10 @@ class ComputerCaseHistoryService:
             end_day = date.fromisoformat(end) if end else None
             if (start_day and start_day.isoformat() != start) or (end_day and end_day.isoformat() != end):
                 raise ValueError
-            first = datetime.combine(start_day, time.min, timezone.utc) if start_day else None
-            stop = datetime.combine(end_day + timedelta(days=1), time.min, timezone.utc) if end_day else None
+            # Days are the institution's calendar days (America/Sao_Paulo); storage stays UTC.
+            first = local_day_start_utc(start_day) if start_day else None
+            # 9999-12-31 has no next day for the exclusive bound; no upper limit is needed then.
+            stop = local_day_start_utc(end_day + timedelta(days=1)) if end_day and end_day < date.max else None
         except (ValueError, OverflowError):
             raise ValueError("Informe datas válidas para o período.") from None
         if first is not None and stop is not None and first >= stop:

@@ -53,7 +53,7 @@
     <button class="internal-button">Filtrar</button>
     <a href="{{ url_for('computer_cases.case_history', computer_case_id=history.asset.id) }}">Limpar filtros</a>
   </form>
-  <p class="work-meta" id="periodo-ajuda">Datas inclusivas em UTC. A lista começa pelos eventos mais recentes.</p>
+  <p class="work-meta" id="periodo-ajuda">Datas inclusivas, no horário de Brasília. A lista começa pelos eventos mais recentes.</p>
 </div>
 
 {% if history.error %}
@@ -72,7 +72,7 @@
           'configuration': 'Versão de configuração confirmada',
           'review': 'Revisão de coleta'
         }[kind] }}</h2>
-        <p class="work-meta"><time datetime="{{ event.occurred_at.isoformat() }}">{{ event.occurred_at.strftime('%d/%m/%Y %H:%M:%S %Z') }}</time></p>
+        <p class="work-meta"><time datetime="{{ event.occurred_at.isoformat() }}">{{ (event.occurred_at | local_time).strftime('%d/%m/%Y %H:%M:%S') }} (horário de Brasília)</time></p>
 
         {% if kind in ['allocated', 'removed'] %}
           <p>Origem: registro de alocação.</p>

@@ -73,7 +73,7 @@ class AuthFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, login_response.status_code)
-        self.assertIn(b"Area autenticada", login_response.data)
+        self.assertIn("Minha conta".encode(), login_response.data)
         self.assertIn(b"professor@ifrs.edu.br", login_response.data)
 
         csrf_token = self._csrf_token_from("/auth/perfil")
@@ -120,7 +120,7 @@ class AuthFlowTestCase(unittest.TestCase):
 
         response = self.client.get("/auth/area-tecnica")
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"Area tecnica", response.data)
+        self.assertIn("Área técnica".encode(), response.data)
 
     def test_login_nao_redireciona_para_url_externa(self):
         csrf_token = self._csrf_token_from("/auth/login?next=https://example.com")
@@ -164,7 +164,7 @@ class AuthFlowTestCase(unittest.TestCase):
         response = self.client.get("/usuarios")
 
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"Usuarios", response.data)
+        self.assertIn("Usuários".encode(), response.data)
         self.assertIn(b"professor@ifrs.edu.br", response.data)
         self.assertIn(b"tecnico@ifrs.edu.br", response.data)
 
@@ -225,7 +225,7 @@ class AuthFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(200, response.status_code)
-        self.assertIn(b"You cannot deactivate your own user.", response.data)
+        self.assertIn("Você não pode desativar o próprio usuário.".encode(), response.data)
         self.assertIsNotNone(self.auth_service.autenticar("coordenador@ifrs.edu.br", "SenhaTeste123"))
 
     def test_coordenador_define_permissao_dashboard_pela_interface(self):
@@ -301,7 +301,7 @@ class AuthFlowTestCase(unittest.TestCase):
         self.assertIn(b"Dashboard", response.data)
 
     def test_dashboard_permite_usuario_com_permissao_adicional(self):
-        self.usuario_service.definir_permissao_dashboard(self.professor, True)
+        self.usuario_service.definir_permissao_dashboard(self.professor, True, ator=self.coordenador)
         self._login("professor@ifrs.edu.br")
 
         response = self.client.get("/dashboard")

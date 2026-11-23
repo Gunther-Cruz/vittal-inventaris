@@ -94,7 +94,7 @@ class WorkstationExtraQaTestCase(unittest.TestCase):
         )
 
         self.assertEqual(400, response.status_code)
-        self.assertIn(b"Code is required.", response.data)
+        self.assertIn("Código: campo obrigatório.".encode(), response.data)
 
     def test_create_workstation_ignores_manual_position_payload(self):
         self._login("tecnico.ws.qa@ifrs.edu.br")

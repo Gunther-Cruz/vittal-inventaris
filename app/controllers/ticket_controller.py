@@ -23,7 +23,7 @@ tickets_bp = Blueprint("tickets", __name__, url_prefix="/tickets")
 def list_tickets():
     """Internal ticket queue for technicians and coordinators."""
     ticket_service = TicketService()
-    status_code, filter_error, tickets = 200, None, []
+    status_code, filter_error, tickets, filters = 200, None, [], {}
     try:
         filters = read_filters(request.args, {
             "scope": ("Escopo", accepted_values(item.value for item in TicketScope)),
@@ -37,6 +37,8 @@ def list_tickets():
         "tickets/list.html",
         tickets=tickets,
         filter_error=filter_error,
+        selected_scope=filters.get("scope", ""),
+        selected_status=filters.get("status", ""),
         statuses=TicketStatus,
         scopes=TicketScope,
         can_assign=can_assign_tickets(current_user),

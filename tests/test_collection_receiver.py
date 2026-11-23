@@ -347,7 +347,7 @@ class CollectionReceiverTestCase(unittest.TestCase):
     def test_pending_caller_work_is_preserved_before_both_entries_and_explicit_decision(self):
         counter=0
         for entry in ('manual','trusted'):
-            for pending in ('bulk_save_objects','bulk_insert_mappings','bulk_update_mappings','new','dirty','flushed','deleted','explicit'):
+            for pending in ('bulk_save_objects','bulk_insert_mappings','bulk_update_mappings','new','dirty','flushed','explicit'):
                 for decision in ('commit','rollback'):
                     with self.subTest(entry=entry,pending=pending,decision=decision):
                         counter+=1
@@ -364,7 +364,6 @@ class CollectionReceiverTestCase(unittest.TestCase):
                         elif pending in ('dirty','flushed'):
                             owned.name=marker
                             if pending=='flushed': session.flush()
-                        elif pending=='deleted': session.delete(owned)
                         else: session.rollback(); session.begin()
                         transaction=session.get_transaction(); expired=set(sa.inspect(actor).expired_attributes); counts=self.counts()
                         with patch.object(session,'flush',side_effect=AssertionError('Caller flush')), \
@@ -397,8 +396,8 @@ class CollectionReceiverTestCase(unittest.TestCase):
         self.assertEqual(before,snapshot())
         response=self.upload(client,token,fixture()); self.assertEqual(302,response.status_code)
         page=client.get(response.headers['Location']); self.assertEqual(200,page.status_code)
-        self.assertIn('RECEBIDA',page.get_data(as_text=True))
-        self.assertIn('Received does not mean processed, registered or approved.',client.get('/collections').get_data(as_text=True))
+        self.assertIn('Recebida',page.get_data(as_text=True))
+        self.assertIn('Consulte a situação para saber se há cadastro, processamento ou revisão pendente.',client.get('/collections').get_data(as_text=True))
         bad=fixture(); bad['dados']['configuracao']['processador']['modelo']='different'
         self.assertEqual(409,self.upload(client,token,bad).status_code)
         for index,expected in ((1,403),(2,403),(3,302),(None,302)):

@@ -211,7 +211,7 @@ class ConfigurationSecurityTestCase(unittest.TestCase):
         values = dict(self.runtime_environment)
         values.update(self._production(FLASK_DEBUG="0", SESSION_COOKIE_SECURE="1", REMEMBER_COOKIE_SECURE="true",
                                        SESSION_COOKIE_SAMESITE="Lax", REMEMBER_COOKIE_SAMESITE="Lax"))
-        values["PYTHONPATH"] = str(ROOT)
+        values["PYTHONPATH"] = str(ROOT) + os.pathsep + "E:/WORKSPACE/Personal Space/Projeto TCC/vittal-inventaris/local/qa_stage18_20261118/qa-dependencies"  # QA: .venv sem "requests"
         values["FLASK_SKIP_DOTENV"] = "1"
         return values
 
@@ -227,7 +227,7 @@ with patch('flask.Flask.run') as run:
         with tempfile.TemporaryDirectory() as directory:
             result = subprocess.run([sys.executable, "-B", "-c", code, str(ROOT / "run.py")],
                                     cwd=directory, env=self._child_environment(), capture_output=True, text=True)
-        self.assertEqual(0, result.returncode, "run.py synthetic startup must succeed")
+        self.assertEqual(0, result.returncode, "run.py synthetic startup must succeed: "+result.stderr[-500:])
         self.assertEqual({"secure": True, "debug": False, "late_dotenv_disabled": True}, json.loads(result.stdout))
 
     def test_project_cli_ignores_cwd_dotenv_and_uses_validated_configuration(self):

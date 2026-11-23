@@ -160,7 +160,7 @@ class TicketServiceTestCase(unittest.TestCase):
     def test_technician_cannot_change_status_manually(self):
         ticket = self._open_laboratory_ticket()
 
-        with self.assertRaisesRegex(PermissionError, "Only coordinators"):
+        with self.assertRaisesRegex(PermissionError, "required role"):
             self.ticket_service.change_status_by_coordinator(
                 ticket,
                 "CANCELADO",

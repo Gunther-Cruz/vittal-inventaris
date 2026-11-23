@@ -82,7 +82,7 @@
           {% if item.previous_status or item.new_status %}
             <div>{{ work_label(item.previous_status.value) if item.previous_status else '—' }} → {{ work_label(item.new_status.value) if item.new_status else '—' }}</div>
           {% endif %}
-          <div class="work-block">{{ item.description }}</div>
+          <div class="work-block">{{ work_message(item.description) }}</div>
         </li>
       {% endfor %}
     </ol>

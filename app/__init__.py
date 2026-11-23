@@ -13,6 +13,11 @@ def create_app(config_name: str | None = None, *, env_file=PROJECT_ENV_FILE) -> 
     app = Flask(__name__)
     app.config.from_object(configuration)
     protect_oidc_access_log()
+    if configuration.ENV == "development":
+        app.logger.warning(
+            "ATENCAO: VITTAL iniciado em modo de DESENVOLVIMENTO (FLASK_ENV=development): chave secreta "
+            "de desenvolvimento permitida e cookies sem Secure. Em instalacao real defina FLASK_ENV=production, "
+            "uma SECRET_KEY propria e HTTPS (ver docs/configuracao.md).")
 
     from app.domain import models  # noqa: F401
 

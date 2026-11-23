@@ -373,10 +373,11 @@ class CollectionStructuresTestCase(unittest.TestCase):
         collection=self.collection()
         case=db.session.get(ComputerCase,self.case_ids[0])
         self.assertEqual([collection.id],[row.id for row in case.collections])
+        # Vigente: a exclusão física é recusada pela regra de retenção (antes da FK).
+        from app.domain.retention import RetentionError
         db.session.delete(case)
-        with self.assertRaises(IntegrityError) as caught:
+        with self.assertRaises(RetentionError):
             db.session.commit()
-        self.assertEqual('23503',caught.exception.orig.pgcode)
         db.session.rollback()
         with Session(db.engine) as reader:
             self.assertEqual(self.case_ids[0],reader.get(Collection,collection.id).computer_case_id)
