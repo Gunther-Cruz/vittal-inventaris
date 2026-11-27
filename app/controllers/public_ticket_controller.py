@@ -11,7 +11,7 @@ public_tickets_bp = Blueprint("public_tickets", __name__)
 
 _FIELD_ERRORS = {
     "Requester name is required.": ("requester_name", "Informe seu nome."),
-    "Invalid institutional email.": ("requester_email", "Informe um e-mail institucional válido, terminado em @ifrs.edu.br."),
+    "Invalid institutional email.": ("requester_email", "Informe um e-mail de um dos domínios institucionais permitidos."),
     "Description is required.": ("description", "Descreva o problema encontrado."),
     "Requester name is too long.": ("requester_name", "O nome deve ter no máximo 160 caracteres."),
     "Description has invalid characters.": ("description", "A descrição contém caracteres inválidos."),

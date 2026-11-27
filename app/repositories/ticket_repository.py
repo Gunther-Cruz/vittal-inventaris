@@ -1,7 +1,7 @@
 from app.domain.enums import TicketScope, TicketStatus
-from app.domain.models import Ticket
+from app.domain.models import Ticket, Workstation
 from app.extensions import db
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import selectinload
 
 
@@ -42,6 +42,26 @@ class TicketRepository:
             query = query.filter_by(assigned_to_user_id=assigned_to_user_id)
 
         return list(query.all())
+
+    def list_workstation_ids_with_open_problems(self, laboratory_id: int) -> set[int]:
+        open_tickets = select(Ticket.id).where(
+            Ticket.status.in_((TicketStatus.ABERTO, TicketStatus.EM_ATENDIMENTO)),
+        )
+        station_report = open_tickets.where(
+            Ticket.scope == TicketScope.WORKSTATION,
+            Ticket.workstation_id == Workstation.id,
+        ).exists()
+        # The cabinet's current binding determines where its report appears.
+        case_report = open_tickets.where(
+            Ticket.scope == TicketScope.COMPUTER_CASE,
+            Ticket.computer_case_id == Workstation.current_computer_case_id,
+        ).exists()
+        statement = select(Workstation.id).where(
+            Workstation.laboratory_id == laboratory_id,
+            or_(station_report, case_report),
+        )
+        with db.session.no_autoflush:
+            return set(db.session.scalars(statement))
 
     def save(self, ticket: Ticket) -> Ticket:
         db.session.add(ticket)

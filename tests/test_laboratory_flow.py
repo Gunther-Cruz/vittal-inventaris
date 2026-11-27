@@ -46,7 +46,7 @@ class LaboratoryFlowTestCase(unittest.TestCase):
         db.drop_all()
         self.app_context.pop()
 
-    def test_home_public_laboratory_page(self):
+    def test_home_links_to_public_laboratory_selection(self):
         self.inventory_service.create_laboratory(
             {"code": "LAB-10", "name": "Laboratory 10", "pavilion": "Pavilion 10"}
         )
@@ -55,7 +55,9 @@ class LaboratoryFlowTestCase(unittest.TestCase):
 
         self.assertEqual(200, response.status_code)
         self.assertIn(b"VITTAL Inventaris", response.data)
-        self.assertIn(b"LAB-10", response.data)
+        self.assertIn(b"Abrir chamado", response.data)
+        self.assertIn(b'href="/public/laboratories"', response.data)
+        self.assertNotIn(b"LAB-10", response.data)
 
     def test_public_laboratories_only_show_active_labs(self):
         active = self.inventory_service.create_laboratory(
@@ -180,7 +182,7 @@ class LaboratoryFlowTestCase(unittest.TestCase):
             data={"active": "false", "csrf_token": csrf_token},
             follow_redirects=True,
         )
-        public_response = self.client.get("/")
+        public_response = self.client.get("/public/laboratories")
 
         csrf_token = self._csrf_token_from("/laboratories")
         reactivate_response = self.client.post(

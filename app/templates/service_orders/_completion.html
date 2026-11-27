@@ -1,50 +1,69 @@
-<section class="internal-section" id="concluir-os" aria-labelledby="concluir-os-titulo">
-  <h2 id="concluir-os-titulo">Conclusão manual</h2>
-  <p>A conclusão encerra esta OS e seus atendimentos. A resolução do chamado é registrada no próprio chamado.</p>
-  {% set readiness = namespace(blocked=not service_order.classification_rules or not service_order.technician_id or not service_order.maintenance_type or (behavior != 'REGISTRO' and not attendances)) %}
-  {% if readiness.blocked %}
-    <p class="work-error">Atribua e classifique a OS. Para serviços observáveis e troca de fonte, registre também o atendimento.</p>
-  {% endif %}
+<section class="internal-panel" id="concluir-os" aria-labelledby="concluir-os-titulo">
+  {% set saved = workflow_form if failed_step == 'finish' else {} %}
+  {% set readiness = namespace(blocked=false) %}
   {% if behavior == 'OBSERVAVEL' %}
-    <p>Escolha para cada atendimento uma evidência vinculada, aprovada e coletada depois da intervenção.</p>
-  {% elif behavior == 'FONTE' %}
-    <p>Salve no atendimento a execução da substituição, o novo modelo e a potência. O gabinete será atualizado ao concluir a OS.</p>
-  {% else %}
-    <p>Registre o resultado dos atendimentos existentes antes de concluir. Este serviço não exige evidência de coleta.</p>
+    {% for row in attendances %}
+      {% set options = completion_options.get(row.id, []) %}
+      {% if not (options | selectattr('reason', 'none') | list) %}{% set readiness.blocked = true %}{% endif %}
+    {% endfor %}
   {% endif %}
-  <form class="work-form" method="post" action="{{ url_for('service_orders.finish_service_order', service_order_id=service_order.id) }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    {% if behavior == 'OBSERVAVEL' %}
+  <h2 id="concluir-os-titulo">{{ 'Aguardando coleta' if readiness.blocked else ('Evidência e conclusão' if behavior == 'OBSERVAVEL' else 'Concluir OS') }}</h2>
+  {% if readiness.blocked %}
+    <p>O registro do serviço está salvo. Para concluir, cada atendimento precisa de uma coleta aprovada que comprove o serviço e seja posterior à intervenção.</p>
+    <ul>
       {% for row in attendances %}
         {% set options = completion_options.get(row.id, []) %}
-        {% if not (options | selectattr('reason', 'none') | list) %}{% set readiness.blocked = true %}{% endif %}
-        <label for="completion-evidence-{{ row.id }}">Evidência final do atendimento {{ row.id }}</label>
-        <select id="completion-evidence-{{ row.id }}" name="completion_evidence_{{ row.id }}" required>
-          <option value="">Escolha a evidência</option>
-          {% for option in options %}
-            <option value="{{ option.link.id }}"{% if option.reason %} disabled{% endif %}>Coleta {{ option.link.collection_id }} · {{ option.link.collection.collected_at }} · {{ option.link.related_components | join(', ') }}</option>
-          {% endfor %}
-        </select>
-        {% for option in options %}
-          {% if option.reason %}<small>Coleta {{ option.link.collection_id }} indisponível. {{ work_message(option.reason) }}</small>{% endif %}
-        {% else %}<small>Nenhuma coleta vinculada a este atendimento.</small>{% endfor %}
+        {% if not (options | selectattr('reason', 'none') | list) %}
+          <li>
+            {{ work_context(row) }}
+            <ul>
+            {% for option in options %}
+              <li>Coleta {{ option.link.collection_id }}: {{ work_message(option.reason) }}</li>
+            {% else %}
+              <li>Nenhuma coleta vinculada a este atendimento.</li>
+            {% endfor %}
+            </ul>
+          </li>
+        {% endif %}
       {% endfor %}
+    </ul>
+    {% if inventory_access.collections and service_order.computer_case_id %}
+    <nav class="work-flow" aria-label="Ações para completar a evidência">
+      <a class="internal-button" href="{{ url_for('collections.import_form') }}">Importar coleta</a>
+      <a href="{{ url_for('collections.review_queue', case_id=service_order.computer_case_id) }}">Ver revisões do gabinete</a>
+    </nav>
     {% endif %}
-    <label for="finish_diagnosis">Diagnóstico</label>
-    <textarea id="finish_diagnosis" name="diagnosis" required>{{ service_order.diagnosis or '' }}</textarea>
-    <label for="finish_performed_service">Serviço realizado</label>
-    <textarea id="finish_performed_service" name="performed_service" required>{{ service_order.performed_service or '' }}</textarea>
-    <label for="finish_notes">Observações (opcional)</label>
-    <textarea id="finish_notes" name="notes">{{ service_order.notes or '' }}</textarea>
-    <button class="internal-button"{% if readiness.blocked %} disabled{% endif %}>Concluir ordem de serviço</button>
-  </form>
-  <details class="internal-disclosure">
-    <summary>Cancelar ordem de serviço</summary>
-    <form class="work-form" method="post" action="{{ url_for('service_orders.cancel_service_order', service_order_id=service_order.id) }}">
+  {% else %}
+    <p>Confira o serviço registrado e confirme o encerramento desta OS.{% if service_order.ticket %} O chamado pode ser acompanhado separadamente.{% endif %}</p>
+    {% if attendances %}
+    <ul>
+      {% for row in attendances %}
+        <li>{{ work_context(row) }} · {{ row.result_description }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <form class="work-form" method="post" action="{{ url_for('service_orders.finish_service_order', service_order_id=service_order.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label for="cancel_reason">Motivo do cancelamento</label>
-      <input id="cancel_reason" name="reason" required>
-      <button class="internal-button internal-danger">Confirmar cancelamento</button>
+      {% if behavior == 'OBSERVAVEL' %}
+        {% for row in attendances %}
+          {% set options = completion_options.get(row.id, []) | selectattr('reason', 'none') | list %}
+          {% set evidence_field = 'completion_evidence_' ~ row.id %}
+          <label for="completion-evidence-{{ row.id }}">Evidência final · {{ work_context(row) }}</label>
+          <select id="completion-evidence-{{ row.id }}" name="{{ evidence_field }}" required>
+            <option value="">Escolha a coleta</option>
+            {% for option in options %}
+              <option value="{{ option.link.id }}"{% if saved.get(evidence_field) == option.link.id|string %} selected{% endif %}>Coleta {{ option.link.collection_id }} · {{ (option.link.collection.collected_at | local_time).strftime('%d/%m/%Y %H:%M:%S') }} · {{ option.link.related_components | join(', ') }}</option>
+            {% endfor %}
+          </select>
+        {% endfor %}
+      {% endif %}
+      <label for="finish_diagnosis">Diagnóstico</label>
+      <textarea id="finish_diagnosis" name="diagnosis" required>{{ saved.get('diagnosis', service_order.diagnosis or '') }}</textarea>
+      <label for="finish_performed_service">Serviço realizado</label>
+      <textarea id="finish_performed_service" name="performed_service" required>{{ saved.get('performed_service', service_order.performed_service or '') }}</textarea>
+      <label for="finish_notes">Observações (opcional)</label>
+      <textarea id="finish_notes" name="notes">{{ saved.get('notes', service_order.notes or '') }}</textarea>
+      <button class="internal-button">Concluir ordem de serviço</button>
     </form>
-  </details>
+  {% endif %}
 </section>

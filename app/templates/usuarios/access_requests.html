@@ -1,0 +1,44 @@
+{% extends "internal/work.html" %}
+{% block title %}Solicitações de acesso | VITTAL Inventaris{% endblock %}
+{% block content %}
+<div class="internal-heading">
+  <h1>Solicitações de acesso</h1>
+  <a href="{{ url_for('usuarios.listar_usuarios') }}">Voltar aos usuários</a>
+</div>
+<nav class="internal-actions" aria-label="Situação das solicitações">
+  {% for value, label in statuses.items() %}
+    <a href="{{ url_for('access_requests.queue', status=value) }}"{% if status == value %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% if status == 'PENDING' %}
+  <p>Antes de aprovar, confirme por um canal institucional conhecido que a pessoa enviou a solicitação e exerce a função informada.</p>
+{% endif %}
+{% for item in access_requests %}
+  <section class="internal-panel">
+    <h2>{{ item.name }}</h2>
+    <dl class="internal-facts">
+      <div><dt>E-mail</dt><dd>{{ item.email }}</dd></div>
+      <div><dt>Perfil solicitado</dt><dd>{{ 'Professor' if item.requested_role == 'PROFESSOR' else 'Técnico' }}</dd></div>
+      <div><dt>Enviada em</dt><dd>{{ item.requested_at | local_time }}</dd></div>
+      {% if item.decided_at %}
+        <div><dt>Decisão registrada por</dt><dd>{{ item.decided_by.nome }}</dd></div>
+        <div><dt>Decidida em</dt><dd>{{ item.decided_at | local_time }}</dd></div>
+      {% endif %}
+    </dl>
+    {% if status == 'PENDING' %}
+      <form class="work-form" method="post" action="{{ url_for('access_requests.decide', request_id=item.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label><input type="checkbox" name="verified" value="yes"> Confirmei a autoria do pedido, a identidade e o perfil por um canal institucional conhecido.</label>
+        <label for="access-code-{{ item.id }}">Código informado pelo solicitante</label>
+        <input id="access-code-{{ item.id }}" name="verification_code" type="text" autocomplete="off" maxlength="22">
+        <div class="internal-actions">
+          <button class="internal-button" type="submit" name="decision" value="approve">Aprovar</button>
+          <button class="internal-button" type="submit" name="decision" value="refuse">Recusar</button>
+        </div>
+      </form>
+    {% endif %}
+  </section>
+{% else %}
+  <p>Nenhuma solicitação nesta situação.</p>
+{% endfor %}
+{% endblock %}

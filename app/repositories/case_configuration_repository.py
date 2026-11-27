@@ -150,6 +150,39 @@ class CaseConfigurationRepository:
         with db.session.no_autoflush:
             return db.session.execute(statement).mappings().one_or_none()
 
+    def list_current_summaries(self, computer_case_ids: list[int]) -> dict[int, RowMapping]:
+        if not computer_case_ids:
+            return {}
+        latest = (
+            select(
+                CaseConfiguration.computer_case_id.label("case_id"),
+                func.max(CaseConfiguration.version_number).label("version"),
+            )
+            .where(CaseConfiguration.computer_case_id.in_(computer_case_ids))
+            .group_by(CaseConfiguration.computer_case_id)
+            .subquery()
+        )
+        statement = select(
+            CaseConfiguration.computer_case_id,
+            CaseConfiguration.cpu_manufacturer,
+            CaseConfiguration.cpu_model,
+            self._capacity_sum(CaseConfiguration.memory_modules, "memory_item").label("memory_bytes"),
+        ).select_from(CaseConfiguration).join(latest, and_(
+            CaseConfiguration.computer_case_id == latest.c.case_id,
+            CaseConfiguration.version_number == latest.c.version,
+        ))
+        with db.session.no_autoflush:
+            return {row.computer_case_id: row for row in db.session.execute(statement).mappings()}
+
+    def has_pending_review(self, computer_case_id: int) -> bool:
+        pending = select(Collection.id).where(
+            Collection.computer_case_id == computer_case_id,
+            Collection.review_status == CollectionReviewStatus.PENDING,
+            ~AssetDisposalRepository.collection_target_disposed(),
+        ).exists()
+        with db.session.no_autoflush:
+            return db.session.execute(select(pending)).scalar_one()
+
     def list_by_computer_case(self, computer_case_id: int) -> list[RowMapping]:
         # History needs provenance only, not every previous JSON composition.
         statement = self._confirmation_statement().where(

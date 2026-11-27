@@ -1,0 +1,28 @@
+{% macro component_name(group) -%}
+{{ {'CPU':'Processador', 'PLACA_MAE':'Placa-mãe', 'RAM':'Memória RAM', 'DISCO':'Armazenamento',
+    'BIOS':'BIOS', 'FIRMWARE_DISCO':'Firmware do disco', 'SO':'Sistema operacional'}.get(group, group) }}
+{%- endmacro %}
+
+{% macro configuration_value(group, value) -%}
+  {% if value is none %}Não informado
+  {% elif group in ['RAM', 'DISCO', 'FIRMWARE_DISCO'] %}
+    <ul>
+    {% for item in value %}
+      <li>
+        {% if group == 'RAM' %}
+          {% if item.capacidade_bytes is number %}{{ '%g' | format(item.capacidade_bytes / 1073741824) }} GiB · {% endif %}{{ item.fabricante }} {{ item.modelo }} · slot {{ item.slot }}{% if item.frequencia_hz is number %} · {{ '%g' | format(item.frequencia_hz / 1000000) }} MHz{% endif %}
+        {% elif group == 'DISCO' %}
+          {{ item.tipo }} · {{ item.fabricante }} {{ item.modelo }}{% if item.capacidade_bytes is number %} · {{ '%g' | format(item.capacidade_bytes / 1000000000) }} GB{% endif %}
+        {% else %}
+          {{ item.fabricante }} {{ item.modelo }} · versão {{ item.firmware }}
+        {% endif %}
+      </li>
+    {% else %}<li>Nenhum dispositivo informado</li>{% endfor %}
+    </ul>
+  {% elif group == 'CPU' %}{{ value.modelo }}{% if value.fabricante_id %} · {{ {'GenuineIntel':'Intel', 'AuthenticAMD':'AMD'}.get(value.fabricante_id, value.fabricante_id) }}{% endif %}
+  {% elif group == 'PLACA_MAE' %}{{ value.fabricante }} {{ value.modelo }}
+  {% elif group == 'BIOS' %}{{ value.fabricante }} · versão {{ value.versao }} · {{ value.data }}
+  {% elif group == 'SO' %}{{ value.id }} · versão {{ value.version_id }}
+  {% else %}{{ value }}
+  {% endif %}
+{%- endmacro %}

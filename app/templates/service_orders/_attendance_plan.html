@@ -1,0 +1,39 @@
+{% from 'service_orders/_target_selection.html' import choose_target_type, choose_target %}
+  {% set editable = can_manage and service_order.status.value not in ['FINALIZADA', 'CANCELADA'] and service_order.required_behavior.value == 'REGISTRO' %}
+  {% set manual_observable = can_manage and service_order.status.value not in ['FINALIZADA', 'CANCELADA'] and service_order.required_behavior.value == 'OBSERVAVEL' and service_order.origin.value == 'MANUAL' and service_order.classification_rules %}
+  {% set source_order = can_manage and service_order.status.value not in ['FINALIZADA', 'CANCELADA'] and service_order.required_behavior.value == 'FONTE' and service_order.classification_rules %}
+  {% if (editable and service_order.classification_rules) or ((manual_observable or source_order) and not attendances) %}
+  {% if registration_types | length > 1 %}
+    <details class="internal-disclosure"><summary>Escolher outro tipo de alvo</summary>
+    {{ choose_target_type(url_for('service_orders.show_service_order', service_order_id=service_order.id, _anchor='atendimentos'),
+      'attendance_target_type', 'attendance-target-type', registration_types, registration_type) }}
+    </details>
+  {% endif %}
+  {% if editable and not registration_choices %}
+    <p class="internal-empty">Nenhum alvo disponível para este atendimento.</p>
+  {% endif %}
+  {% if not editable or registration_choices or registration_form %}
+  <form class="work-form" method="post" action="{{ url_for('service_orders.register_attendance', service_order_id=service_order.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if manual_observable or source_order %}
+    {% if manual_observable %}
+    <p>Planejamento manual do gabinete {{ service_order.computer_case.asset_tag }}. A base confirmada atual será fixada ao salvar.</p>
+    {% else %}
+    <p>Planeje a substituição de fonte no gabinete {{ service_order.computer_case.asset_tag }}.</p>
+    {% endif %}
+    <input type="hidden" name="target_type" value="COMPUTER_CASE"><input type="hidden" name="target_id" value="{{ service_order.computer_case_id }}">
+    {% else %}
+    {% set previous_id = registration_form.get('target_id') if registration_form and registration_form.get('target_type') == registration_type.value else none %}
+    {% if not registration_form and registration_type == service_order.target_type and registration_choices | length == 1 %}
+      {% set previous_id = registration_choices[0].id %}
+    {% endif %}
+    <input type="hidden" name="target_type" value="{{ registration_type.value }}">
+    {{ choose_target('target_id', 'attendance-target', registration_type, registration_choices, previous_id) }}
+    {% endif %}
+    <fieldset><legend>Ações do planejamento</legend>{% with planning_form=registration_form %}{% include 'service_orders/_planned_pairs.html' %}{% endwith %}</fieldset>
+    <button class="internal-button" type="submit"{% if editable and not registration_choices %} disabled{% endif %}>Salvar e continuar</button>
+  </form>
+  {% endif %}
+  {% else %}
+    <p>O atendimento será criado a partir de uma coleta associada a esta OS.</p>
+  {% endif %}

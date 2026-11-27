@@ -1,0 +1,46 @@
+{% set saved = workflow_form if failed_step == "service" else {} %}
+<form class="work-form" method="post" action="{{ url_for('service_orders.change_attendance', service_order_id=service_order.id, attendance_id=row.id, operation='draft') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Técnico responsável <select name="responsible_technician_id"><option value="">Selecione o técnico</option>
+    {% set technician_ids = technicians | map(attribute='id') | list %}
+    {% set selected_technician = saved.get('responsible_technician_id', (row.responsible_technician_id or service_order.technician_id)|string) %}
+    {% if row.responsible_technician_id and row.responsible_technician_id not in technician_ids %}
+      <option value="{{ row.responsible_technician_id }}"{% if selected_technician == row.responsible_technician_id|string %} selected{% endif %}>{{ row.responsible_technician.nome }} (atribuição histórica)</option>
+    {% endif %}
+    {% for person in technicians %}<option value="{{ person.id }}"{% if selected_technician == person.id|string %} selected{% endif %}>{{ person.nome }}</option>{% endfor %}
+  </select></label>
+  <label>Data e hora do atendimento, com fuso <input name="serviced_at" placeholder="2026-11-15T09:30:00-03:00" aria-describedby="os-hora-ajuda" value="{{ saved.get('serviced_at', (row.serviced_at|local_time).isoformat() if row.serviced_at else '') }}"></label>
+  {% if row.required_behavior.value == 'OBSERVAVEL' %}
+  <label>Data e hora da intervenção, com fuso <input name="intervention_at" placeholder="2026-11-18T09:30:00-03:00" aria-describedby="os-hora-ajuda" value="{{ saved.get('intervention_at', (row.intervention_at|local_time).isoformat() if row.intervention_at else '') }}"></label>
+  {% elif row.required_behavior.value == 'FONTE' %}
+  <fieldset><legend>Dados da fonte de substituição</legend><p>A fonte do gabinete será atualizada na conclusão da OS.</p>
+    <label>Modelo <input name="proposed_power_supply_model" value="{{ saved.get('proposed_power_supply_model', row.proposed_power_supply_model or '') }}"></label>
+    <label>Potência em W <input type="number" name="proposed_power_supply_watts" min="1" max="2147483647" value="{{ saved.get('proposed_power_supply_watts', row.proposed_power_supply_watts or '') }}"></label>
+    {% set bivolt = saved.get('proposed_power_supply_dual_voltage', '' if row.proposed_power_supply_dual_voltage is none else ('true' if row.proposed_power_supply_dual_voltage else 'false')) %}
+      <label>Bivolt <select name="proposed_power_supply_dual_voltage">
+      <option value="" {% if bivolt == '' %}selected{% endif %}>Desconhecido</option>
+      <option value="true" {% if bivolt == 'true' %}selected{% endif %}>Sim</option>
+      <option value="false" {% if bivolt == 'false' %}selected{% endif %}>Não</option>
+    </select></label>
+  </fieldset>
+  {% endif %}
+  <details id="os-hora-ajuda" class="internal-disclosure"><summary>Como preencher a data e a hora?</summary>
+    <p>Informe a data, a hora e o fuso, como <code>2026-11-26T17:37:00-03:00</code>.{% if behavior == 'OBSERVAVEL' %} A coleta usada como evidência precisa ser posterior à intervenção.{% endif %}</p>
+  </details>
+  <label>Resultado <select name="result_code"><option value="">Não informado</option>
+    {% for result in attendance_results %}<option value="{{ result.value }}" {% if result.value == saved.get('result_code', row.result_code.value if row.result_code else '') %}selected{% endif %}>{{ work_label(result.value) }}</option>{% endfor %}</select></label>
+  <label>Descrição do resultado <textarea name="result_description">{{ saved.get('result_description', row.result_description or '') }}</textarea></label>
+  {% for action in row.actions %}
+  {% set execution_name = 'executed_' ~ action.sequencia %}
+  {% set executed = saved.get(execution_name, '' if action.get('executada') is none else ('true' if action.executada else 'false')) %}
+  <fieldset><legend>{{ action.sequencia }} — {{ action.componente }} / {{ action.acao }} · Prevista: {{ 'sim' if action.prevista else 'não' }} ({{ action.get('quantidade_prevista') or 'Desconhecido' }})</legend>
+    <label>Executada <select name="{{ execution_name }}">
+      <option value="" {% if executed == '' %}selected{% endif %}>Desconhecido</option>
+      <option value="true" {% if executed == 'true' %}selected{% endif %}>Sim</option>
+      <option value="false" {% if executed == 'false' %}selected{% endif %}>Não</option></select></label>
+    <label>Quantidade executada <input type="number" min="0" name="quantity_{{ action.sequencia }}" value="{{ saved.get('quantity_' ~ action.sequencia, action.get('quantidade_executada') if action.get('quantidade_executada') is not none else '') }}"></label>
+    <label>Justificativa <input name="justification_{{ action.sequencia }}" value="{{ saved.get('justification_' ~ action.sequencia, action.get('justificativa') or '') }}"></label>
+    <label>Observação <input name="observation_{{ action.sequencia }}" value="{{ saved.get('observation_' ~ action.sequencia, action.get('observacao') or '') }}"></label>
+  </fieldset>{% endfor %}
+  <button class="internal-button" type="submit">Salvar e continuar</button>
+</form>

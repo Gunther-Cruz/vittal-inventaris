@@ -56,7 +56,7 @@ class TicketFlowTestCase(unittest.TestCase):
         self.app_context.pop()
 
     def test_public_pages_link_ticket_creation(self):
-        laboratories_response = self.client.get("/")
+        laboratories_response = self.client.get("/public/laboratories")
         workstations_response = self.client.get(f"/public/laboratories/{self.laboratory.id}/workstations")
 
         self.assertEqual(200, laboratories_response.status_code)
@@ -126,7 +126,7 @@ class TicketFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(400, response.status_code)
-        self.assertIn("Informe um e-mail institucional válido, terminado em @ifrs.edu.br.".encode(), response.data)
+        self.assertIn("Informe um e-mail de um dos domínios institucionais permitidos.".encode(), response.data)
 
     def test_lookup_ticket_by_protocol(self):
         ticket = self._open_ticket()

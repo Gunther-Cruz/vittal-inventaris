@@ -1,19 +1,25 @@
-{% macro workstation_options(workstation, position=None) %}
+{% from "_workstation_map.html" import map_badges %}
+
+{% macro ticket_links(workstation) %}
+  <li><a href="{{ url_for('public_tickets.new_workstation_ticket', workstation_id=workstation.id, scope='WORKSTATION') }}">Chamado da estação</a></li>
+  {% if workstation.current_computer_case_id is not none %}
+    <li><a href="{{ url_for('public_tickets.new_workstation_ticket', workstation_id=workstation.id, scope='COMPUTER_CASE') }}">Chamado do gabinete</a></li>
+  {% endif %}
+  {% if workstation.current_monitor_id is not none %}
+    <li><a href="{{ url_for('public_tickets.new_workstation_ticket', workstation_id=workstation.id, scope='MONITOR') }}">Chamado do monitor</a></li>
+  {% endif %}
+{% endmacro %}
+
+{% macro workstation_options(workstation, has_problem, position=None) %}
   <details class="station-options">
     <summary>
       <strong>{{ workstation.code }}</strong>
-      <span class="station-position">{{ position or 'Posição no mapa indefinida' }}</span>
+      {{ map_badges(workstation.current_computer_case_id is not none, has_problem) }}
+      {% if position %}<span class="station-position">{{ position }}</span>{% endif %}
     </summary>
     <ul class="station-actions" role="list">
-      <li><a href="{{ url_for('public_tickets.new_workstation_ticket', workstation_id=workstation.id, scope='WORKSTATION') }}">Chamado da estação</a></li>
-      {% if workstation.current_computer_case_id is not none %}
-        <li><a href="{{ url_for('public_tickets.new_workstation_ticket', workstation_id=workstation.id, scope='COMPUTER_CASE') }}">Chamado do gabinete</a></li>
-      {% else %}
-        <li class="secondary-text">Sem gabinete vinculado</li>
-      {% endif %}
-      {% if workstation.current_monitor_id is not none %}
-        <li><a href="{{ url_for('public_tickets.new_workstation_ticket', workstation_id=workstation.id, scope='MONITOR') }}">Chamado do monitor</a></li>
-      {% else %}
+      {{ ticket_links(workstation) }}
+      {% if workstation.current_monitor_id is none %}
         <li class="secondary-text">Sem monitor vinculado</li>
       {% endif %}
     </ul>

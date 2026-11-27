@@ -6,6 +6,7 @@ from app.controllers.internal_work import work_message
 from app.controllers.form_flags import read_explicit_flag
 from app.security.decorators import permissao_requerida
 from app.security.permissions import pode_criar_usuarios, pode_gerenciar_usuarios
+from app.services.access_request_service import AccessRequestService
 from app.services.usuario_service import UsuarioService
 
 usuarios_bp = Blueprint("usuarios", __name__, url_prefix="/usuarios")
@@ -153,9 +154,14 @@ def definir_permissao_dashboard(usuario_id: int):
 
 
 def _renderizar_lista(usuario_service: UsuarioService):
+    try:
+        pending_access_requests = AccessRequestService().count_pending(current_user)
+    except PermissionError:
+        abort(403)
     return render_template(
         "usuarios/lista.html",
         usuarios=usuario_service.listar_usuarios(),
+        pending_access_requests=pending_access_requests,
     )
 
 

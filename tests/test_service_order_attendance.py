@@ -324,7 +324,7 @@ class ServiceOrderAttendanceTestCase(unittest.TestCase):
         client = self.app.test_client()
         with client.session_transaction() as browser: browser['_user_id'] = str(other_id); browser['_fresh'] = True
         token = self.token(client, order)
-        html = client.get(f'/service-orders/{order.id}').get_data(as_text=True)
+        html = client.get(f'/service-orders/{order.id}?step=service').get_data(as_text=True)
         self.assertIn(f'<option value="{historical_id}" selected>', html)
         before = self.row(row.id)
         path = f'/service-orders/{order.id}/attendances/{row.id}/draft'

@@ -16,5 +16,6 @@
   </div>
   <button class="primary-action" type="submit">Entrar</button>
 </form>
-<p><a href="{{ url_for('public.home') }}">Voltar aos laboratórios</a></p>
+<p><a href="{{ url_for('access_requests.request_access') }}">Solicitar acesso de professor ou técnico</a></p>
+<p><a href="{{ url_for('public.public_laboratories') }}">Voltar aos laboratórios</a></p>
 {% endblock %}

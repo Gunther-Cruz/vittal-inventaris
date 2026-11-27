@@ -283,7 +283,7 @@ class AuthFlowTestCase(unittest.TestCase):
         )
 
         self.assertEqual(400, response.status_code)
-        self.assertIn(b"Email institucional invalido.", response.data)
+        self.assertIn("Informe um e-mail de um domínio institucional permitido.".encode(), response.data)
 
     def test_dashboard_exige_permissao(self):
         self._login("professor@ifrs.edu.br")

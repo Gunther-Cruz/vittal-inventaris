@@ -1,0 +1,9 @@
+{% extends "public/base.html" %}
+
+{% block public_content %}
+<header class="page-heading">
+  <h1>Chamados dos laboratórios</h1>
+  <p>Escolha o laboratório para indicar onde ocorreu o problema.</p>
+</header>
+<a class="primary-action" href="{{ url_for('public.public_laboratories') }}">Abrir chamado</a>
+{% endblock %}

@@ -1,6 +1,7 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
+from app.controllers.collection_controller import can_access_receipts
 from app.controllers.internal_work import work_message
 
 from app.domain.enums import OperationalStatus
@@ -29,8 +30,11 @@ def list_computer_cases():
         computer_cases = [asset] if asset else []
         disposed_ids = {asset.id} if asset and disposal_repository.find("COMPUTER_CASE", asset.id) else set()
 
+    locations, confirmed_summaries = inventory_service.get_computer_case_list_details(computer_cases)
     return render_template(
         "computer_cases/list.html",
+        locations=locations,
+        confirmed_summaries=confirmed_summaries,
         computer_cases=computer_cases,
         disposed_ids=disposed_ids,
         asset_tag=asset_tag,
@@ -80,6 +84,9 @@ def show_computer_case(computer_case_id: int):
         computer_case=computer_case,
         allocation_history=inventory_service.list_computer_case_allocations(computer_case),
         configuration_details=inventory_service.get_computer_case_configuration_details(computer_case),
+        has_pending_review=(
+            can_access_receipts(current_user) and inventory_service.has_pending_computer_case_review(computer_case)
+        ),
         disposal=AssetDisposalRepository().find('COMPUTER_CASE', computer_case.id),
         disposal_url=url_for('computer_cases.dispose_computer_case', computer_case_id=computer_case.id),
         can_dispose=can_manage_computer_cases(current_user) and current_user.ativo,

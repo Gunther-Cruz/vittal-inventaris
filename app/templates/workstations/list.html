@@ -16,10 +16,11 @@
 {% if workstations %}
   <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Lista de estações">
     <table class="internal-table">
-      <thead><tr><th scope="col">Estação</th><th scope="col">Posição</th><th scope="col">Situação</th>{% if can_manage_workstations %}<th scope="col">Ações</th>{% endif %}</tr></thead>
+      <thead><tr><th scope="col">Estação</th><th scope="col">Situação</th>
+        <th scope="col">Gabinete</th><th scope="col">Monitor</th><th scope="col">Posição no mapa</th>{% if can_manage_workstations %}<th scope="col">Ações</th>{% endif %}</tr></thead>
       <tbody>
         {% set positioned = workstations
-          | selectattr('map_position_x', 'in', range(1, 5))
+          | selectattr('map_position_x', 'in', range(1, columns + 1))
           | rejectattr('map_position_y', 'none')
           | selectattr('map_position_y', 'gt', 0)
           | sort(attribute='map_position_y,map_position_x') %}
@@ -31,8 +32,18 @@
                 <a href="{{ url_for('asset_allocations.show_workstation_assets', workstation_id=workstation.id) }}">{{ workstation.code }}</a>
               {% else %}{{ workstation.code }}{% endif %}
             </th>
+            <td><span class="internal-status">{{ 'Ativa' if workstation.active else 'Arquivada' }}</span></td>
+            <td>
+              {% if workstation.current_computer_case_id is none %}Sem gabinete vinculado
+              {% elif inventory_access.bindings %}{{ workstation.current_computer_case.asset_tag }}
+              {% else %}Gabinete vinculado{% endif %}
+            </td>
+            <td>
+              {% if workstation.current_monitor_id is none %}Sem monitor vinculado
+              {% elif inventory_access.bindings %}{{ workstation.current_monitor.asset_tag }}
+              {% else %}Monitor vinculado{% endif %}
+            </td>
             <td>{% if workstation in positioned %}Linha {{ workstation.map_position_y }}, coluna {{ workstation.map_position_x }}{% else %}Não definida{% endif %}</td>
-            <td>{{ 'Ativa' if workstation.active else 'Arquivada' }}</td>
             {% if can_manage_workstations %}
               <td>
                 <div class="internal-actions">

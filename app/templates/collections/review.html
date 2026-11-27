@@ -1,64 +1,81 @@
 {% extends "internal/work.html" %}
-{% from "internal/_work.html" import work_label, work_status %}
-{% macro value(item) %}
-{% if item is mapping %}<dl>{% for key, part in item.items() %}<dt>{{ key }}</dt><dd>{{ part }}</dd>{% endfor %}</dl>
-{% elif item is sequence and item is not string %}{% for part in item %}{{ value(part) }}{% endfor %}
-{% else %}{{ item if item is not none else 'Não observado' }}{% endif %}
-{% endmacro %}
+{% from "internal/_work.html" import work_status %}
+{% from "collections/_configuration_summary.html" import component_name, configuration_value %}
 {% block title %}Revisão da coleta {{ details.review.id }}{% endblock %}
 {% block content %}
 {% set row = details.review %}
-<div class="internal-heading"><h1>Revisão integral · Coleta {{ row.id }}</h1>{{ work_status(row.review_status.value) }}</div>
+{% set state = row.review_status.value %}
+{% set changed = row.different_components or [] %}
+{% set displayed_groups = (changed + details.unresolved) | unique | list %}
+<div class="internal-heading">
+  <div><h1>{{ 'Revisar alteração' if changed else 'Revisar evidência' }}</h1><p>Gabinete {{ details.case.asset_tag }} · Coleta {{ row.id }}</p></div>
+  {{ work_status(state) }}
+</div>
 <nav class="work-flow" aria-label="Contexto da revisão">
   <a href="{{ url_for('collections.show_receipt', collection_id=row.id) }}">Voltar à coleta</a>
-  <a href="{{ url_for('computer_cases.show_computer_case', computer_case_id=details.case.id) }}">Gabinete {{ details.case.asset_tag }}</a>
-  <a href="{{ url_for('collections.configuration_history', case_id=details.case.id) }}">Histórico de versões e decisões</a>
-  <a href="{{ url_for('collections.review_queue', case_id=details.case.id) }}">Revisões deste gabinete</a>
+  <a href="{{ url_for('computer_cases.show_computer_case', computer_case_id=details.case.id) }}">Ver gabinete</a>
+  <a href="{{ url_for('collections.configuration_history', case_id=details.case.id) }}">Histórico de configuração</a>
 </nav>
-{% if result %}<p class="{{ 'work-error' if result.status not in ['approved', 'rejected', 'already_decided'] else 'internal-panel' }}" role="{{ 'status' if result.status in ['approved', 'rejected', 'already_decided'] else 'alert' }}">{{ work_message(result.message) }}</p>{% endif %}
-<p>Gabinete {{ details.case.asset_tag }}; coletada {{ row.collected_at }}, recebida {{ row.received_at }}, proposta criada {{ row.review_created_at }}.</p>
-<p>Base fixa {{ details.base.id }} / versão {{ details.base.version_number }}; confirmado atual {{ details.current.id }} / versão {{ details.current.version_number }}. Versão da comparação original {{ row.association_context.versao_comparacao }}.</p>
-<p>Diferenças provadas originais: {{ row.different_components | join(', ') or 'Nenhuma; acompanhamento de serviço' }}.</p>
-<h2>Base e proposta por grupo</h2>
-<div class="internal-table-scroll" tabindex="0" role="region" aria-label="Comparação da proposta integral">
-<table class="internal-table work-table"><thead><tr><th scope="col">Grupo</th><th scope="col">Base da proposta</th><th scope="col">Proposta integral</th><th scope="col">Comparação</th></tr></thead><tbody>
-{% for group, item in details.comparison.controlled.items() %}<tr><th>{{ group }}</th><td>{{ value(item.before.get('value')) }}</td><td>{{ value(item.after.get('value')) }}</td><td>{{ item.status }} — {{ item.reason }}</td></tr>{% endfor %}</tbody></table>
-</div>
-<h2>Informação controlada relevante exibida</h2>
-<p>Coleta {{ details.case.latest_relevant_collection_id }}{% if details.relevant %}, {{ details.relevant.collected_at }}{% endif %}. Confira esta referência antes de consentir.</p>
-{% for group, state in details.relevant_controlled.items() %}<details class="internal-disclosure"><summary>{{ group }} — {{ state.availability }}</summary>{{ value(state.get('value')) }}</details>{% endfor %}
-{% if details.unresolved %}<p class="work-error">Comparação inconclusiva: {{ details.unresolved | join(', ') }}. Conferir não declara igualdade ou troca. A aprovação integral permanece bloqueada; não se aplica somente outra parte da proposta. Nova leitura demonstrável ou recusa com motivo continuam disponíveis.</p>{% endif %}
-{% if details.asset_disposed and row.review_status.value == 'PENDENTE' %}
-<p>Gabinete descartado. A proposta pendente está disponível para consulta histórica.</p>
-{% elif row.review_status.value == 'PENDENTE' %}
-<form class="work-form" method="post" action="{{ url_for('collections.check_review', collection_id=row.id) }}">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <input type="hidden" name="base_seen" value="{{ details.current.id }}"><input type="hidden" name="relevant_seen" value="{{ details.case.latest_relevant_collection_id }}">
-  <button class="internal-button">Confirmar conferência da base e da leitura</button>
-</form>
-{% if row.review_checked_at %}
-<p>Conferência registrada por {{ user_label(row.review_checked_by_id) }} em {{ row.review_checked_at }} para coleta relevante {{ row.reviewed_relevant_collection_id }}. A decisão revalida estas referências e exige sua própria conferência.</p>
-<form class="work-form" method="post" action="{{ url_for('collections.decide_review', collection_id=row.id) }}">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <input type="hidden" name="base_id" value="{{ row.reference_configuration_id }}"><input type="hidden" name="relevant_id" value="{{ row.reviewed_relevant_collection_id }}">
-  <input type="hidden" name="checked_by_id" value="{{ row.review_checked_by_id }}"><input type="hidden" name="checked_at" value="{{ row.review_checked_at.isoformat() }}">
-  <label>Motivo (obrigatório ao recusar) <textarea name="reason"></textarea></label>
-  <button type="submit" class="internal-button" name="action" value="APPROVE" {% if details.unresolved %}disabled{% endif %}>Aprovar integralmente</button>
-  <button type="submit" class="internal-button internal-danger" name="action" value="REJECT">Recusar integralmente com motivo</button>
-</form>{% endif %}
-{% else %}
-<p>Decisão: {{ user_label(row.review_decided_by_id) }} em {{ row.review_decided_at or '-' }}, motivo {{ row.review_reason or '-' }}; configuração resultante {{ row.resulting_configuration_id or '-' }}; ultrapassada em {{ row.review_superseded_at or '-' }}.</p>
-{% endif %}
-<h2>Evidências relacionadas</h2>
-{% for evidence in details.evidences %}
-  <p>Evidência {{ evidence.id }} ·
-    <a href="{{ url_for('service_orders.show_service_order', service_order_id=evidence.service_order_id, _anchor='atendimento-' ~ evidence.attendance_id) }}">OS {{ evidence.service_order_id }} / Atendimento {{ evidence.attendance_id }}</a> ·
-    base original {{ evidence.compared_configuration_id }}, versão de comparação {{ evidence.comparison_version }},
-    relacionada {{ evidence.related_components | join(', ') }}, detectada {{ evidence.detected_components | join(', ') or 'Nenhuma' }}.
-    Não é conclusão de OS.
-  </p>
-{% else %}
-  <p>Associação de serviço pode continuar pendente; a decisão controlada não presume execução.</p>
-{% endfor %}
-{% if row.observation_adjustments_on_decision %}<h2>Ajustes de detalhes na decisão</h2>{% for event in row.observation_adjustments_on_decision.eventos %}<p>{{ event.grupo }}: coleta {{ event.coleta_anterior_id or '-' }} → {{ event.coleta_nova_id }}, {{ event.aplicada_em }}</p>{% else %}<p>Nenhuma transição adicional de detalhes.</p>{% endfor %}{% endif %}
+{% if result %}<p class="{{ 'work-error' if result.status not in ['approved', 'rejected', 'already_decided', 'checked'] else 'internal-panel' }}" role="{{ 'status' if result.status in ['approved', 'rejected', 'already_decided', 'checked'] else 'alert' }}">{{ work_message(result.message) }}</p>{% endif %}
+<section class="internal-panel" aria-labelledby="review-result">
+  <h2 id="review-result">{{ 'O que mudou' if changed else 'Resultado da comparação' }}</h2>
+  {% if state == 'APROVADA' %}<p role="status">{{ 'Alteração aprovada. A ficha do gabinete foi atualizada.' if changed else 'Evidência aprovada.' }}</p>
+  {% elif state == 'RECUSADA' %}<p role="status">Coleta recusada. A configuração confirmada foi preservada.</p>
+  {% elif state == 'ULTRAPASSADA' %}<p>Uma configuração mais recente já foi confirmada. Esta proposta permanece no histórico.</p>{% endif %}
+  {% if displayed_groups %}
+    <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Alterações detectadas">
+      <table class="internal-table work-table"><thead><tr><th scope="col">Componente</th><th scope="col">Configuração de referência</th><th scope="col">Coleta observada</th></tr></thead>
+        <tbody>{% for group in displayed_groups %}{% set item = details.comparison.controlled[group] %}
+          <tr><th scope="row">{{ component_name(group) }}{% if group in details.unresolved %} · Inconclusiva{% endif %}</th><td>{{ configuration_value(group, item.before.get('value')) }}</td><td>{{ configuration_value(group, item.after.get('value')) }}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+  {% else %}
+    <p>A configuração permanece igual. A coleta pode servir como evidência de uma OS.</p>
+  {% endif %}
+  {% if details.evidences %}
+    <p>Ordens de serviço relacionadas:</p>
+    <ul>{% for evidence in details.evidences %}
+      <li><a href="{{ url_for('service_orders.show_service_order', service_order_id=evidence.service_order_id) }}">OS nº {{ evidence.service_order_id }}</a></li>
+    {% endfor %}</ul>
+  {% elif state == 'PENDENTE' and row.association_status and row.association_status.value == 'DEFINICAO_TECNICA' %}
+    <p><a href="{{ url_for('collections.show_receipt', collection_id=row.id, _anchor='processamento-coleta') }}">Conferir vínculo com a OS</a></p>
+  {% endif %}
+
+  {% if details.asset_disposed and state == 'PENDENTE' %}
+    <p>Gabinete descartado. A proposta está disponível para consulta histórica.</p>
+  {% elif state == 'PENDENTE' %}
+    {% if details.unresolved %}<p class="work-error">A comparação ficou inconclusiva. Obtenha uma nova leitura ou recuse com motivo.</p>{% endif %}
+    {% if details.relevant and details.relevant.id != row.id %}
+      <p>Informação mais recente: <a href="{{ url_for('collections.show_receipt', collection_id=details.relevant.id) }}">coleta {{ details.relevant.id }}</a>.</p>
+      <details class="internal-disclosure"><summary>Conferir dados da coleta mais recente</summary>
+        <dl>{% for group, item in details.relevant_controlled.items() %}<dt>{{ component_name(group) }}</dt><dd>{{ configuration_value(group, item.get('value')) }}</dd>{% endfor %}</dl>
+      </details>
+    {% endif %}
+    <p>{{ 'A aprovação aplica toda a proposta ao gabinete.' if changed else 'A aprovação registra a evidência para análise na OS.' }}</p>
+    <form class="work-form" method="post" action="{{ url_for('collections.confirm_review', collection_id=row.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="base_seen" value="{{ details.current.id }}">
+      <input type="hidden" name="relevant_seen" value="{{ details.case.latest_relevant_collection_id }}">
+      {% if not details.unresolved %}<button type="submit" class="internal-button" name="action" value="APPROVE">{{ 'Aprovar alteração' if changed else 'Aprovar evidência' }}</button>{% endif %}
+      <details class="internal-disclosure"{% if request.form.get('action') == 'REJECT' %} open{% endif %}>
+        <summary>Recusar</summary>
+        <label for="review-reason">Motivo da recusa</label>
+        <textarea id="review-reason" name="reason">{{ request.form.get('reason', '') }}</textarea>
+        <button type="submit" class="internal-button internal-danger" name="action" value="REJECT">Confirmar recusa</button>
+      </details>
+    </form>
+  {% endif %}
+</section>
+<details class="internal-section internal-disclosure">
+  <summary>Detalhes da revisão</summary>
+  <p>Coletada em {{ row.collected_at }} · recebida em {{ row.received_at }}.</p>
+  <p>Referência: versão {{ details.base.version_number }} · versão atual: {{ details.current.version_number }}.</p>
+  {% if row.review_decided_at %}<p>Decisão: {{ user_label(row.review_decided_by_id) }} · {{ row.review_decided_at }}.</p>{% endif %}
+  {% if row.review_reason %}<p>Motivo: {{ row.review_reason }}</p>{% endif %}
+  <dl>{% for group, item in details.comparison.controlled.items() %}<dt>{{ component_name(group) }}</dt><dd>{{ configuration_value(group, item.after.get('value')) }}</dd>{% endfor %}</dl>
+  {% if row.observation_adjustments_on_decision %}
+    {% for event in row.observation_adjustments_on_decision.eventos %}<p>{{ event.grupo }}: coleta {{ event.coleta_anterior_id or 'sem referência' }} → {{ event.coleta_nova_id }}.</p>{% endfor %}
+  {% endif %}
+</details>
 {% endblock %}

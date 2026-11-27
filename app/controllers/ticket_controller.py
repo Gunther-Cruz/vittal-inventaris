@@ -7,10 +7,11 @@ from app.domain.enums import TicketScope, TicketStatus
 from app.security.decorators import permissao_requerida
 from app.security.permissions import (
     can_assign_tickets,
-    can_resolve_tickets,
     can_change_ticket_status_manually,
-    can_view_tickets,
+    can_manage_service_orders,
+    can_resolve_tickets,
     can_view_service_orders,
+    can_view_tickets,
 )
 from app.services.service_order_service import ServiceOrderService
 from app.services.ticket_service import TicketService
@@ -59,8 +60,9 @@ def show_ticket(ticket_id: int):
         service_orders=ServiceOrderService().list_by_ticket(ticket) if can_view_service_orders(current_user) else [],
         can_resolve=can_resolve_tickets(current_user),
         statuses=TicketStatus,
-        can_assign=can_assign_tickets(current_user),
-        can_change_status=can_change_ticket_status_manually(current_user),
+        can_assign=can_assign_tickets(current_user) and current_user.ativo,
+        can_create_order=can_manage_service_orders(current_user),
+        can_change_status=can_change_ticket_status_manually(current_user) and current_user.ativo,
     )
 
 

@@ -1,15 +1,64 @@
 {% extends "internal/work.html" %}
 {% from "internal/_inventory.html" import breadcrumb %}
 {% from "internal/_work.html" import work_status, work_label %}
+{% from "collections/_configuration_summary.html" import component_name %}
 {% block title %}Coleta {{ receipt.id }} | VITTAL Inventaris{% endblock %}
 {% block content %}
 {{ breadcrumb([('Recebimentos', url_for('collections.list_receipts'))]) }}
 <div class="internal-heading">
   <div><h1>Coleta {{ receipt.id }}</h1><p>Patrimônio {{ receipt.asset_tag or 'não registrado' }}</p></div>
-  {{ work_status(receipt.processing_status.value) }}
+  {{ work_status(receipt.processing_status.value if receipt.is_valid else 'INVALIDA') }}
 </div>
-<section class="internal-panel" aria-labelledby="recibo">
-  <h2 id="recibo">Recibo</h2>
+{% set state = receipt.processing_status.value %}
+{% set waiting_comparison = receipt.computer_case_id and state in ['RECEBIDA', 'AGUARDANDO_CADASTRO'] %}
+{% set failed_comparison = waiting_comparison and (attempts | selectattr('result.value', 'equalto', 'FALHA_PROCESSAMENTO') | list) %}
+<section class="internal-panel" aria-labelledby="resultado-coleta">
+  <h2 id="resultado-coleta">Resultado da coleta</h2>
+  {% if not receipt.is_valid %}
+    <p>Corrija os campos indicados e envie uma nova coleta.</p>
+    {% if receipt.validation_errors %}{% with errors=receipt.validation_errors %}{% include 'collections/_errors.html' %}{% endwith %}{% endif %}
+  {% elif asset_disposed %}
+    <p>Gabinete descartado. A coleta está disponível para consulta histórica.</p>
+  {% elif state in ['BASE_CADASTRO', 'AGUARDANDO_CADASTRO'] and not waiting_comparison %}
+    <p>{{ 'A primeira coleta aguarda a confirmação do cadastro.' if state == 'BASE_CADASTRO' else 'Esta coleta será comparada após a confirmação do cadastro inicial.' }}</p>
+    <a class="internal-button" href="{{ url_for('registrations.show_request', request_id=receipt.registration_request_id) }}">{{ 'Confirmar cadastro' if state == 'BASE_CADASTRO' else 'Ver solicitação de cadastro' }}</a>
+  {% elif state == 'NAO_APLICADA_RECUSA' %}
+    <p>O cadastro inicial foi recusado. Esta coleta está guardada no histórico da solicitação.</p>
+    {% if receipt.registration_request_id %}<a href="{{ url_for('registrations.show_request', request_id=receipt.registration_request_id) }}">Ver solicitação de cadastro</a>{% endif %}
+  {% elif waiting_comparison %}
+    <p>{{ 'A coleta foi salva, mas a comparação falhou.' if failed_comparison else 'A coleta foi salva e ainda aguarda comparação.' }}</p>
+    {% if failed_comparison %}<p>{{ work_message(failed_comparison[0].errors[0].mensagem) if failed_comparison[0].errors else 'Veja as tentativas de recebimento para mais detalhes.' }}</p>{% endif %}
+    <form class="work-form" method="post" action="{{ url_for('collections.process_collection', collection_id=receipt.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="internal-button">{{ 'Tentar novamente' if failed_comparison else 'Comparar coleta' }}</button>
+    </form>
+  {% elif state == 'HISTORICA' %}
+    <p>Uma coleta mais recente já foi considerada. Esta leitura foi guardada no histórico.</p>
+  {% elif receipt.review_status %}
+    {% if receipt.different_components %}
+      <p><strong>Alterações detectadas:</strong> {% for group in receipt.different_components %}{{ component_name(group) }}{{ ', ' if not loop.last else '' }}{% endfor %}.</p>
+    {% else %}
+      <p>A coleta acompanha uma ordem de serviço.</p>
+    {% endif %}
+    <a class="internal-button" href="{{ url_for('collections.show_review', collection_id=receipt.id) }}">{{ 'Revisar alteração' if receipt.review_status.value == 'PENDENTE' and receipt.different_components else 'Revisar evidência' if receipt.review_status.value == 'PENDENTE' else 'Ver decisão' }}</a>
+  {% elif state == 'PROCESSADA' %}
+    <p>Coleta registrada no histórico. Nenhuma alteração aguarda aprovação.</p>
+  {% elif state == 'RECEBIDA' %}
+    <p>Ainda falta encaminhar a coleta ao cadastro ou ao gabinete.</p>
+    <form class="work-flow" method="post" action="{{ url_for('registrations.route_collection', collection_id=receipt.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="internal-button">Tentar encaminhar</button>
+    </form>
+  {% endif %}
+  {% set observations = (receipt.automatic_application.eventos | selectattr('coleta_anterior_id') | list) if receipt.automatic_application else [] %}
+  {% if observations %}<p>Há observações atualizadas nesta coleta. Consulte <strong>Detalhes técnicos e vínculos</strong>.</p>{% endif %}
+  <nav class="work-flow" aria-label="Contexto da coleta">
+    {% if receipt.computer_case_id %}<a href="{{ url_for('computer_cases.show_computer_case', computer_case_id=receipt.computer_case_id) }}">Ficha do gabinete</a>{% endif %}
+    {% if processing %}{% for evidence in processing.evidences %}<a href="{{ url_for('service_orders.show_service_order', service_order_id=evidence.service_order_id) }}">OS nº {{ evidence.service_order_id }}</a>{% endfor %}{% endif %}
+  </nav>
+</section>
+<details class="internal-section internal-disclosure">
+  <summary>Dados do recebimento</summary>
   <dl class="internal-facts">
     <div><dt>Execução</dt><dd>{{ receipt.external_collection_id }}</dd></div>
     <div><dt>Validação do arquivo</dt><dd>{{ 'Válida' if receipt.is_valid else 'Inválida' }}</dd></div>
@@ -18,27 +67,14 @@
     <div><dt>Origem</dt><dd>{{ receipt.origin.value if receipt.origin else '—' }}</dd></div>
     <div><dt>Perfil de coleta</dt><dd>{{ receipt.profile.value if receipt.profile else '—' }}</dd></div>
   </dl>
-  {% if asset_disposed %}<p>Gabinete descartado. A coleta está disponível para consulta histórica.</p>{% endif %}
-  {% if receipt.validation_errors %}
-    <p>Corrija os campos indicados na origem e gere uma nova coleta.</p>
-    {% with errors=receipt.validation_errors %}{% include 'collections/_errors.html' %}{% endwith %}
-  {% endif %}
-  {% if receipt.registration_request_id or receipt.computer_case_id or receipt.review_status %}
-    <nav class="work-flow" aria-label="Contexto da coleta">
-      {% if receipt.registration_request_id %}<a href="{{ url_for('registrations.show_request', request_id=receipt.registration_request_id) }}">Solicitação de cadastro</a>{% endif %}
-      {% if receipt.computer_case_id %}<a href="{{ url_for('computer_cases.show_computer_case', computer_case_id=receipt.computer_case_id) }}">Ficha do gabinete</a>{% endif %}
-      {% if receipt.review_status %}<a href="{{ url_for('collections.show_review', collection_id=receipt.id) }}">Revisão integral · {{ work_label(receipt.review_status.value) }}</a>{% endif %}
-    </nav>
-  {% endif %}
-  {% if not receipt.registration_request_id and receipt.is_valid and not receipt.computer_case_id and not asset_disposed %}
-    <form class="work-flow" method="post" action="{{ url_for('registrations.route_collection', collection_id=receipt.id) }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="internal-button">Encaminhar ou retomar cadastro</button>
-    </form>
-  {% endif %}
-</section>
+</details>
 
-{% include 'collections/_processing.html' %}
+{% if receipt.is_valid and processing and (receipt.association_context or receipt.automatic_application) %}
+  <details class="internal-section internal-disclosure"{% if receipt.association_status and receipt.association_status.value == 'DEFINICAO_TECNICA' and not asset_disposed %} open{% endif %}>
+    <summary>{{ 'Definir vínculo com OS' if receipt.association_status and receipt.association_status.value == 'DEFINICAO_TECNICA' and not asset_disposed else 'Detalhes técnicos e vínculos' }}</summary>
+    {% include 'collections/_processing.html' %}
+  </details>
+{% endif %}
 
 <details class="internal-section internal-disclosure" id="tentativas-coleta"{% if request.args.get('attempt_page') %} open{% endif %}>
   <summary>Tentativas de recebimento{% if processing %} · Página {{ processing.attempt_page }}{% endif %}</summary>

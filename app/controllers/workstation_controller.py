@@ -5,7 +5,11 @@ from app.controllers.internal_work import work_message
 
 from app.controllers.form_flags import read_explicit_flag
 from app.security.decorators import permissao_requerida
-from app.security.permissions import can_manage_workstations, can_view_workstations
+from app.security.permissions import (
+    can_manage_workstations,
+    can_view_asset_allocations,
+    can_view_workstations,
+)
 from app.services.allocation_errors import WorkstationOccupiedError
 from app.services.inventory_service import InventoryService
 
@@ -101,7 +105,10 @@ def _render_workstation_list(inventory_service: InventoryService, laboratory):
     return render_template(
         "workstations/list.html",
         laboratory=laboratory,
-        workstations=inventory_service.list_workstations_by_laboratory(laboratory),
+        workstations=inventory_service.list_workstations_by_laboratory(
+            laboratory, include_bindings=can_view_asset_allocations(current_user),
+        ),
+        columns=inventory_service.WORKSTATION_MAP_COLUMNS,
         can_manage_workstations=can_manage_workstations(current_user),
     )
 

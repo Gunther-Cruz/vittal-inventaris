@@ -7,6 +7,7 @@
   <h1>Usuários</h1>
   <a class="internal-button" href="{{ url_for('usuarios.novo_usuario') }}">Novo usuário</a>
 </div>
+<p><a href="{{ url_for('access_requests.queue') }}">Solicitações de acesso{% if pending_access_requests %} ({{ pending_access_requests }} pendentes){% endif %}</a></p>
 
 <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Usuários">
 <table class="internal-table work-table">

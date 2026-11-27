@@ -27,6 +27,7 @@ a {
 }
 
 a:focus-visible,
+button:focus-visible,
 summary:focus-visible,
 #conteudo:focus-visible {
   outline: 3px solid var(--public-green);
@@ -184,51 +185,14 @@ summary:focus-visible,
   text-decoration: underline;
 }
 
-.station-heading h2,
-.station-row h3 {
-  margin: 0;
-}
+.station-heading h2 { margin: 0; }
 
-.station-hint {
-  margin: 0.25rem 0 1rem;
-}
+.station-hint { margin: 0.25rem 0 1rem; }
 
 .station-map,
-.station-row,
-.station-pairs,
-.station-pair,
-.station-list {
-  display: grid;
-}
+.station-list { display: grid; }
 
-.station-map {
-  gap: 1rem;
-}
-
-.station-row {
-  gap: 0.5rem;
-  padding: clamp(0.5rem, 2vw, 1rem);
-  border: 1px solid var(--public-line);
-  border-radius: 0.75rem;
-  background: #fff;
-}
-
-.station-row h3 {
-  font-size: 1rem;
-}
-
-.station-pairs {
-  gap: 0.75rem;
-}
-
-.station-pair {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 0.5rem;
-  padding: 0.375rem;
-  border-radius: 0.5rem;
-  background: var(--public-tint);
-}
+.station-map { gap: 1rem; }
 
 .station-options,
 .station-empty {
@@ -298,8 +262,13 @@ summary:focus-visible,
   background: #fff;
 }
 
-@media (min-width: 48rem) {
-  .station-pairs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.public-nav-button {
+  min-height: 44px;
+  padding-inline: 0.5rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }

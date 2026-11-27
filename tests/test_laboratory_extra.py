@@ -119,7 +119,7 @@ class LaboratoryExtraQaTestCase(unittest.TestCase):
         self._login("tecnico.qa@ifrs.edu.br")
 
         internal_response = self.client.get("/laboratories")
-        public_response = self.client.get("/")
+        public_response = self.client.get("/public/laboratories")
 
         self.assertEqual(200, internal_response.status_code)
         self.assertIn(b"QA-INACTIVE", internal_response.data)

@@ -1,0 +1,25 @@
+{
+  "date": "2026-11-26",
+  "originals_preserved": {
+    "docs\\Diagramas Atualizados\\Remodelagem-6.7-2026-11-13\\fontes\\DER_07_Localizacao.puml": "fdf2f4bc08b8c02ffe8d6aee499fb257f313341d81530c43d0ab90e83c838c9b",
+    "docs\\Diagramas Atualizados\\Remodelagem-6.7-2026-11-13\\imagens\\DER_07_Localizacao.png": "f2ecde7a91d9b9182b51b1587d29cb2f8bf931747a7bf8869da1fffac325eaf5",
+    "docs\\Diagramas Atualizados\\Remodelagem-6.7-2026-11-13\\imagens\\DER_07_Localizacao.svg": "2b6f84d1fc9b1f9c99729756b8258cbf757daf3226cc45d79388b1c13fd6f8a8",
+    "docs\\Diagramas Atualizados\\Estrutural\\VITTAL_Estrutural.svg": "fce526c411533fb6765dd5eb17911139401edca7b1c3c3b841e5812ed3667a9e",
+    "docs\\Diagramas Atualizados\\Estrutural\\VITTAL_Estrutural.png": "cd9ddef1c6a0f016e70fcb5eefcf8841088d3d8bd185ec80c0dd6cb1f55150e9"
+  },
+  "exports": {
+    "fontes\\DER_07_Localizacao_20261126.puml": "7407ad9c563fdcbbea07a7709789c52c1190cbc8c0a17a21889cf3d4f61cecca",
+    "fontes\\DER_08_Integridade_Evidencia_A4_20261126.html": "9a3ed44f3223cae4b6d9d8ed59af1f6bda9090c5cca76b6d7313862b79176909",
+    "fontes\\DER_08_Integridade_Evidencia_A4_20261126.svg": "c3aa54c5437d640bd918478b9dcd522bf16dbfec3d531b106db99ffaf568ba41",
+    "fontes\\VITTAL_Estrutural_20261126.html": "d404ecf41cf57be361ef3d4d0c8f81db3f1ec2c54f47a992944fe98a761b5ae1",
+    "fontes\\VITTAL_Estrutural_20261126.svg": "9e39369362bc03c2c6e15047dc4781a785db6f74e50397f223a81a88bacec4c1",
+    "imagens\\DER_07_Localizacao_20261126.png": "12cb56c90c6f71d4b089934988e4c3aee907eaef21c8ff8c9a1a97882f1f2537",
+    "imagens\\DER_07_Localizacao_20261126.svg": "2ac9f3d05d9cd8f6a936373fd354f3c00c4da43898bdb419af3aa2a4678d3a2f",
+    "imagens\\DER_08_Integridade_Evidencia_A4_20261126.png": "26ab07c14237bbff79d8a073dd5f174e4afa4e6f6eaf8a1c1768d1e2293351c1",
+    "imagens\\DER_08_Integridade_Evidencia_A4_20261126.svg": "c3aa54c5437d640bd918478b9dcd522bf16dbfec3d531b106db99ffaf568ba41",
+    "imagens\\VITTAL_Estrutural_20261126.png": "3a11e6244604b12775c67776089a63cef00b3f9faa0c53fcdad9b3ef98c15055",
+    "imagens\\VITTAL_Estrutural_20261126.svg": "9e39369362bc03c2c6e15047dc4781a785db6f74e50397f223a81a88bacec4c1",
+    "README.md": "a709fd973fd21a1d692f4cc70cd4861ac5d3db9f269e5364ef9d09a921822773"
+  },
+  "originals_preserved_verified": true
+}

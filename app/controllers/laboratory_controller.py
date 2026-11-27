@@ -5,7 +5,11 @@ from app.controllers.internal_work import work_message
 
 from app.controllers.form_flags import read_explicit_flag
 from app.security.decorators import permissao_requerida
-from app.security.permissions import can_manage_laboratories, can_view_laboratories
+from app.security.permissions import (
+    can_manage_laboratories,
+    can_view_asset_allocations,
+    can_view_laboratories,
+)
 from app.services.inventory_service import InventoryService
 
 laboratories_bp = Blueprint("laboratories", __name__, url_prefix="/laboratories")
@@ -90,13 +94,17 @@ def update_laboratory_status(laboratory_id: int):
 @laboratories_bp.get("/<int:laboratory_id>/map")
 @permissao_requerida(can_view_laboratories)
 def internal_laboratory_map(laboratory_id: int):
-    """Internal map placeholder that will receive workstation details later."""
+    """Show workstation positions and actions within the viewer’s permissions."""
     inventory_service = InventoryService()
     laboratory = _get_laboratory_or_404(inventory_service, laboratory_id)
     return render_template(
         "laboratories/map.html",
         laboratory=laboratory,
-        workstations=inventory_service.list_workstations_by_laboratory(laboratory),
+        workstations=inventory_service.list_workstations_by_laboratory(
+            laboratory, include_bindings=can_view_asset_allocations(current_user),
+        ),
+        columns=inventory_service.WORKSTATION_MAP_COLUMNS,
+        reported_station_ids=inventory_service.list_workstation_ids_with_open_problems(laboratory),
         can_manage_laboratories=can_manage_laboratories(current_user),
     )
 

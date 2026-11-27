@@ -1,13 +1,14 @@
 from __future__ import annotations
 
-import re
 import secrets
 import string
 from collections.abc import Mapping
 from datetime import datetime, timezone
+from flask import current_app
 from sqlalchemy import inspect
 
-from app.domain.field_limits import EMAIL_MAX, REQUESTER_NAME_MAX
+from app.domain.field_limits import REQUESTER_NAME_MAX
+from app.domain.institutional_email import normalize_email
 from app.domain.enums import PerfilUsuario, TicketHistoryEvent, TicketScope, TicketStatus
 from app.domain.models import ComputerCase, Laboratory, Monitor, Ticket, TicketHistory, Usuario, Workstation
 from app.extensions import db
@@ -22,7 +23,6 @@ from app.services.asset_disposal_service import AssetDisposalService
 from app.services.service_authorization import require_actor
 from app.transactions import atomic_service_operation
 
-EMAIL_INSTITUCIONAL_RE = re.compile(r"^[A-Z0-9._%+-]+@ifrs\.edu\.br$", re.IGNORECASE)
 PROTOCOL_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
@@ -370,11 +370,7 @@ class TicketService:
 
     @staticmethod
     def _normalize_institutional_email(value: object) -> str:
-        email = str(value).strip().lower()
-        if len(email) > EMAIL_MAX or not EMAIL_INSTITUCIONAL_RE.match(email):
-            raise ValueError("Invalid institutional email.")
-
-        return email
+        return normalize_email(value, current_app.config["PUBLIC_TICKET_EMAIL_DOMAINS"])
 
     @staticmethod
     def _normalize_scope(value: object) -> TicketScope:

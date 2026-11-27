@@ -1,16 +1,16 @@
-import re
 from collections.abc import Mapping
+from flask import current_app
+from sqlalchemy.exc import IntegrityError
 
 from app.domain.enums import PerfilUsuario
 from app.domain.field_limits import EMAIL_MAX, USER_NAME_MAX
+from app.domain.institutional_email import LEGACY_ACCOUNT_DOMAIN, normalize_email
 from app.domain.models import Usuario
+from app.repositories.access_request_repository import is_email_uniqueness_conflict
 from app.repositories.usuario_repository import UsuarioRepository
 from app.security.permissions import garantir_pode_criar_usuario, perfis_criaveis_por
 from app.services.auth_service import AuthService
 from app.services.service_authorization import require_actor
-
-
-EMAIL_INSTITUCIONAL_RE = re.compile(r"^[A-Z0-9._%+-]+@ifrs\.edu\.br$", re.IGNORECASE)
 
 
 class UsuarioService:
@@ -52,10 +52,17 @@ class UsuarioService:
 
     def _criar_usuario(self, dados: Mapping[str, object], perfil: PerfilUsuario) -> Usuario:
         usuario = self._construir_usuario(dados, perfil)
+        duplicate_email_message = "Ja existe usuario cadastrado com este email."
         if self.usuario_repository.buscar_por_email(usuario.email) is not None:
-            raise ValueError("Ja existe usuario cadastrado com este email.")
+            raise ValueError(duplicate_email_message)
 
-        return self.usuario_repository.salvar(usuario)
+        try:
+            return self.usuario_repository.salvar(usuario)
+        except IntegrityError as error:
+            # The repository has rolled back the failed commit.
+            if is_email_uniqueness_conflict(error, "usuario", "ix_usuario_email"):
+                raise ValueError(duplicate_email_message) from None
+            raise
 
     def atualizar_usuario(self, usuario: Usuario, dados: Mapping[str, object], ator: Usuario | None = None) -> Usuario:
         """Atualiza dados administrativos sem alterar senha ou autenticacao."""
@@ -169,10 +176,11 @@ class UsuarioService:
         email_normalizado = email.strip().lower()
         if len(email_normalizado) > EMAIL_MAX:
             raise ValueError(f"E-mail: no máximo {EMAIL_MAX} caracteres (informado: {len(email_normalizado)}).")
-        if not EMAIL_INSTITUCIONAL_RE.match(email_normalizado):
-            raise ValueError("Email institucional invalido.")
-
-        return email_normalizado
+        domains = current_app.config["ACCESS_REQUEST_EMAIL_DOMAINS"] | {LEGACY_ACCOUNT_DOMAIN}
+        try:
+            return normalize_email(email, domains)
+        except ValueError:
+            raise ValueError("Email institucional invalido.") from None
 
     @staticmethod
     def _normalizar_perfil(perfil: PerfilUsuario | str) -> PerfilUsuario:

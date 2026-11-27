@@ -1,0 +1,24 @@
+  <details class="internal-disclosure">
+    <summary>Alterar situação de trabalho</summary>
+    <form class="work-form" method="post" action="{{ url_for('service_orders.change_service_order_status', service_order_id=service_order.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Situação
+        <select name="status">
+          <option value="EM_EXECUCAO">Em execução</option>
+          <option value="AGUARDANDO_MANUTENCAO">Aguardando manutenção</option>
+        </select>
+      </label>
+      <label>Motivo <input name="reason" required></label>
+      <button class="internal-button">Registrar situação</button>
+    </form>
+  </details>
+  <p><a href="{{ url_for('service_orders.edit_service_order', service_order_id=service_order.id) }}">Editar diagnóstico, serviço e observações</a></p>
+  <details class="internal-disclosure">
+    <summary>Cancelar ordem de serviço</summary>
+    <form class="work-form" method="post" action="{{ url_for('service_orders.cancel_service_order', service_order_id=service_order.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="cancel_reason">Motivo do cancelamento</label>
+      <input id="cancel_reason" name="reason" required>
+      <button class="internal-button internal-danger">Confirmar cancelamento</button>
+    </form>
+  </details>

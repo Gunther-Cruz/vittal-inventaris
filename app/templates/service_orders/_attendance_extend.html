@@ -1,0 +1,7 @@
+<form class="work-form" method="post" action="{{ url_for('service_orders.change_attendance', service_order_id=service_order.id, attendance_id=row.id, operation='extend') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% set saved_plan = workflow_form if failed_step == 'actions' else none %}
+  <fieldset><legend>Ações a acrescentar</legend>{% with planning_form=saved_plan %}{% include 'service_orders/_planned_pairs.html' %}{% endwith %}</fieldset>
+  <label>Motivo <input name="reason" value="{{ saved_plan.get('reason', '') if saved_plan else '' }}" required></label>
+  <button class="internal-button" type="submit">Salvar e continuar</button>
+</form>

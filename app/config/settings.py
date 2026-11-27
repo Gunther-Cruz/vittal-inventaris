@@ -10,6 +10,9 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
 from app.config.google_oidc import valid_callback_uri, valid_hosted_domain
+from app.domain.institutional_email import (
+    DEFAULT_ACCESS_REQUEST_DOMAINS, DEFAULT_PUBLIC_TICKET_DOMAINS, valid_email_domain,
+)
 
 
 PROJECT_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -146,8 +149,23 @@ def get_config(
         raise ConfigurationError(f"{name} must use the configured PostgreSQL or SQLite driver.")
     config.DATABASE_URL = database_url
     config.SQLALCHEMY_DATABASE_URI = database_url
+    config.ACCESS_REQUEST_EMAIL_DOMAINS = read_email_domains(
+        values, "ACCESS_REQUEST_EMAIL_DOMAINS", DEFAULT_ACCESS_REQUEST_DOMAINS,
+    )
+    config.PUBLIC_TICKET_EMAIL_DOMAINS = read_email_domains(
+        values, "PUBLIC_TICKET_EMAIL_DOMAINS", DEFAULT_PUBLIC_TICKET_DOMAINS,
+    )
     configure_google_oidc(config, values)
     return config
+
+
+def read_email_domains(values: Mapping[str, str], name: str, default: frozenset[str]) -> frozenset[str]:
+    if name not in values:
+        return default
+    domains = frozenset(domain.strip().lower() for domain in values[name].split(","))
+    if not all(valid_email_domain(domain) for domain in domains):
+        raise ConfigurationError(f"{name} must be a comma-separated list of exact domains.")
+    return domains
 
 
 def configure_google_oidc(config: Config, values: Mapping[str, str]) -> None:

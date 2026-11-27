@@ -1,5 +1,7 @@
 from flask import Flask
 
+from app.controllers.access_request_controller import access_requests_bp
+
 from app.controllers.asset_allocation_controller import asset_allocations_bp
 from app.controllers.auth_controller import auth_bp
 from app.controllers.computer_case_controller import computer_cases_bp
@@ -31,6 +33,7 @@ def register_controllers(app: Flask) -> None:
     app.register_blueprint(public_bp)
     app.register_blueprint(asset_allocations_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(access_requests_bp)
     app.register_blueprint(computer_cases_bp)
     app.register_blueprint(collections_bp)
     app.register_blueprint(registrations_bp)

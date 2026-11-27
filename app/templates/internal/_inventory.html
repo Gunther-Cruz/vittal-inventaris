@@ -1,3 +1,16 @@
+{% macro local_timestamp(instant) -%}
+  {% if instant %}
+    <time datetime="{{ instant.isoformat() }}">{{ (instant | local_time).strftime('%d/%m/%Y %H:%M') }} (Brasília)</time>
+  {% else %}Não informado{% endif %}
+{%- endmacro %}
+
+{% macro capacity_gib(value) -%}
+  {% if value is number and value is not boolean and value > 0 %}
+    {% set rounded = ('%.2f' | format(value / 1073741824)).rstrip('0').rstrip('.') %}
+    {{ ('< 0,01' if rounded == '0' else rounded.replace('.', ',')) }} GiB
+  {% else %}Não informada{% endif %}
+{%- endmacro %}
+
 {% macro asset_status(value) -%}
   {{ {
     'EM_FUNCIONAMENTO': 'Em funcionamento',
@@ -36,8 +49,8 @@
                 {% endif %}
               </th>
               <td>{{ allocation.technician.nome }}</td>
-              <td>{{ allocation.start_at }}</td>
-              <td>{{ allocation.end_at or 'Em aberto' }}</td>
+              <td>{{ local_timestamp(allocation.start_at) }}</td>
+              <td>{% if allocation.end_at %}{{ local_timestamp(allocation.end_at) }}{% else %}Em aberto{% endif %}</td>
               <td>{{ allocation.movement_reason or '—' }}</td>
               <td>{{ allocation.notes or '—' }}</td>
               {% if allocation.legacy_closure %}

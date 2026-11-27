@@ -1,0 +1,55 @@
+{% extends "public/form_base.html" %}
+{% block title %}Solicitar acesso | VITTAL Inventaris{% endblock %}
+{% block public_content %}
+<header class="page-heading">
+  <h1>Solicitar acesso</h1>
+  {% if not code %}
+  <p>Professores e técnicos podem solicitar uma conta. Aguarde a análise da coordenação antes de entrar.</p>
+  {% endif %}
+</header>
+{% if code %}
+<section class="public-panel" aria-labelledby="access-code-heading">
+  <h2 id="access-code-heading">Código desta tentativa</h2>
+  <p><code>{{ code }}</code></p>
+  <p>Guarde o código da primeira solicitação. Quando a coordenação entrar em contato por um canal institucional conhecido, informe esse código.</p>
+  <p>Se você já tem uma conta, entre com seu e-mail e senha.</p>
+</section>
+{% else %}
+{% if error %}<p class="public-field-error" role="alert">{{ error }}</p>{% endif %}
+<form class="public-form public-panel" method="post" action="{{ url_for('access_requests.request_access') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="public-field">
+    <label for="request-name">Nome completo</label>
+    <input id="request-name" name="nome" autocomplete="name" maxlength="120" value="{{ details.get('nome', '') }}" required>
+  </div>
+  <div class="public-field">
+    <label for="request-email">E-mail institucional</label>
+    <p id="request-email-hint" class="public-field-hint">Domínios aceitos: {{ domains | join(', ') }}.</p>
+    <input id="request-email" name="email" type="email" autocomplete="email" maxlength="255"
+           value="{{ details.get('email', '') }}" aria-describedby="request-email-hint" required>
+  </div>
+  <div class="public-field">
+    <label for="request-role">Perfil solicitado</label>
+    <select id="request-role" name="perfil" required>
+      <option value="">Selecione um perfil</option>
+      {% for role in roles %}
+        <option value="{{ role.value }}"{% if details.get('perfil') == role.value %} selected{% endif %}>{{ 'Professor' if role.value == 'PROFESSOR' else 'Técnico' }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="public-field">
+    <label for="request-password">Senha para o Inventaris</label>
+    <p class="public-field-hint" id="request-password-hint">Use de 8 a 128 caracteres.</p>
+    <input id="request-password" name="senha" type="password" autocomplete="new-password" minlength="8" maxlength="128"
+           aria-describedby="request-password-hint" required>
+  </div>
+  <div class="public-field">
+    <label for="confirm-password">Confirme a senha</label>
+    <input id="confirm-password" name="confirmacao_senha" type="password" autocomplete="new-password"
+           minlength="8" maxlength="128" required>
+  </div>
+  <button class="primary-action" type="submit">Enviar solicitação</button>
+</form>
+{% endif %}
+<p><a href="{{ url_for('auth.login') }}">Voltar ao login</a></p>
+{% endblock %}

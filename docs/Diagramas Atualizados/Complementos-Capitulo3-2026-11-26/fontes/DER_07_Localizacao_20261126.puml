@@ -1,0 +1,91 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 20
+skinparam ArrowColor #555555
+skinparam nodesep 42
+skinparam ranksep 62
+skinparam padding 6
+hide circle
+title DER — localização e movimentações
+left to right direction
+skinparam linetype polyline
+entity "laboratorio" as laboratorio <<existente>> #FFFFFF {
+  id_laboratorio : INT [NN] <<PK>>
+  codigo_laboratorio : VARCHAR(80) [NN]
+  nome_laboratorio : VARCHAR(160) [NN]
+  pavilhao : VARCHAR(80) [NN]
+  ativo : BOOLEAN [NN]
+  observacao : TEXT [?]
+}
+entity "estacao_trabalho" as estacao_trabalho <<existente>> #FFFFFF {
+  id_estacao : INT [NN] <<PK>>
+  id_laboratorio : INT [NN] <<FK>>
+  codigo_estacao : VARCHAR(80) [NN]
+  posicao_mapa_x : INT [?]
+  posicao_mapa_y : INT [?]
+  id_gabinete_atual : INT [?] <<FK>>
+  id_monitor_atual : INT [?] <<FK>>
+  ativa : BOOLEAN [NN]
+  observacao : TEXT [?]
+}
+entity "gabinete" as gabinete <<identificação; recorte>> #F0F0F0 {
+  id_gabinete : INT [NN] <<PK>>
+  num_patrimonio : VARCHAR(80) [NN]
+  --
+  Demais atributos: recorte de configuração
+}
+entity "monitor" as monitor <<existente>> #FFFFFF {
+  id_monitor : INT [NN] <<PK>>
+  num_patrimonio : VARCHAR(80) [NN]
+  numero_serie : VARCHAR(120) [?]
+  fabricante : VARCHAR(120) [NN]
+  modelo : VARCHAR(120) [NN]
+  situacao_operacional : VARCHAR(40) [NN]
+  observacao : TEXT [?]
+  polegadas : NUMERIC(5,2) [?]
+  tipo_conexao : VARCHAR(40) [?]
+}
+entity "alocacao_gabinete_estacao" as alocacao_gabinete_estacao <<existente>> #FFFFFF {
+  id_alocacao_gabinete : INT [NN] <<PK>>
+  id_gabinete : INT [NN] <<FK>>
+  id_estacao : INT [NN] <<FK>>
+  id_tecnico_responsavel : INT [NN] <<FK>>
+  data_inicio : TIMESTAMPTZ [NN]
+  data_fim : TIMESTAMPTZ [?]
+  motivo_movimentacao : VARCHAR(255) [?]
+  observacao : TEXT [?]
+}
+entity "alocacao_monitor_estacao" as alocacao_monitor_estacao <<existente>> #FFFFFF {
+  id_alocacao_monitor : INT [NN] <<PK>>
+  id_monitor : INT [NN] <<FK>>
+  id_estacao : INT [NN] <<FK>>
+  id_tecnico_responsavel : INT [NN] <<FK>>
+  data_inicio : TIMESTAMPTZ [NN]
+  data_fim : TIMESTAMPTZ [?]
+  motivo_movimentacao : VARCHAR(255) [?]
+  observacao : TEXT [?]
+}
+laboratorio "1" <-- "0..*" estacao_trabalho : id_laboratorio
+monitor "0..1" <-- "0..1" estacao_trabalho : id_monitor_atual
+gabinete "0..1" <-- "0..1" estacao_trabalho : id_gabinete_atual
+gabinete "1" <-- "0..*" alocacao_gabinete_estacao : id_gabinete
+estacao_trabalho "1" <-- "0..*" alocacao_gabinete_estacao : id_estacao
+monitor "1" <-- "0..*" alocacao_monitor_estacao : id_monitor
+estacao_trabalho "1" <-- "0..*" alocacao_monitor_estacao : id_estacao
+legend bottom left
+Base de desenho 6.7; correção das relações do gabinete. Não é inspeção do banco instalado.
+A entidade gabinete apresenta apenas identificação; demais atributos foram omitidos neste recorte.
+Cinza: estrutura existente a adaptar. Azul: ORM parcial presente; fluxo previsto.
+Laranja: tabela prevista. Branco: estrutura existente reaproveitada.
+PK/FK = chaves; ? = SQL NULL permitido; NN = NOT NULL.
+FKs compostas e condições de estado: ver matriz de relações e recorte de integridade.
+JSONB guarda composição/fatos; elementos JSONB não têm FK declarativa.
+Cada linha representa um papel de FK; cardinalidade por papel, não total da tabela.
+endlegend
+
+footer VITTAL Inventaris | base 6.7 de 13/11/2026 | complemento editorial 26/11/2026
+@enduml

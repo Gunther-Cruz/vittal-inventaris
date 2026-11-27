@@ -9,8 +9,11 @@
   <section class="internal-panel" aria-labelledby="titulo-{{ key }}">
     <h2 id="titulo-{{ key }}">{{ label }}</h2>
     {% if asset %}
-      <p><a class="asset-code" href="{{ url_for(detail_endpoint, **{field: asset.id}) }}">{{ asset.asset_tag }}</a> · {{ asset.manufacturer }} {{ asset.model }}</p>
-      <p><span class="internal-status">{{ asset_status(asset.operational_status.value) }}</span> · Vinculado à estação</p>
+      <dl class="internal-facts">
+        <div><dt>Patrimônio</dt><dd><a class="asset-code" href="{{ url_for(detail_endpoint, **{field: asset.id}) }}">{{ asset.asset_tag }}</a></dd></div>
+        <div><dt>Situação</dt><dd><span class="internal-status">{{ asset_status(asset.operational_status.value) }}</span></dd></div>
+        <div><dt>Equipamento</dt><dd>{{ asset.manufacturer }} {{ asset.model }}</dd></div>
+      </dl>
     {% else %}
       <p>Nenhum {{ label | lower }} vinculado.</p>
     {% endif %}
@@ -70,7 +73,7 @@
 <div class="internal-heading">
   <div>
     <h1>Estação {{ workstation.code }}</h1>
-    <p>{{ workstation.laboratory.name }} · {{ 'Ativa' if workstation.active else 'Arquivada' }}{% if not workstation.laboratory.active %} · Laboratório inativo{% endif %}
+    <p>{{ workstation.laboratory.code }} · {{ workstation.laboratory.name }} · {{ 'Ativa' if workstation.active else 'Arquivada' }}{% if not workstation.laboratory.active %} · Laboratório inativo{% endif %}
       {% if workstation.map_position_x is not none and workstation.map_position_y is not none %}
         · Linha {{ workstation.map_position_y }}, coluna {{ workstation.map_position_x }}
       {% endif %}

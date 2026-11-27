@@ -1,0 +1,30 @@
+{% macro map_row(row, columns) %}
+  <section class="workstation-map-row" aria-labelledby="linha-{{ row }}">
+    <h3 id="linha-{{ row }}">Linha {{ row }}</h3>
+    <div class="workstation-map-pairs">
+      {% for first_column in range(1, columns + 1, 2) %}
+        <div class="workstation-map-pair">
+          {% for column in range(first_column, first_column + 2) %}
+            {{ caller(column) }}
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+{% endmacro %}
+
+{% macro map_badges(has_case, has_problem, archived=false) %}
+  <span class="workstation-map-badges">
+    <span class="workstation-map-badge {{ 'workstation-map-badge--occupied' if has_case else 'workstation-map-badge--vacant' }}">{{ 'Com gabinete' if has_case else 'Sem gabinete' }}</span>
+    {% if has_problem %}<span class="workstation-map-badge workstation-map-badge--reported">Problema informado</span>{% endif %}
+    {% if archived %}<span class="workstation-map-archived">Arquivada</span>{% endif %}
+  </span>
+{% endmacro %}
+
+{% macro map_legend() %}
+  <ul class="workstation-map-legend" aria-label="Legenda do mapa" role="list">
+    <li><span class="workstation-map-badge workstation-map-badge--occupied">Com gabinete</span></li>
+    <li><span class="workstation-map-badge workstation-map-badge--vacant">Sem gabinete</span></li>
+    <li><span class="workstation-map-badge workstation-map-badge--reported">Problema informado</span></li>
+  </ul>
+{% endmacro %}

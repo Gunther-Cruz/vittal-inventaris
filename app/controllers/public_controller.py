@@ -10,8 +10,8 @@ public_bp = Blueprint("public", __name__)
 
 @public_bp.get("/")
 def home():
-    """Public entry point for users who will locate a lab before opening a ticket."""
-    return _render_public_laboratories()
+    """Public entry point for ticket services."""
+    return render_template("public/home.html")
 
 
 @public_bp.get("/public/laboratories")
@@ -38,6 +38,7 @@ def public_workstations(laboratory_id: int):
         columns=columns,
         unplaced_workstations=unplaced_workstations,
         show_list=request.args.get("view") == "list",
+        reported_station_ids=inventory_service.list_workstation_ids_with_open_problems(laboratory),
     )
 
 

@@ -1,5 +1,5 @@
 {% extends "internal/work.html" %}
-{% from "internal/_inventory.html" import asset_status %}
+{% from "internal/_inventory.html" import asset_status, capacity_gib %}
 
 {% block title %}Gabinetes | VITTAL Inventaris{% endblock %}
 
@@ -26,14 +26,36 @@
 {% if computer_cases %}
   {% if asset_tag is not none %}<p role="status">Gabinete encontrado para o patrimônio informado.</p>{% endif %}
   <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Lista de gabinetes">
-    <table class="internal-table">
-      <thead><tr><th scope="col">Patrimônio</th><th scope="col">Equipamento</th><th scope="col">Número de série</th><th scope="col">Situação</th></tr></thead>
+    <table class="internal-table internal-table--readable">
+      <thead><tr>
+        <th scope="col">Patrimônio</th>
+        <th scope="col">Localização atual</th>
+        <th scope="col">Configuração confirmada</th>
+        <th scope="col">Situação</th>
+      </tr></thead>
       <tbody>
         {% for asset in computer_cases %}
+          {% set location = locations.get(asset.id) %}
+          {% set summary = confirmed_summaries.get(asset.id) %}
           <tr>
-            <th scope="row"><a class="asset-code" href="{{ url_for('computer_cases.show_computer_case', computer_case_id=asset.id) }}">{{ asset.asset_tag }}</a></th>
-            <td>{{ asset.manufacturer }} {{ asset.model }}</td>
-            <td>{{ asset.serial_number or '—' }}</td>
+            <th scope="row">
+              <a class="asset-code" href="{{ url_for('computer_cases.show_computer_case', computer_case_id=asset.id) }}">{{ asset.asset_tag }}</a>
+              <div class="work-meta">{{ asset.manufacturer }} {{ asset.model }}</div>
+            </th>
+            <td>
+              {% if location %}
+                <div>{{ location.laboratory_name }}</div>
+                <div class="work-meta">Estação {{ location.workstation_code }}</div>
+              {% else %}Sem estação vinculada{% endif %}
+            </td>
+            <td>
+              {% if summary %}
+                <div>{{ [summary.cpu_manufacturer, summary.cpu_model] | select | join(' ') or 'Processador não informado' }}</div>
+                <div class="work-meta">RAM · {{ capacity_gib(summary.memory_bytes) }}</div>
+              {% else %}
+                Sem configuração confirmada
+              {% endif %}
+            </td>
             <td><span class="internal-status">{{ asset_status('DESCARTADO' if asset.id in disposed_ids else asset.operational_status.value) }}</span></td>
           </tr>
         {% endfor %}

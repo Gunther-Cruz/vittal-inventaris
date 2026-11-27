@@ -14,6 +14,9 @@
 <div class="internal-actions">
   <a class="internal-button" href="{{ url_for('laboratories.list_laboratories') }}">Abrir laboratórios</a>
   {% if inventory_access.bindings %}<a href="{{ url_for('auth.area_tecnica') }}">Abrir área técnica</a>{% endif %}
-  {% if inventory_access.users %}<a href="{{ url_for('usuarios.novo_usuario') }}">Criar usuário</a>{% endif %}
+  {% if inventory_access.users %}
+    <a href="{{ url_for('usuarios.novo_usuario') }}">Criar usuário</a>
+    <a href="{{ url_for('access_requests.queue') }}">Solicitações de acesso</a>
+  {% endif %}
 </div>
 {% endblock %}

@@ -1,4 +1,5 @@
 from sqlalchemy import select, update
+from sqlalchemy.orm import joinedload
 
 from app.domain.models import ComputerCaseAllocation, MonitorAllocation, Workstation
 from app.extensions import db
@@ -25,12 +26,13 @@ class WorkstationRepository:
             code=code.strip().upper(),
         ).first()
 
-    def list_by_laboratory(self, laboratory_id: int) -> list[Workstation]:
-        return list(
-            Workstation.query.filter_by(laboratory_id=laboratory_id)
-            .order_by(Workstation.code.asc())
-            .all()
-        )
+    def list_by_laboratory(
+        self, laboratory_id: int, *, include_bindings: bool = False,
+    ) -> list[Workstation]:
+        query = Workstation.query.filter_by(laboratory_id=laboratory_id)
+        if include_bindings:
+            query = query.options(joinedload(Workstation.current_computer_case), joinedload(Workstation.current_monitor))
+        return list(query.order_by(Workstation.code.asc()).all())
 
     def list_active_by_laboratory(self, laboratory_id: int) -> list[Workstation]:
         return list(

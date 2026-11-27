@@ -1,0 +1,25 @@
+  {% if service_order.origin.value == 'COLETA' and not service_order.technician_id %}
+    <p>Assuma a OS para registrar quem vai atender.</p>
+    <form class="work-flow" method="post" action="{{ url_for('service_orders.assume_service_order', service_order_id=service_order.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="internal-button">Assumir esta OS</button>
+    </form>
+  {% else %}
+    {% set saved = workflow_form if failed_step == 'classify' else {} %}
+    <form class="work-form" method="post" action="{{ url_for('service_orders.classify_service_order', service_order_id=service_order.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Serviço
+        <select name="problem_type_id" required>
+          <option value="">Selecione o serviço</option>
+          {% for item in available_services %}<option value="{{ item.id }}"{% if item.id|string == saved.get('problem_type_id', service_order.problem_type_id|string) %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Tipo de manutenção
+        <select name="maintenance_type">
+          <option value="">Sem classificação</option>
+          {% for item in maintenance_types %}<option value="{{ item.value }}"{% if item.value == saved.get('maintenance_type', service_order.maintenance_type.value if service_order.maintenance_type else '') %} selected{% endif %}>{{ work_label(item.value) }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Motivo <input name="reason" value="{{ saved.get('reason', '') }}" required></label>
+      <button class="internal-button">Salvar e continuar</button>
+    </form>
+  {% endif %}

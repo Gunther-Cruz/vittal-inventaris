@@ -19,6 +19,7 @@ from app.repositories.case_configuration_repository import CaseConfigurationRepo
 from app.repositories.laboratory_repository import LaboratoryRepository
 from app.repositories.monitor_allocation_repository import MonitorAllocationRepository
 from app.repositories.monitor_repository import MonitorRepository
+from app.repositories.ticket_repository import TicketRepository
 from app.repositories.workstation_repository import WorkstationRepository
 from app.transactions import atomic_service_operation
 from app.services.allocation_errors import (
@@ -76,6 +77,7 @@ class InventoryService:
         computer_case_allocation_repository: ComputerCaseAllocationRepository | None = None,
         monitor_allocation_repository: MonitorAllocationRepository | None = None,
         case_configuration_repository: CaseConfigurationRepository | None = None,
+        ticket_repository: TicketRepository | None = None,
     ) -> None:
         self.laboratory_repository = laboratory_repository or LaboratoryRepository()
         self.workstation_repository = workstation_repository or WorkstationRepository()
@@ -86,6 +88,7 @@ class InventoryService:
         )
         self.monitor_allocation_repository = monitor_allocation_repository or MonitorAllocationRepository()
         self.case_configuration_repository = case_configuration_repository or CaseConfigurationRepository()
+        self.ticket_repository = ticket_repository or TicketRepository()
 
     # -------------------------------------------------------------------------
     # Laboratories
@@ -218,7 +221,11 @@ class InventoryService:
         locked.active = active
         return self.workstation_repository.commit(locked)
 
-    def list_workstations_by_laboratory(self, laboratory: Laboratory) -> list[Workstation]:
+    def list_workstations_by_laboratory(
+        self, laboratory: Laboratory, *, include_bindings: bool = False,
+    ) -> list[Workstation]:
+        if include_bindings:
+            return self.workstation_repository.list_by_laboratory(laboratory.id, include_bindings=True)
         return self.workstation_repository.list_by_laboratory(laboratory.id)
 
     def list_public_workstations_by_laboratory(self, laboratory: Laboratory) -> list[Workstation]:
@@ -226,6 +233,9 @@ class InventoryService:
             return []
 
         return self.workstation_repository.list_active_by_laboratory(laboratory.id)
+
+    def list_workstation_ids_with_open_problems(self, laboratory: Laboratory) -> set[int]:
+        return self.ticket_repository.list_workstation_ids_with_open_problems(laboratory.id)
 
     def get_workstation(self, workstation_id: int) -> Workstation:
         workstation = self.workstation_repository.find_by_id(workstation_id)
@@ -315,6 +325,9 @@ class InventoryService:
         with db.session.no_autoflush:
             return self.case_configuration_repository.exists_for_computer_case(computer_case.id)
 
+    def has_pending_computer_case_review(self, computer_case: ComputerCase) -> bool:
+        return self.case_configuration_repository.has_pending_review(computer_case.id)
+
     def get_computer_case_configuration_details(self, computer_case: ComputerCase) -> dict[str, object]:
         with db.session.no_autoflush:
             current = self.case_configuration_repository.find_current_by_computer_case(computer_case.id)
@@ -339,6 +352,13 @@ class InventoryService:
         operational_status: object,
     ) -> ComputerCase:
         raise ValueError(self.MANUAL_STATUS_CHANGE_MESSAGE)
+
+    def get_computer_case_list_details(self, computer_cases: list[ComputerCase]):
+        case_ids = [computer_case.id for computer_case in computer_cases]
+        return (
+            self.computer_case_allocation_repository.list_active_locations(case_ids),
+            self.case_configuration_repository.list_current_summaries(case_ids),
+        )
 
     def list_computer_cases(self) -> list[ComputerCase]:
         return self.computer_case_repository.list_all()

@@ -1,12 +1,18 @@
 {% extends "public/base.html" %}
 {% from "public/_workstation.html" import workstation_options %}
+{% from "_workstation_map.html" import map_row, map_legend %}
+
+{% block head %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='workstation_map.css') }}">
+{% endblock %}
 
 {% block title %}{{ laboratory.code }} | VITTAL Inventaris{% endblock %}
 
 {% block public_content %}
 <nav class="breadcrumb" aria-label="Caminho de navegação">
   <ol role="list">
-    <li><a href="{{ url_for('public.home') }}">Laboratórios</a></li>
+    <li><a href="{{ url_for('public.public_laboratories') }}">Laboratórios</a></li>
     <li aria-hidden="true">/</li>
     <li aria-current="page">{{ laboratory.code }}</li>
   </ol>
@@ -34,6 +40,7 @@
 
   {% if rows or unplaced_workstations %}
     <p class="station-hint">Selecione uma estação para ver os tipos de chamado disponíveis.</p>
+    {{ map_legend() }}
   {% else %}
     <p class="empty-state">Nenhuma estação disponível neste laboratório.</p>
   {% endif %}
@@ -42,33 +49,24 @@
     <ol class="station-list">
       {% for row, stations in rows.items() %}
         {% for column, workstation in stations.items() %}
-          <li>{{ workstation_options(workstation, 'Linha %s, coluna %s'|format(row, column)) }}</li>
+          <li>{{ workstation_options(workstation, workstation.id in reported_station_ids, 'Linha %s, coluna %s'|format(row, column)) }}</li>
         {% endfor %}
       {% endfor %}
     </ol>
   {% elif rows %}
     <div class="station-map">
       {% for row, stations in rows.items() %}
-        <section class="station-row" aria-labelledby="linha-{{ row }}">
-          <h3 id="linha-{{ row }}">Linha {{ row }}</h3>
-          <div class="station-pairs">
-            {% for first_column in range(1, columns + 1, 2) %}
-              <div class="station-pair">
-                {% for column in range(first_column, first_column + 2) %}
-                  {% set workstation = stations.get(column) %}
-                  {% if workstation %}
-                    {{ workstation_options(workstation, 'Coluna %s'|format(column)) }}
-                  {% else %}
-                    <div class="station-empty">
-                      <strong>Coluna {{ column }}</strong>
-                      <span>Sem estação disponível</span>
-                    </div>
-                  {% endif %}
-                {% endfor %}
-              </div>
-            {% endfor %}
-          </div>
-        </section>
+        {% call(column) map_row(row, columns) %}
+          {% set workstation = stations.get(column) %}
+          {% if workstation %}
+            {{ workstation_options(workstation, workstation.id in reported_station_ids) }}
+          {% else %}
+            <div class="station-empty">
+              <strong>Coluna {{ column }}</strong>
+              <span>Sem estação disponível</span>
+            </div>
+          {% endif %}
+        {% endcall %}
       {% endfor %}
     </div>
   {% endif %}
@@ -77,7 +75,7 @@
     <h3>Estações sem posição no mapa</h3>
     <ul class="unplaced-stations" role="list">
       {% for workstation in unplaced_workstations %}
-        <li>{{ workstation_options(workstation) }}</li>
+        <li>{{ workstation_options(workstation, workstation.id in reported_station_ids, 'Posição no mapa indefinida') }}</li>
       {% endfor %}
     </ul>
   {% endif %}

@@ -4,7 +4,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from flask_login import current_user
 from werkzeug.exceptions import RequestEntityTooLarge
 from app.domain.collection_json import MAX_UPLOAD_BYTES
-from app.domain.enums import PerfilUsuario, CollectionAttemptResult, CollectionProcessingStatus
+from app.domain.enums import PerfilUsuario, CollectionAttemptResult, CollectionProcessingStatus, CollectionReviewStatus
 from app.controllers.internal_work import work_message
 from app.security.decorators import permissao_requerida
 from app.services.collection_service import CollectionService
@@ -57,14 +57,15 @@ def import_report():
     upload = request.files.get('report')
     if upload is None or not upload.filename:
         return render_template('collections/import.html', upload_error='Selecione um arquivo JSON em UTF-8.'), 400
+    service = CollectionService()
     try:
-        result = CollectionService().receive_report(upload.stream.read(MAX_UPLOAD_BYTES + 1), current_user)
+        result = service.receive_report(upload.stream.read(MAX_UPLOAD_BYTES + 1), current_user)
     except PermissionError:
         abort(403)
     except ValueError as error:
         return render_template('collections/import.html', upload_error=work_message(error)), 400
     messages = {
-        CollectionAttemptResult.RECEIVED: 'Recibo salvo. Consulte a situação e as próximas ações abaixo.',
+        CollectionAttemptResult.RECEIVED: 'Coleta recebida.',
         CollectionAttemptResult.REPLAY: 'Execução reenviada. O recibo e o resultado de validação anteriores foram preservados.',
         CollectionAttemptResult.CONFLICT: 'Conteúdo diferente para uma execução já recebida. O primeiro recibo foi preservado.',
         CollectionAttemptResult.INVALID: 'JSON rejeitado. Corrija os campos indicados na origem.',
@@ -80,14 +81,32 @@ def import_report():
             # transaction; failure must never delete the accepted receipt or
             # require the producer to send a different execution ID.
             try:
-                RegistrationService().route_collection(result.collection_id,current_user)
+                registration_id = RegistrationService().route_collection(result.collection_id, current_user)
             except DisposedAssetError as error:
                 flash(work_message(error), 'error')
-            except (ValueError,SQLAlchemyError,PermissionError) as error:
-                current_app.logger.error('Receipt stored but registration routing failed (%s).',type(error).__name__)
-                flash('Recibo salvo, mas o encaminhamento não foi concluído. Retome pela fila de cadastros.','error')
+            except (ValueError, SQLAlchemyError, PermissionError) as error:
+                current_app.logger.error('Receipt stored but registration routing failed (%s).', type(error).__name__)
+                flash('Coleta salva. Use a nova tentativa no recibo para encaminhá-la.', 'error')
+            else:
+                if result.outcome == CollectionAttemptResult.RECEIVED:
+                    return _next_after_receipt(service, result.collection_id, registration_id)
         return redirect(url_for('collections.show_receipt', collection_id=result.collection_id))
     return render_template('collections/import.html', errors=result.errors), 400
+
+
+def _next_after_receipt(service, collection_id, registration_id):
+    try:
+        receipt, _, _ = service.get_receipt(collection_id, current_user)
+        if registration_id and receipt.processing_status == CollectionProcessingStatus.REGISTRATION_BASE:
+            return redirect(url_for('registrations.show_request', request_id=registration_id))
+        if receipt.computer_case_id and receipt.processing_status == CollectionProcessingStatus.RECEIVED:
+            receipt = service.process_collection(collection_id, current_user)
+        if receipt.review_status == CollectionReviewStatus.PENDING:
+            return redirect(url_for('collections.show_review', collection_id=collection_id))
+    except (ValueError, SQLAlchemyError, PermissionError) as error:
+        current_app.logger.error('Receipt stored but comparison failed (%s).', type(error).__name__)
+        flash('Coleta salva. A comparação não foi concluída. Confira o motivo no recibo.', 'error')
+    return redirect(url_for('collections.show_receipt', collection_id=collection_id))
 
 
 @collections_bp.get('/<int:collection_id>')
@@ -128,7 +147,7 @@ def pending_collections():
         states=CollectionProcessingStatus)
 
 
-def _collection_action_result(collection_id, action):
+def _collection_action_result(collection_id, action, success_message):
     try:
         action()
     except PermissionError:
@@ -141,7 +160,7 @@ def _collection_action_result(collection_id, action):
         current_app.logger.error('Collection action failed (%s).', type(error).__name__)
         flash('A operação não foi confirmada. Atualize e consulte o diagnóstico antes de retomar.', 'error')
     else:
-        flash('Operação registrada. Associação e proposta não aprovam a configuração nem concluem a OS.', 'success')
+        flash(success_message, 'success')
     return redirect(url_for('collections.show_receipt', collection_id=collection_id))
 
 
@@ -151,7 +170,8 @@ def process_collection(collection_id):
     if set(request.form) - {'csrf_token'}:
         abort(400)
     return _collection_action_result(collection_id,
-        lambda: CollectionService().process_collection(collection_id, current_user))
+        lambda: CollectionService().process_collection(collection_id, current_user),
+        'Consulte abaixo o resultado da coleta.')
 
 
 @collections_bp.post('/<int:collection_id>/associate')
@@ -166,7 +186,7 @@ def define_association(collection_id):
         attendance_id = int(values[0]) if values and values[0] else None
         CollectionProcessingService().define_collection_association(collection_id, current_user,
             request.form.get('partition'), request.form.getlist('components'), attendance_id, request.form.get('reason'))
-    return _collection_action_result(collection_id, action)
+    return _collection_action_result(collection_id, action, 'Associação com a OS registrada.')
 
 
 @collections_bp.post('/<int:collection_id>/evidence/<int:evidence_id>/extend')
@@ -189,7 +209,7 @@ def extend_coverage(collection_id, evidence_id):
             actions.append({'componente': component, 'acao': verb, 'prevista': True})
         service.extend_evidence_coverage(evidence_id, current_user, request.form.getlist('components'),
             request.form.get('reason'), actions or None)
-    return _collection_action_result(collection_id, action)
+    return _collection_action_result(collection_id, action, 'Cobertura da evidência atualizada.')
 
 
 @collections_bp.get('/reviews')
@@ -273,6 +293,46 @@ def decide_review(collection_id):
         flash(work_message(error), 'error')
         return _render_review(collection_id, status=400)
     return _render_review(collection_id, result, 200 if result.status in ('approved', 'rejected', 'already_decided') else 409)
+
+
+@collections_bp.post('/<int:collection_id>/review/confirm')
+@permissao_requerida(can_access_receipts)
+def confirm_review(collection_id):
+    if set(request.form) - {'csrf_token', 'action', 'reason', 'base_seen', 'relevant_seen'}:
+        abort(400)
+    action = request.form.get('action')
+    reason = request.form.get('reason', '').strip()
+    if action not in ('APPROVE', 'REJECT'):
+        abort(400)
+    if action == 'REJECT' and not reason:
+        flash('Informe o motivo da recusa.', 'error')
+        return _render_review(collection_id, status=400)
+    try:
+        base_seen = int(request.form.get('base_seen', ''))
+        relevant_seen = int(request.form.get('relevant_seen', ''))
+    except (TypeError, ValueError):
+        flash(_INCOMPLETE_REVIEW_FORM, 'error')
+        return _render_review(collection_id, status=400)
+
+    service = ConfigurationService()
+    try:
+        conference = service.check_collection_review(collection_id, current_user, base_seen, relevant_seen)
+        if conference.status != 'checked':
+            return _render_review(collection_id, conference, 409)
+        # The decision revalidates the token under the existing service locks
+        # in case the visible configuration changed after this conference.
+        result = service.decide_collection(collection_id, current_user, action, conference.token,
+            reason if action == 'REJECT' else None)
+    except PermissionError:
+        abort(403)
+    except LookupError:
+        abort(404)
+    except ValueError as error:
+        flash(work_message(error), 'error')
+        return _render_review(collection_id, status=400)
+    if result.status in ('approved', 'rejected', 'already_decided'):
+        return redirect(url_for('collections.show_review', collection_id=collection_id), code=303)
+    return _render_review(collection_id, result, 409)
 
 
 @collections_bp.get('/configurations/case/<int:case_id>')

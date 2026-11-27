@@ -13,7 +13,7 @@
   ] %}
     {% set has_error = error and error[0] == field %}
     {% set hint = {
-      'requester_email': 'Use seu endereço terminado em @ifrs.edu.br.',
+      'requester_email': 'Domínios aceitos: ' ~ (config.PUBLIC_TICKET_EMAIL_DOMAINS | sort | join(', ')) ~ '.',
       'description': 'Conte o que aconteceu e em que momento percebeu o problema.'
     }.get(field) if not draft else none %}
     {% set descriptions = ([field ~ '-ajuda'] if hint else []) + ([field ~ '-erro'] if has_error else []) %}
@@ -40,15 +40,15 @@
 
 {% block public_content %}
 {% set target_label = {
-  'LABORATORY': 'do laboratório',
-  'WORKSTATION': 'da estação',
-  'COMPUTER_CASE': 'do gabinete',
-  'MONITOR': 'do monitor'
+  'LABORATORY': 'Laboratório',
+  'WORKSTATION': 'Estação',
+  'COMPUTER_CASE': 'Gabinete',
+  'MONITOR': 'Monitor'
 }.get(scope.value) if scope else none %}
-{% set back = url_for('public.public_workstations', laboratory_id=laboratory.id) if laboratory and laboratory.active else url_for('public.home') %}
+{% set back = url_for('public.public_workstations', laboratory_id=laboratory.id) if laboratory and laboratory.active else url_for('public.public_laboratories') %}
 <nav class="breadcrumb" aria-label="Caminho de navegação">
   <ol role="list">
-    <li><a href="{{ url_for('public.home') }}">Laboratórios</a></li>
+    <li><a href="{{ url_for('public.public_laboratories') }}">Laboratórios</a></li>
     {% if laboratory and laboratory.active %}
       <li aria-hidden="true">/</li>
       <li><a href="{{ back }}">{{ laboratory.code }}</a></li>
@@ -58,7 +58,7 @@
   </ol>
 </nav>
 <header class="page-heading">
-  <h1>Abrir chamado{% if target_label %} {{ target_label }}{% endif %}</h1>
+  <h1>Abrir chamado{% if target_label %} {% if scope.value == 'WORKSTATION' %}da{% else %}do{% endif %} {{ target_label | lower }}{% endif %}</h1>
 </header>
 
 {% if target_unavailable %}
@@ -73,10 +73,11 @@
   </section>
 {% else %}
   <section class="public-panel" aria-labelledby="local-chamado">
-    <h2 id="local-chamado">Local do problema</h2>
+    <h2 id="local-chamado">Local e alvo do chamado</h2>
     <dl class="public-facts">
       {% if laboratory %}<div><dt>Laboratório</dt><dd>{{ laboratory.code }} · {{ laboratory.name }}</dd></div>{% endif %}
       {% if workstation %}<div><dt>Estação</dt><dd>{{ workstation.code }}</dd></div>{% endif %}
+      {% if target_label %}<div><dt>Alvo</dt><dd>{{ target_label }}</dd></div>{% endif %}
     </dl>
   </section>
   {% if field_error or submission_error %}

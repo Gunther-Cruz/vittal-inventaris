@@ -19,9 +19,11 @@ from app.domain.models.registration_request import RegistrationRequest
 from app.domain.models.case_configuration import CaseConfiguration
 from app.domain.models.asset_disposal import AssetDisposal
 from app.domain.models.google_oidc_attempt import GoogleOIDCAttempt, GoogleOIDCLocalSession
+from app.domain.models.access_request import AccessRequest
 from app.domain import retention  # noqa: F401  (registers physical-delete guards)
 
 __all__ = [
+    "AccessRequest",
     "AssetDisposal",
     "GoogleOIDCAttempt",
     "GoogleOIDCLocalSession",

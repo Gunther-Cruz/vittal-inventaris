@@ -1,34 +1,64 @@
 {% extends "internal/work.html" %}
-{% from "internal/_inventory.html" import breadcrumb %}
+{% from "internal/_inventory.html" import breadcrumb, local_timestamp %}
 {% from "internal/_work.html" import work_label, work_status, work_context %}
 {% block title %}Chamado {{ ticket.protocol }} | VITTAL Inventaris{% endblock %}
 {% block content %}
+{% set is_open = ticket.status.value in ['ABERTO', 'EM_ATENDIMENTO'] %}
+{% set active_orders = service_orders | rejectattr('status.value', 'in', ['FINALIZADA', 'CANCELADA']) | list %}
+{% set show_assign_first = is_open and can_assign and (ticket.status.value == 'ABERTO' or not ticket.assigned_to_user_id) %}
 {{ breadcrumb([('Chamados', url_for('tickets.list_tickets'))]) }}
-<div class="internal-heading">
-  <h1>Chamado {{ ticket.protocol }}</h1>
-  {{ work_status(ticket.status.value) }}
-</div>
-<section class="internal-panel" aria-labelledby="relato">
+<header>
+  <div class="internal-heading">
+    <h1>Chamado <span class="asset-code">{{ ticket.protocol }}</span></h1>
+    {{ work_status(ticket.status.value) }}
+  </div>
+  <div class="internal-panel">
+    <dl class="internal-facts">
+      <div><dt>Alvo</dt><dd>{{ work_label(ticket.scope.value) }} · {{ work_context(ticket, true) }}</dd></div>
+      <div><dt>Responsável</dt><dd>{{ ticket.assigned_to_user.nome if ticket.assigned_to_user else 'Sem responsável' }}</dd></div>
+      <div><dt>Aberto em</dt><dd>{{ local_timestamp(ticket.created_at) }}</dd></div>
+    </dl>
+  </div>
+</header>
+
+<section class="internal-section" aria-labelledby="proxima-acao">
+  <h2 id="proxima-acao">{{ 'Próxima ação' if is_open else 'Acompanhamento' }}</h2>
+  {% if show_assign_first %}
+    <p>Assuma o chamado para registrar o início do atendimento.</p>
+  {% elif is_open and active_orders %}
+    <p>Há ordem de serviço em andamento vinculada a este chamado.</p>
+    <a class="internal-button" href="#ordens-vinculadas">Ver ordens vinculadas</a>
+  {% elif is_open and can_resolve %}
+    <p>Se o atendimento terminou, registre a solução. Se for preciso executar um serviço, abra uma OS.</p>
+    <div class="internal-actions">
+      <a class="internal-button" href="#resolver">Registrar solução</a>
+      {% if can_create_order %}<a href="#ordens-vinculadas">Ver opções de ordem de serviço</a>{% endif %}
+    </div>
+  {% elif is_open %}
+    <p>{{ 'Aguardando atendimento técnico.' if not ticket.assigned_to_user_id else 'Chamado em acompanhamento pela equipe técnica.' }}</p>
+    {% if can_change_status %}<a href="#situacao-administrativa">Consultar ação administrativa</a>{% endif %}
+  {% else %}
+    <a href="#historico">Consultar histórico</a>
+  {% endif %}
+  {% if is_open and can_assign %}
+    <form class="work-flow" method="post" action="{{ url_for('tickets.assign_ticket', ticket_id=ticket.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit"{% if show_assign_first %} class="internal-button"{% endif %}>Assumir chamado</button>
+    </form>
+  {% endif %}
+</section>
+
+<section class="internal-section" aria-labelledby="relato">
   <h2 id="relato">Relato</h2>
   <p class="work-block">{{ ticket.description }}</p>
   <dl class="internal-facts">
-    <div><dt>Escopo</dt><dd>{{ work_label(ticket.scope.value) }} · {{ work_context(ticket, true) }}</dd></div>
     <div><dt>Solicitante</dt><dd>{{ ticket.requester_name }} · {{ ticket.requester_email }}</dd></div>
-    <div><dt>Responsável</dt><dd>{{ ticket.assigned_to_user.nome if ticket.assigned_to_user else 'Sem responsável' }}</dd></div>
-    <div><dt>Aberto em</dt><dd>{{ ticket.created_at }}</dd></div>
   </dl>
 </section>
 
-{% set is_open = ticket.status.value not in ['RESOLVIDO', 'CANCELADO'] %}
-{% if is_open and can_assign %}
-  <form class="work-flow" method="post" action="{{ url_for('tickets.assign_ticket', ticket_id=ticket.id) }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button class="internal-button">Assumir chamado</button>
-  </form>
-{% endif %}
 {% if inventory_access.orders %}
-<section class="internal-section" aria-labelledby="ordens-vinculadas">
-  <h2 id="ordens-vinculadas">Ordens de serviço vinculadas</h2>
+<section class="internal-section" id="ordens-vinculadas" aria-labelledby="ordens-vinculadas-titulo">
+  <h2 id="ordens-vinculadas-titulo">Ordens de serviço vinculadas</h2>
   {% if service_orders %}
     <ul class="internal-link-list">
       {% for order in service_orders %}
@@ -36,15 +66,15 @@
       {% endfor %}
     </ul>
   {% else %}<p>Nenhuma OS vinculada.</p>{% endif %}
-  {% if is_open and can_assign %}
-    <a class="internal-button" href="{{ url_for('service_orders.new_service_order_for_ticket', ticket_id=ticket.id) }}">Criar OS para este chamado</a>
+  {% if is_open and can_create_order %}
+    <a href="{{ url_for('service_orders.new_service_order_for_ticket', ticket_id=ticket.id) }}">Criar OS para este chamado</a>
   {% endif %}
 </section>
 {% endif %}
 
 {% if is_open and can_resolve %}
-  <section class="internal-section" aria-labelledby="resolver">
-    <h2 id="resolver">Resolver chamado</h2>
+  <section class="internal-section" id="resolver" aria-labelledby="resolver-titulo">
+    <h2 id="resolver-titulo">Resolver chamado</h2>
     <p>A resolução registra a solução do relato e é independente das ordens de serviço.</p>
     <form class="work-form" method="post" action="{{ url_for('tickets.resolve_ticket', ticket_id=ticket.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -55,7 +85,7 @@
   </section>
 {% endif %}
 {% if can_change_status %}
-  <details class="internal-section internal-disclosure">
+  <details class="internal-section internal-disclosure" id="situacao-administrativa">
     <summary>Alteração administrativa da situação</summary>
     <form class="work-form" method="post" action="{{ url_for('tickets.change_ticket_status', ticket_id=ticket.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -71,13 +101,13 @@
   </details>
 {% endif %}
 
-<section class="internal-section" aria-labelledby="historico">
-  <h2 id="historico">Histórico do chamado</h2>
+<section class="internal-section" id="historico" aria-labelledby="historico-titulo">
+  <h2 id="historico-titulo">Histórico do chamado</h2>
   {% if history %}
     <ol class="work-history">
       {% for item in history %}
         <li>
-          <strong>{{ work_label(item.event_type.value) }}</strong> · {{ item.created_at }}
+          <strong>{{ work_label(item.event_type.value) }}</strong> · {{ local_timestamp(item.created_at) }}
           {% if item.created_by_user %} · {{ item.created_by_user.nome }}{% endif %}
           {% if item.previous_status or item.new_status %}
             <div>{{ work_label(item.previous_status.value) if item.previous_status else '—' }} → {{ work_label(item.new_status.value) if item.new_status else '—' }}</div>

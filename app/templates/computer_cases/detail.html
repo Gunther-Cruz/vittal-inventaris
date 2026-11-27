@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "internal/_inventory.html" import asset_status, breadcrumb, movement_history %}
+{% from "internal/_inventory.html" import asset_status, breadcrumb, local_timestamp, movement_history %}
 
 {% block title %}Gabinete {{ computer_case.asset_tag }} | VITTAL Inventaris{% endblock %}
 
@@ -7,32 +7,36 @@
 {% set confirmed_configuration = configuration_details.current %}
 {% set active_allocation = allocation_history | selectattr('end_at', 'none') | first %}
 {{ breadcrumb([('Gabinetes', url_for('computer_cases.list_computer_cases'))]) }}
-<div class="internal-heading">
-  <div>
-    <h1>Gabinete <span class="asset-code">{{ computer_case.asset_tag }}</span></h1>
-    <p>{{ computer_case.manufacturer }} {{ computer_case.model }}</p>
+<header>
+  <div class="internal-heading">
+    <div>
+      <h1>Gabinete <span class="asset-code">{{ computer_case.asset_tag }}</span></h1>
+      <p>{{ computer_case.manufacturer }} {{ computer_case.model }}</p>
+    </div>
+    {% if inventory_access.edit_cases and not disposal %}
+      <a class="internal-button" href="{{ url_for('computer_cases.edit_computer_case', computer_case_id=computer_case.id) }}">Editar cadastro</a>
+    {% endif %}
   </div>
-  {% if inventory_access.edit_cases and not disposal %}
-    <a class="internal-button" href="{{ url_for('computer_cases.edit_computer_case', computer_case_id=computer_case.id) }}">Editar cadastro</a>
-  {% endif %}
-</div>
 
-<div class="internal-panel">
-  <dl class="internal-facts">
-    <div><dt>Situação</dt><dd><span class="internal-status">{{ asset_status('DESCARTADO' if disposal else computer_case.operational_status.value) }}</span></dd></div>
-    <div><dt>Localização atual</dt><dd>
-      {% if active_allocation %}
-        <a href="{{ url_for('asset_allocations.show_workstation_assets', workstation_id=active_allocation.workstation_id) }}">
-          {{ active_allocation.workstation.laboratory.code }} / {{ active_allocation.workstation.code }}
-        </a>
-      {% else %}Sem estação vinculada{% endif %}
-    </dd></div>
-  </dl>
-</div>
+  <div class="internal-panel">
+    <dl class="internal-facts">
+      <div><dt>Situação</dt><dd><span class="internal-status">{{ asset_status('DESCARTADO' if disposal else computer_case.operational_status.value) }}</span></dd></div>
+      <div><dt>Localização atual</dt><dd>
+        {% if active_allocation %}
+          <div>{{ active_allocation.workstation.laboratory.name }}</div>
+          <a href="{{ url_for('asset_allocations.show_workstation_assets', workstation_id=active_allocation.workstation_id) }}">
+            Estação {{ active_allocation.workstation.code }}
+          </a>
+        {% else %}Sem estação vinculada{% endif %}
+      </dd></div>
+    </dl>
+  </div>
+</header>
 
 <nav class="internal-section-links" aria-label="Seções do gabinete">
   <a href="{{ url_for('computer_cases.case_history', computer_case_id=computer_case.id) }}">Histórico do gabinete</a>
-  <a href="#configuracao">Configuração</a>
+  <a href="#configuracao">Configuração confirmada</a>
+  <a href="#cadastro">Dados cadastrais</a>
   {% if inventory_access.collections %}<a href="#coletas">Coletas</a>{% endif %}
   {% if inventory_access.orders %}<a href="#manutencao">Manutenção</a>{% endif %}
   <a href="#movimentacoes">Movimentações</a>
@@ -40,19 +44,31 @@
 </nav>
 
 <section class="internal-section" id="configuracao" aria-labelledby="configuracao-titulo">
-  <h2 id="configuracao-titulo">Configuração</h2>
-  <dl class="internal-facts">
-    <div><dt>Número de série</dt><dd>{{ computer_case.serial_number or '—' }}</dd></div>
-    <div><dt>Lote</dt><dd>{{ computer_case.batch or '—' }}</dd></div>
-    <div><dt>Fonte</dt><dd>{{ computer_case.power_supply_model or 'Modelo desconhecido' }}{% if computer_case.power_supply_watts is not none %} · {{ computer_case.power_supply_watts }} W{% endif %}</dd></div>
-    <div><dt>Fonte bivolt</dt><dd>{{ 'Desconhecido' if computer_case.power_supply_bivolt is none else ('Sim' if computer_case.power_supply_bivolt else 'Não') }}</dd></div>
-    <div><dt>Observações</dt><dd>{{ computer_case.notes or '—' }}</dd></div>
-  </dl>
+  <h2 id="configuracao-titulo">Configuração confirmada</h2>
   {% if confirmed_configuration %}
     {% include "computer_cases/_confirmed_configuration.html" %}
   {% else %}
     <p class="internal-empty">Nenhuma configuração confirmada para este gabinete.</p>
   {% endif %}
+</section>
+
+{% if has_pending_review and inventory_access.collections %}
+  <section class="internal-section" aria-labelledby="revisao-pendente">
+    <h2 id="revisao-pendente">Proposta pendente</h2>
+    <p>A alteração aguarda revisão. A ficha exibe a configuração confirmada.</p>
+    <a class="internal-button" href="{{ url_for('collections.review_queue', case_id=computer_case.id) }}">Ver propostas pendentes</a>
+  </section>
+{% endif %}
+
+<section class="internal-section" id="cadastro" aria-labelledby="cadastro-titulo">
+  <h2 id="cadastro-titulo">Dados cadastrais</h2>
+  <dl class="internal-facts">
+    <div><dt>Número de série</dt><dd>{{ computer_case.serial_number or 'Não informado' }}</dd></div>
+    <div><dt>Lote</dt><dd>{{ computer_case.batch or 'Não informado' }}</dd></div>
+    <div><dt>Fonte</dt><dd>{{ computer_case.power_supply_model or 'Modelo desconhecido' }}{% if computer_case.power_supply_watts is not none %} · {{ computer_case.power_supply_watts }} W{% endif %}</dd></div>
+    <div><dt>Fonte bivolt</dt><dd>{{ 'Desconhecido' if computer_case.power_supply_bivolt is none else ('Sim' if computer_case.power_supply_bivolt else 'Não') }}</dd></div>
+    <div><dt>Observações</dt><dd>{{ computer_case.notes or 'Sem observações' }}</dd></div>
+  </dl>
 </section>
 
 {% if inventory_access.collections %}
@@ -63,11 +79,36 @@
         <li><a href="{{ url_for('collections.pending_collections', case_id=computer_case.id) }}">Coletas pendentes deste gabinete</a></li>
       {% endif %}
       <li><a href="{{ url_for('collections.pending_collections', case_id=computer_case.id, view='all') }}">Histórico de coletas processadas e pendentes</a></li>
-      <li><a href="{{ url_for('collections.review_queue', case_id=computer_case.id) }}">Propostas e decisões de revisão</a></li>
+      <li><a href="{{ url_for('collections.review_queue', case_id=computer_case.id) }}">Consultar fila de revisões</a></li>
       {% if confirmed_configuration %}
         <li><a href="{{ url_for('collections.configuration_history', case_id=computer_case.id) }}">Histórico de configuração confirmada</a></li>
       {% endif %}
     </ul>
+  </section>
+{% endif %}
+
+{% if confirmed_configuration and configuration_details.history | length > 1 %}
+  <section class="internal-section" aria-labelledby="versoes-anteriores">
+    <h2 id="versoes-anteriores">Versões confirmadas anteriores</h2>
+    <div class="internal-table-scroll" tabindex="0" role="region" aria-labelledby="versoes-anteriores">
+      <table class="internal-table">
+        <thead><tr><th scope="col">Versão</th><th scope="col">Confirmada por</th><th scope="col">Confirmada em</th><th scope="col">Origem</th></tr></thead>
+        <tbody>
+          {% for version in configuration_details.history if version.configuration_id != confirmed_configuration.configuration_id %}
+            <tr>
+              <th scope="row">
+                {% if inventory_access.collections %}
+                  <a href="{{ url_for('collections.configuration_history', case_id=computer_case.id, _anchor='configuration-' ~ version.configuration_id) }}">{{ version.version_number }}</a>
+                {% else %}{{ version.version_number }}{% endif %}
+              </th>
+              <td>{{ version.confirmed_by_name }}</td>
+              <td>{{ local_timestamp(version.confirmed_at) }}</td>
+              <td>{{ 'Live USB' if version.source_origin.value == 'LIVE_USB' else 'Agente' }} · {{ local_timestamp(version.source_collected_at) }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </section>
 {% endif %}
 

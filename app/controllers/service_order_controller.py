@@ -6,7 +6,7 @@ from app.controllers.list_filters import INVALID_FILTER_STATUS, FilterError, acc
 from app.domain.enums import AttendanceResult, MaintenanceType, ServiceBehavior, ServiceOrderStatus, ServiceOrderTargetType
 from app.security.decorators import permissao_requerida
 from app.security.permissions import can_manage_service_orders, can_view_service_orders
-from app.services.service_order_service import ServiceOrderService
+from app.services.service_order_service import ServiceOrderService, order_targets_asset
 from app.services.ticket_service import TicketService
 from app.services.problem_type_service import ProblemTypeService
 from app.services.service_order_attendance_service import ServiceOrderAttendanceService
@@ -93,7 +93,7 @@ def show_service_order(service_order_id: int):
     return _render_service_order(service_order_id)
 
 
-def _render_service_order(service_order_id, registration_form=None):
+def _render_service_order(service_order_id, *, failed_step=None, form_data=None, attendance_id=None):
     """Internal details of a service order and its current lifecycle actions."""
     service = ServiceOrderService()
     service_order = _get_service_order_or_404(service, service_order_id)
@@ -101,6 +101,11 @@ def _render_service_order(service_order_id, registration_form=None):
     attendances = attendance_service.list_for_order(service_order.id, current_user) if current_user.ativo else []
     can_manage = can_manage_service_orders(current_user)
     can_finish = can_manage and service_order.status not in (ServiceOrderStatus.FINALIZADA, ServiceOrderStatus.CANCELADA)
+    registration_form = form_data if failed_step == 'plan' else None
+    completion_options = attendance_service.completion_options(service_order, attendances) if can_finish else {}
+    step, selected_attendance, attendance_errors = _order_workflow(
+        service_order, attendances, attendance_service, can_finish, failed_step, attendance_id,
+    )
     registration_types = []
     registration_type = None
     registration_choices = []
@@ -128,7 +133,12 @@ def _render_service_order(service_order_id, registration_form=None):
         maintenance_types=MaintenanceType,
         can_manage=can_manage,
         attendances=attendances,
-        completion_options=attendance_service.completion_options(service_order, attendances) if can_finish else {},
+        completion_options=completion_options,
+        workflow_step=step,
+        selected_attendance=selected_attendance,
+        attendance_errors=attendance_errors,
+        workflow_form=form_data,
+        failed_step=failed_step,
         attendance_results=AttendanceResult,
         technicians=ServiceOrderAttendanceService().technicians() if can_manage_service_orders(current_user) else [],
         principal_evidences=_principal_evidences(service_order.id),
@@ -138,6 +148,46 @@ def _render_service_order(service_order_id, registration_form=None):
         registration_choices=registration_choices,
         work_message=work_message,
     )
+
+
+def _order_workflow(order, attendances, attendance_service, editable, failed_step, attendance_id):
+    """Choose a presentation step from saved data; write services still decide eligibility."""
+    requested = failed_step or request.args.get('step')
+    if requested == 'history' or not editable:
+        return 'history', None, {}
+    if requested in ('classify', 'manage'):
+        return requested, None, {}
+    if not order.technician_id or not order.classification_rules or not order.maintenance_type:
+        return 'classify', None, {}
+
+    errors = {}
+    for attendance in attendances:
+        try:
+            attendance_service.validate_completion(order, [attendance])
+            if order.required_behavior == ServiceBehavior.OBSERVABLE and not attendance.intervention_at:
+                raise ValueError('Informe a data e a hora da intervenção.')
+            if order.required_behavior == ServiceBehavior.POWER_SUPPLY:
+                attendance_service.power_supply_change(attendance)
+        except ValueError as error:
+            errors[attendance.id] = work_message(error)
+
+    if requested == 'plan' or request.args.get('attendance_target_type'):
+        return 'plan', None, errors
+    if not attendances and (order_targets_asset(order) or order.required_behavior != ServiceBehavior.RECORD):
+        return 'plan', None, errors
+    if order_targets_asset(order):
+        target_field = attendance_service.repository.TARGETS[order.target_type.value][1]
+        if not any(row.target_type == order.target_type and
+                   getattr(row, target_field) == getattr(order, target_field) for row in attendances):
+            return 'plan', None, errors
+    if requested in ('service', 'actions') or errors:
+        wanted = attendance_id if attendance_id is not None else request.args.get('attendance', type=int)
+        selected = next((row for row in attendances if row.id == wanted), None)
+        if selected is None:
+            selected = next((row for row in attendances if row.id in errors), next(iter(attendances), None))
+        if selected is not None:
+            return 'service', selected, errors
+    return 'finish', None, errors
 
 
 def _principal_evidences(order_id):
@@ -160,7 +210,7 @@ def assume_service_order(service_order_id):
     except ValueError as error:
         flash(work_message(error), 'error')
     else:
-        flash('Você assumiu a OS. Classificação e planejamento continuam necessários.', 'success')
+        flash('Você assumiu a OS.', 'success')
     return redirect(url_for('service_orders.show_service_order', service_order_id=service_order_id))
 
 
@@ -238,7 +288,7 @@ def finish_service_order(service_order_id: int):
         service.finish_service_order(service_order, current_user, data)
     except (PermissionError, ValueError) as exc:
         flash(work_message(exc), "error")
-        return redirect(url_for("service_orders.show_service_order", service_order_id=service_order.id))
+        return _render_service_order(service_order.id, failed_step='finish', form_data=request.form), 400
 
     flash("Ordem de serviço concluída.", "success")
     return redirect(url_for("service_orders.show_service_order", service_order_id=service_order.id))
@@ -317,7 +367,7 @@ def classify_service_order(service_order_id):
         abort(403)
     except ValueError as error:
         flash(work_message(error), 'error')
-        return redirect(url_for('service_orders.show_service_order', service_order_id=service_order_id))
+        return _render_service_order(service_order_id, failed_step='classify', form_data=request.form), 400
     flash('Classificação da ordem de serviço atualizada.', 'success')
     return redirect(url_for('service_orders.show_service_order', service_order_id=service_order_id))
 
@@ -434,9 +484,14 @@ def _write_attendance(order_id, identity, operation):
     except ValueError as error:
         flash(work_message(error), 'error')
         if operation == 'register':
-            return _render_service_order(order_id, request.form), 400
+            return _render_service_order(order_id, failed_step='plan', form_data=request.form), 400
+        if operation in ('draft', 'extend'):
+            return _render_service_order(order_id, failed_step='service' if operation == 'draft' else 'actions',
+                                         form_data=request.form,
+                                         attendance_id=identity), 400
+        return redirect(url_for('service_orders.show_service_order', service_order_id=order_id, step='manage'))
     else:
-        flash('Atendimento atualizado. A conclusão é registrada na ordem de serviço.', 'success')
+        flash('Atendimento salvo.', 'success')
     return redirect(url_for('service_orders.show_service_order', service_order_id=order_id))
 
 

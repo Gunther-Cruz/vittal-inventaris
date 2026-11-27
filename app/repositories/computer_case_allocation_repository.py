@@ -1,6 +1,7 @@
-from sqlalchemy import update
+from sqlalchemy import select, update
+from sqlalchemy.engine import RowMapping
 
-from app.domain.models import ComputerCaseAllocation
+from app.domain.models import ComputerCaseAllocation, Laboratory, Workstation
 from app.extensions import db
 from app.transactions import rollback_preserving_error
 
@@ -19,6 +20,25 @@ class ComputerCaseAllocationRepository:
             workstation_id=workstation_id,
             end_at=None,
         ).first()
+
+    def list_active_locations(self, computer_case_ids: list[int]) -> dict[int, RowMapping]:
+        if not computer_case_ids:
+            return {}
+        statement = (
+            select(
+                ComputerCaseAllocation.computer_case_id,
+                Laboratory.name.label("laboratory_name"),
+                Workstation.code.label("workstation_code"),
+            )
+            .select_from(ComputerCaseAllocation)
+            .join(Workstation, Workstation.id == ComputerCaseAllocation.workstation_id)
+            .join(Laboratory, Laboratory.id == Workstation.laboratory_id)
+            .where(
+                ComputerCaseAllocation.computer_case_id.in_(computer_case_ids),
+                ComputerCaseAllocation.end_at.is_(None),
+            )
+        )
+        return {row.computer_case_id: row for row in db.session.execute(statement).mappings()}
 
     def list_active_computer_case_ids(self) -> set[int]:
         rows = (
