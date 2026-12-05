@@ -1,10 +1,10 @@
 {% extends "internal/work.html" %}
-{% from "internal/_inventory.html" import breadcrumb %}
+{% from "internal/_inventory.html" import breadcrumb, local_timestamp %}
 {% from "internal/_work.html" import work_status, work_label %}
 {% from "collections/_configuration_summary.html" import component_name %}
 {% block title %}Coleta {{ receipt.id }} | VITTAL Inventaris{% endblock %}
 {% block content %}
-{{ breadcrumb([('Recebimentos', url_for('collections.list_receipts'))]) }}
+{{ breadcrumb([('Recebidas', url_for('collections.list_receipts'))]) }}
 <div class="internal-heading">
   <div><h1>Coleta {{ receipt.id }}</h1><p>Patrimônio {{ receipt.asset_tag or 'não registrado' }}</p></div>
   {{ work_status(receipt.processing_status.value if receipt.is_valid else 'INVALIDA') }}
@@ -18,8 +18,8 @@
     <p>Corrija os campos indicados e envie uma nova coleta.</p>
     {% if receipt.validation_errors %}{% with errors=receipt.validation_errors %}{% include 'collections/_errors.html' %}{% endwith %}{% endif %}
   {% elif asset_disposed %}
-    <p>Gabinete descartado. A coleta está disponível para consulta histórica.</p>
-  {% elif state in ['BASE_CADASTRO', 'AGUARDANDO_CADASTRO'] and not waiting_comparison %}
+    <p>Gabinete em baixa patrimonial. A coleta está disponível para consulta histórica.</p>
+  {% elif state in ['BASE_CADASTRO', 'AGUARDANDO_CADASTRO'] and not waiting_comparison and receipt.registration_request_id %}
     <p>{{ 'A primeira coleta aguarda a confirmação do cadastro.' if state == 'BASE_CADASTRO' else 'Esta coleta será comparada após a confirmação do cadastro inicial.' }}</p>
     <a class="internal-button" href="{{ url_for('registrations.show_request', request_id=receipt.registration_request_id) }}">{{ 'Confirmar cadastro' if state == 'BASE_CADASTRO' else 'Ver solicitação de cadastro' }}</a>
   {% elif state == 'NAO_APLICADA_RECUSA' %}
@@ -38,7 +38,7 @@
     {% if receipt.different_components %}
       <p><strong>Alterações detectadas:</strong> {% for group in receipt.different_components %}{{ component_name(group) }}{{ ', ' if not loop.last else '' }}{% endfor %}.</p>
     {% else %}
-      <p>A coleta acompanha uma ordem de serviço.</p>
+      <p>Esta coleta acompanha uma ordem de serviço. Para usá-la na conclusão, confirme a evidência em Coletas e depois selecione-a na OS.</p>
     {% endif %}
     <a class="internal-button" href="{{ url_for('collections.show_review', collection_id=receipt.id) }}">{{ 'Revisar alteração' if receipt.review_status.value == 'PENDENTE' and receipt.different_components else 'Revisar evidência' if receipt.review_status.value == 'PENDENTE' else 'Ver decisão' }}</a>
   {% elif state == 'PROCESSADA' %}
@@ -54,16 +54,23 @@
   {% if observations %}<p>Há observações atualizadas nesta coleta. Consulte <strong>Detalhes técnicos e vínculos</strong>.</p>{% endif %}
   <nav class="work-flow" aria-label="Contexto da coleta">
     {% if receipt.computer_case_id %}<a href="{{ url_for('computer_cases.show_computer_case', computer_case_id=receipt.computer_case_id) }}">Ficha do gabinete</a>{% endif %}
-    {% if processing %}{% for evidence in processing.evidences %}<a href="{{ url_for('service_orders.show_service_order', service_order_id=evidence.service_order_id) }}">OS nº {{ evidence.service_order_id }}</a>{% endfor %}{% endif %}
+    {% if processing %}
+      {% for evidence in processing.evidences %}
+        {% set order_id = evidence.attendance.service_order_id %}
+        <a href="{{ url_for('service_orders.show_service_order', service_order_id=order_id) }}">OS nº {{ order_id }}</a>
+      {% endfor %}
+    {% endif %}
   </nav>
 </section>
+{% include 'collections/_observed_report.html' %}
+
 <details class="internal-section internal-disclosure">
   <summary>Dados do recebimento</summary>
   <dl class="internal-facts">
     <div><dt>Execução</dt><dd>{{ receipt.external_collection_id }}</dd></div>
     <div><dt>Validação do arquivo</dt><dd>{{ 'Válida' if receipt.is_valid else 'Inválida' }}</dd></div>
-    <div><dt>Recebida em</dt><dd>{{ receipt.received_at }}</dd></div>
-    <div><dt>Coletada em (UTC)</dt><dd>{{ receipt.collected_at or '—' }}</dd></div>
+    <div><dt>Recebida em</dt><dd>{{ local_timestamp(receipt.received_at) }}</dd></div>
+    <div><dt>Coletada em</dt><dd>{{ local_timestamp(receipt.collected_at) }}</dd></div>
     <div><dt>Origem</dt><dd>{{ receipt.origin.value if receipt.origin else '—' }}</dd></div>
     <div><dt>Perfil de coleta</dt><dd>{{ receipt.profile.value if receipt.profile else '—' }}</dd></div>
   </dl>

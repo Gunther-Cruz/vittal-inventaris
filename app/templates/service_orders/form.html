@@ -22,7 +22,9 @@
 {% if not ticket %}
   {{ choose_target_type(url_for('service_orders.new_service_order'), 'target_type', 'new-os-target-type', target_types, selected_type) }}
 {% endif %}
-{% if not ticket and not selected_type %}
+{% if ticket_target_disposed %}
+  <p class="internal-empty">Alvo em baixa patrimonial. Consulte o histórico do chamado.</p>
+{% elif not ticket and not selected_type %}
   <p>Escolha o tipo para ver os alvos e serviços disponíveis.</p>
 {% else %}
 {% if not ticket and not target_choices %}

@@ -4,6 +4,7 @@ from flask_login import current_user
 from app.controllers.internal_work import work_message
 from app.controllers.list_filters import INVALID_FILTER_STATUS, FilterError, accepted_values, read_filters
 from app.domain.enums import TicketScope, TicketStatus
+from app.repositories.asset_disposal_repository import AssetDisposalRepository
 from app.security.decorators import permissao_requerida
 from app.security.permissions import (
     can_assign_tickets,
@@ -53,6 +54,7 @@ def show_ticket(ticket_id: int):
     """Internal ticket details with audit history and allowed actions."""
     ticket_service = TicketService()
     ticket = _get_ticket_or_404(ticket_service, ticket_id)
+    ticket_target_disposed = AssetDisposalRepository().ticket_target_disposed(ticket)
     return render_template(
         "tickets/detail.html",
         ticket=ticket,
@@ -61,7 +63,8 @@ def show_ticket(ticket_id: int):
         can_resolve=can_resolve_tickets(current_user),
         statuses=TicketStatus,
         can_assign=can_assign_tickets(current_user) and current_user.ativo,
-        can_create_order=can_manage_service_orders(current_user),
+        can_create_order=can_manage_service_orders(current_user) and not ticket_target_disposed,
+        ticket_target_disposed=ticket_target_disposed,
         can_change_status=can_change_ticket_status_manually(current_user) and current_user.ativo,
     )
 

@@ -1,5 +1,5 @@
 {% extends "internal/work.html" %}
-{% from "internal/_inventory.html" import asset_status, capacity_gib %}
+{% from "internal/_inventory.html" import asset_status, capacity_gib, processor_label, storage_label %}
 
 {% block title %}Gabinetes | VITTAL Inventaris{% endblock %}
 
@@ -30,7 +30,7 @@
       <thead><tr>
         <th scope="col">Patrimônio</th>
         <th scope="col">Localização atual</th>
-        <th scope="col">Configuração confirmada</th>
+        <th scope="col">Configuração</th>
         <th scope="col">Situação</th>
       </tr></thead>
       <tbody>
@@ -50,10 +50,24 @@
             </td>
             <td>
               {% if summary %}
-                <div>{{ [summary.cpu_manufacturer, summary.cpu_model] | select | join(' ') or 'Processador não informado' }}</div>
-                <div class="work-meta">RAM · {{ capacity_gib(summary.memory_bytes) }}</div>
+                <div>{{ processor_label(summary.cpu_manufacturer, summary.cpu_model, 'Processador não informado') }}</div>
               {% else %}
-                Sem configuração confirmada
+                <div>Sem configuração confirmada</div>
+              {% endif %}
+              {% set has_source_watts = asset.power_supply_watts is number and asset.power_supply_watts > 0 %}
+              {% if summary or has_source_watts %}
+                <ul class="internal-specs" role="list">
+                  {% if summary and summary.memory_bytes is number and summary.memory_bytes > 0 %}
+                    <li>{{ capacity_gib(summary.memory_bytes) }} de RAM confirmada</li>
+                  {% endif %}
+                  {% if summary %}
+                    {% for disk in summary.storage_devices or [] if disk is mapping %}
+                      {% set label = storage_label(disk) | trim %}
+                      {% if label %}<li>{{ label }}</li>{% endif %}
+                    {% endfor %}
+                  {% endif %}
+                  {% if has_source_watts %}<li>Fonte {{ asset.power_supply_watts }} W</li>{% endif %}
+                </ul>
               {% endif %}
             </td>
             <td><span class="internal-status">{{ asset_status('DESCARTADO' if asset.id in disposed_ids else asset.operational_status.value) }}</span></td>

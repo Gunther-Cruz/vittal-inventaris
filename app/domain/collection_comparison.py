@@ -35,6 +35,8 @@ from copy import deepcopy
 from datetime import date
 import re
 
+from app.domain.ram import RAM_FIELDS as _RAM_FIELDS
+
 ALGORITHM_NAME='vittal.collection-comparison'
 ALGORITHM_VERSION=2
 CONTROLLED_GROUPS=('CPU','PLACA_MAE','RAM','DISCO','BIOS','FIRMWARE_DISCO','SO')
@@ -45,7 +47,6 @@ _CPU_FIELDS={'fabricante_id':'text','modelo':'text'}
 _BOARD_FIELDS={'fabricante':'text','modelo':'text'}
 _BIOS_FIELDS={'fabricante':'text','versao':'text','data':'date'}
 _OS_FIELDS={'id':'text','version_id':'text'}
-_RAM_FIELDS={'slot':'text','capacidade_bytes':'quantity','fabricante':'text','modelo':'text','frequencia_hz':'quantity'}
 _DISK_FIELDS={'fabricante':'text','modelo':'text','capacidade_bytes':'quantity','tipo':'text','firmware':'text'}
 _DISK_COMPOSITION=('fabricante','modelo','capacidade_bytes','tipo')
 # Explicit vendor identifiers/legal-name aliases, never a fuzzy global rule.

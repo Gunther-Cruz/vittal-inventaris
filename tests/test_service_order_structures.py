@@ -48,14 +48,15 @@ def seed_reference_rows():
     collections=[Collection(external_collection_id='s10-'+str(i),content_hash='a'*64,asset_tag=tag,
         format_version=1,collected_at=STAMP,received_at=STAMP,origin=CollectionOrigin.AGENT,
         profile=CollectionProfile.PASSIVE,is_valid=True,processing_status=CollectionProcessingStatus.RECEIVED,
-        report={},comparison_version=1,controlled_signature='b'*64,computer_case_id=case)
+        report={'dados':{'configuracao':{'memoria':{'modulos':[{'fixture':'RAM'}]}}}},  # RAM of the version is read from its origin since 45e6c97bf2a3
+        comparison_version=1,controlled_signature='b'*64,computer_case_id=case)
         for i,(tag,case) in enumerate(zip(('S10-1','S10-2','S10-UNKNOWN'),[*ids['cases'],None]))]
     db.session.add_all(collections); db.session.commit(); ids['collections']=[row.id for row in collections]
     configurations=[CaseConfiguration(computer_case_id=case,version_number=1,source_collection_id=collection,
         confirmed_by_id=ids['users'][0],confirmed_at=STAMP,cpu_manufacturer='Synthetic',cpu_model='CPU',
         motherboard_manufacturer='Synthetic',motherboard_model='Board',bios_manufacturer='Synthetic',bios_version='1',
         bios_date=date(2024,1,1),os_identifier='synthetic',os_version='1',
-        memory_modules=[{'fixture':'RAM'}],storage_devices=[{'fixture':'Disk'}],
+        storage_devices=[{'fixture':'Disk'}],
         cpu_anchor_collection_id=collection,motherboard_anchor_collection_id=collection)
         for case,collection in zip(ids['cases'],ids['collections'])]
     db.session.add_all(configurations); db.session.commit(); ids['configurations']=[row.id for row in configurations]
@@ -175,7 +176,7 @@ class ServiceOrderStructuresTestCase(unittest.TestCase):
 
     def test_field_counts_relationship_paths_and_no_mapper_warnings(self):
         self.assertEqual([26,9,10],[len(model.__table__.columns) for model in NEW_MODELS])
-        self.assertEqual(21,len(db.metadata.tables))  # modelo vigente: 21 tabelas
+        self.assertEqual(22,len(db.metadata.tables))  # modelo vigente: 22 tabelas (inclui access_request)
         with warnings.catch_warnings():
             warnings.simplefilter('error',SAWarning); configure_mappers()
         for model in NEW_MODELS:

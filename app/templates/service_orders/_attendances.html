@@ -1,3 +1,4 @@
+{% from "internal/_inventory.html" import local_timestamp %}
 <section class="internal-section" id="atendimentos" aria-labelledby="atendimentos-titulo">
   <h2 id="atendimentos-titulo">Atendimentos</h2>
   <p>O histórico é registrado para cada alvo atendido. Salvar o planejamento ou a execução mantém o atendimento em rascunho.</p>
@@ -22,7 +23,7 @@
       {% if principal_evidences is defined and service_order.status.value not in ['FINALIZADA', 'CANCELADA'] %}
       {% set principal = principal_evidences.get(row.id, []) %}
       {% if principal | length > 1 %}<p>Evidências principais empatadas por data de coleta; nenhuma foi escolhida pelo ID.</p>{% endif %}
-      {% for evidence in principal %}<p>Evidência principal dinâmica: {% if inventory_access.collections %}<a href="{{ url_for('collections.show_receipt', collection_id=evidence.collection_id) }}">coleta {{ evidence.collection_id }}</a>{% else %}coleta {{ evidence.collection_id }}{% endif %} / {{ evidence.collection.collected_at }}. Cobertura: {{ evidence.related_components | join(', ') }}. Não é evidência final aprovada.</p>{% endfor %}
+      {% for evidence in principal %}<p>Evidência principal dinâmica: {% if inventory_access.collections %}<a href="{{ url_for('collections.show_receipt', collection_id=evidence.collection_id) }}">coleta {{ evidence.collection_id }}</a>{% else %}coleta {{ evidence.collection_id }}{% endif %} / {{ local_timestamp(evidence.collection.collected_at) }}. Cobertura: {{ evidence.related_components | join(', ') }}. Não é evidência final aprovada.</p>{% endfor %}
       {% endif %}
     {% endif %}
     {% set target_id = row.computer_case_id or row.monitor_id or row.workstation_id or row.laboratory_id %}

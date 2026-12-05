@@ -10,9 +10,6 @@
     <a href="{{ url_for('access_requests.queue', status=value) }}"{% if status == value %} aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>
-{% if status == 'PENDING' %}
-  <p>Antes de aprovar, confirme por um canal institucional conhecido que a pessoa enviou a solicitação e exerce a função informada.</p>
-{% endif %}
 {% for item in access_requests %}
   <section class="internal-panel">
     <h2>{{ item.name }}</h2>
@@ -28,9 +25,6 @@
     {% if status == 'PENDING' %}
       <form class="work-form" method="post" action="{{ url_for('access_requests.decide', request_id=item.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label><input type="checkbox" name="verified" value="yes"> Confirmei a autoria do pedido, a identidade e o perfil por um canal institucional conhecido.</label>
-        <label for="access-code-{{ item.id }}">Código informado pelo solicitante</label>
-        <input id="access-code-{{ item.id }}" name="verification_code" type="text" autocomplete="off" maxlength="22">
         <div class="internal-actions">
           <button class="internal-button" type="submit" name="decision" value="approve">Aprovar</button>
           <button class="internal-button" type="submit" name="decision" value="refuse">Recusar</button>

@@ -24,6 +24,14 @@ class AssetDisposalRepository:
         _, field, _, _ = ASSET_TARGETS[kind]
         return db.session.scalar(select(AssetDisposal).where(getattr(AssetDisposal, field) == identity))
 
+    def ticket_target_disposed(self, ticket):
+        kind = ticket.scope.value
+        if kind not in ASSET_TARGETS:
+            return False
+        _, field, _, _ = ASSET_TARGETS[kind]
+        identity = getattr(ticket, field)
+        return identity is not None and self.find(kind, identity) is not None
+
     def disposed_ids(self, kind):
         _, field, _, _ = ASSET_TARGETS[kind]
         column = getattr(AssetDisposal, field)

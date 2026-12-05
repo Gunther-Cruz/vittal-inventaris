@@ -95,7 +95,7 @@ def dispose_monitor(monitor_id):
     except ValueError as error:
         flash(work_message(error), 'error')
     else:
-        flash('Descarte registrado. Consulte o histórico do monitor.', 'success')
+        flash('Baixa patrimonial registrada. Consulte o histórico do monitor.', 'success')
     return redirect(url_for('monitors.show_monitor', monitor_id=monitor_id))
 
 

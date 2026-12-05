@@ -1,10 +1,31 @@
-{% for action in service_order.classification_rules.acoes_permitidas %}
+{% from 'service_orders/_attendance_fields.html' import action_label, quantity_label, field_warning %}
+{% set available = service_order.classification_rules.acoes_permitidas
+  | selectattr('componente', 'in', attendance_components[planning_target.value]) | list %}
+{% set selected = planning_form.getlist('planned_pairs') if planning_form else [] %}
+{% for action in available %}
   {% set token = action.componente ~ ':' ~ action.acao %}
-  {% set input = planning_form if planning_form is defined and planning_form else {} %}
-  {% set selected = planning_form.getlist('planned_pairs') if planning_form is defined and planning_form else [] %}
-  <div class="work-pair">
-    <label class="work-check"><input type="checkbox" name="planned_pairs" value="{{ token }}" {% if token in selected %}checked{% endif %}>Incluir {{ action.componente }} / {{ action.acao }}</label>
-    <label>Ação prevista <select name="planflag_{{ token }}"><option value="true">Sim</option><option value="false" {% if input.get('planflag_' ~ token) == 'false' %}selected{% endif %}>Não</option></select></label>
-    <label>Quantidade prevista (se conhecida) <input type="number" min="1" name="planquantity_{{ token }}" value="{{ input.get('planquantity_' ~ token, '') }}"></label>
-  </div>
+  {% set saved = planning_form if planning_form else {} %}
+  {% set quantity_name = 'planquantity_' ~ token %}
+  <fieldset class="work-pair" data-planned-pair>
+    <legend>{{ action_label(action.componente, action.acao) }}</legend>
+    {% if available | length == 1 %}
+      <input type="hidden" name="planned_pairs" value="{{ token }}">
+    {% else %}
+      <label class="work-check"><input type="checkbox" name="planned_pairs" value="{{ token }}"{% if token in selected %} checked{% endif %}>Incluir esta ação</label>
+    {% endif %}
+    <div class="work-form" data-pair-details>
+      <label>Já estava prevista?
+        <select name="planflag_{{ token }}"><option value="true">Sim</option><option value="false"{% if saved.get('planflag_' ~ token) == 'false' %} selected{% endif %}>Não</option></select>
+      </label>
+      {% if quantity_label(action.componente) %}
+        <label>{{ quantity_label(action.componente) }}
+          <small>Informe a quantidade planejada quando conhecida.</small>
+          <input type="number" min="1" name="{{ quantity_name }}" value="{{ saved.get(quantity_name, '') }}"{% if field_error and field_error[0] == quantity_name %} aria-invalid="true" aria-describedby="erro-{{ quantity_name }}"{% endif %}>
+          {{ field_warning(field_error, quantity_name) }}
+        </label>
+      {% endif %}
+    </div>
+  </fieldset>
+{% else %}
+  <p>Nenhuma ação deste serviço se aplica ao alvo selecionado.</p>
 {% endfor %}

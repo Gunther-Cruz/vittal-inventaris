@@ -135,7 +135,8 @@ class ServiceCatalogClassificationTestCase(unittest.TestCase):
         return re.search(r'name="csrf_token"[^>]*value="([^"]+)"',response.get_data(as_text=True)).group(1)
 
     def classification_form(self, client, identity):
-        response = client.get(f'/service-orders/{identity}')
+        # Interface de 04/12: a OS abre na etapa atual; a classificação fica em "Preparar OS".
+        response = client.get(f'/service-orders/{identity}?step=classify')
         self.assertEqual(200, response.status_code)
         form = ClassificationFormParser()
         form.feed(response.get_data(as_text=True))
@@ -173,31 +174,33 @@ class ServiceCatalogClassificationTestCase(unittest.TestCase):
             self.assertEqual({'previous_maintenance_type': 'CORRETIVA', 'new_maintenance_type': 'PREVENTIVA'},
                 event.adjustment_context)
             self.assertEqual(self.ids['users'][0], event.changed_by_id)
-        page = client.get(f'/service-orders/{identity}').get_data(as_text=True)
+        # Interface de 04/12: o histórico da classificação fica na etapa de histórico da OS.
+        page = client.get(f'/service-orders/{identity}?step=history').get_data(as_text=True)
         self.assertIn('Corretiva → Preventiva', page)
 
     def test_classification_form_requires_explicit_service_without_a_type(self):
         order = self.automatic()
         identity = order.id
         client = self.login()
-        form = self.classification_form(client, identity)
-        self.assertEqual('', form.browser_value)
+        # Interface de 04/12: a OS automática pede 'Assumir' antes de mostrar a classificação.
+        page = client.get(f'/service-orders/{identity}?step=classify').get_data(as_text=True)
+        self.assertIn('Assumir esta OS', page)
+        token = self.token(client, f'/service-orders/{identity}?step=classify')
         before = snapshot()
         response = client.post(f'/service-orders/{identity}/classify', data={
-            'csrf_token': form.csrf_token, 'problem_type_id': form.browser_value,
+            'csrf_token': token, 'problem_type_id': '',
             'maintenance_type': '', 'reason': 'Missing explicit service'})
-        self.assertEqual(302, response.status_code)
+        self.assertEqual(400, response.status_code)  # formulário devolvido com o erro
         self.assertEqual(before, snapshot())
         chosen = self.service(3803).id
         response = client.post(f'/service-orders/{identity}/classify', data={
-            'csrf_token': form.csrf_token, 'problem_type_id': chosen,
+            'csrf_token': token, 'problem_type_id': chosen,
             'maintenance_type': '', 'reason': 'Explicit synthetic service'})
         self.assertEqual(302, response.status_code)
         durable = self.durable(identity)
         self.assertEqual(chosen, durable['problem_type_id'])
         self.assertIsNone(durable['technician_id'])
         self.assertIsNone(durable['maintenance_type'])
-        self.assertEqual(str(chosen), self.classification_form(client, identity).browser_value)
         self.observations.append({'default_service': '', 'explicit_service_id': chosen,
             'no_fictitious_assignee_or_category': True})
 
@@ -220,7 +223,7 @@ class ServiceCatalogClassificationTestCase(unittest.TestCase):
                     response = client.post(f'/service-orders/{identity}/classify', data={
                         'csrf_token': form.csrf_token, 'problem_type_id': submitted,
                         'maintenance_type': 'PREVENTIVA', 'reason': 'No compatible explicit choice'})
-                    self.assertEqual(302, response.status_code)
+                    self.assertEqual(400, response.status_code)  # formulário devolvido com o erro
                     self.assertEqual(before, snapshot())
                 chosen = self.service(3801).id
                 response = client.post(f'/service-orders/{identity}/classify', data={

@@ -1,10 +1,11 @@
 {% extends "internal/work.html" %}
+{% from "internal/_inventory.html" import local_timestamp %}
 {% from "internal/_work.html" import work_label, work_status %}
 {% block title %}Processamento de coletas{% endblock %}
 {% block content %}
-<h1>Processamento de coletas</h1>
+<h1>Diagnóstico de coletas</h1>
 {% include 'collections/_workflow.html' %}
-<p>Processamento, associação e proposta não confirmam a configuração e não encerram OS.</p>
+<p>Consulte falhas, coletas aguardando encaminhamento e vínculos com OS que precisam de atenção.</p>
 <form class="work-filters internal-panel work-filter-panel" method="get" aria-label="Filtrar coletas">
   <label>Consulta <select name="view"><option value="pending">Pendentes</option><option value="all" {% if request.args.get('view') == 'all' %}selected{% endif %}>Todas, inclusive diagnósticos históricos</option></select></label>
   <label>Estado <select name="state"><option value="">Todos</option>{% for state in states %}<option value="{{ state.value }}" {% if request.args.get('state') == state.value %}selected{% endif %}>{{ work_label(state.value) }}</option>{% endfor %}</select></label>
@@ -16,7 +17,7 @@
 <table class="internal-table work-table"><thead><tr><th scope="col">Coleta</th><th scope="col">Gabinete</th><th scope="col">Coletada em</th><th scope="col">Recebida em</th><th scope="col">Estado</th><th scope="col">Associação</th><th scope="col">Ação</th></tr></thead>
 <tbody>{% for receipt in receipts %}<tr>
   <td><a href="{{ url_for('collections.show_receipt', collection_id=receipt.id) }}">{{ receipt.id }} — {{ receipt.external_collection_id }}</a></td>
-  <td>{% if receipt.computer_case_id %}<a href="{{ url_for('computer_cases.show_computer_case', computer_case_id=receipt.computer_case_id) }}">{{ receipt.asset_tag or ('Gabinete ' ~ receipt.computer_case_id) }}</a>{% elif receipt.id in disposed_collection_ids %}Gabinete descartado{% else %}Cadastro pendente{% endif %}</td><td>{{ receipt.collected_at or '-' }}</td><td>{{ receipt.received_at }}</td>
+  <td>{% if receipt.computer_case_id %}<a href="{{ url_for('computer_cases.show_computer_case', computer_case_id=receipt.computer_case_id) }}">{{ receipt.asset_tag or ('Gabinete ' ~ receipt.computer_case_id) }}</a>{% elif receipt.id not in disposed_collection_ids %}Cadastro pendente{% endif %}{% if receipt.id in disposed_collection_ids %}<div class="work-meta">Em baixa patrimonial</div>{% endif %}</td><td>{{ local_timestamp(receipt.collected_at) }}</td><td>{{ local_timestamp(receipt.received_at) }}</td>
   <td>{{ work_status(receipt.processing_status.value) }}</td><td>{{ work_label(receipt.association_status.value) if receipt.association_status else '-' }}</td>
   <td>{% if receipt.id in disposed_collection_ids %}Consulta histórica{% else %}<a href="{{ url_for('collections.show_receipt', collection_id=receipt.id) }}">Ver resultado e próxima ação</a>{% endif %}</td>
 </tr>{% else %}<tr><td colspan="7">Nenhuma coleta para os filtros.</td></tr>{% endfor %}</tbody></table>

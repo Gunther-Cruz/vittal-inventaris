@@ -17,8 +17,34 @@
     'EM_MANUTENCAO': 'Em manutenção',
     'DESATIVADO': 'Desativado',
     'FUNCIONAL_DESALOCADO': 'Funcional desalocado',
-    'DESCARTADO': 'Descartado'
+    'DESCARTADO': 'Em baixa patrimonial'
   }.get(value, value) }}
+{%- endmacro %}
+
+{% macro processor_label(manufacturer, model, missing='Não informado') -%}
+  {%- set raw_brand = manufacturer | trim if manufacturer is string else '' -%}
+  {%- set name = model | trim if model is string else '' -%}
+  {%- set brand = {'genuineintel': 'Intel', 'intel': 'Intel', 'intel corporation': 'Intel',
+    'authenticamd': 'AMD', 'amd': 'AMD', 'advanced micro devices': 'AMD'}.get(raw_brand | lower, raw_brand) -%}
+  {%- set normalized = name | lower | replace('(', ' ') | replace(')', ' ') | replace('®', ' ') | replace('™', ' ')
+    | replace('-', ' ') | replace('/', ' ') | replace(',', ' ') -%}
+  {%- set words = ' ' ~ normalized.split() | join(' ') ~ ' ' -%}
+  {%- set has_brand = brand and (' ' ~ brand | lower ~ ' ') in words -%}
+  {%- if brand == 'AMD' and ' advanced micro devices ' in words -%}{%- set has_brand = true -%}{%- endif -%}
+  {{ [brand if not has_brand else '', name] | select | join(' ') or missing }}
+{%- endmacro %}
+
+{% macro known_size_inches(value) -%}
+  {% if value is number and value is not boolean and value > 0 %}
+    {{ ('%.2f' | format(value)).rstrip('0').rstrip('.').replace('.', ',') }} pol.
+  {% else %}Não informado{% endif %}
+{%- endmacro %}
+
+{% macro storage_label(disk) -%}
+  {% if disk.tipo is string and disk.tipo | trim %}{{ disk.tipo | trim }}{% endif %}
+  {% if disk.capacidade_bytes is number and disk.capacidade_bytes is not boolean and disk.capacidade_bytes > 0 %}
+    {{ ('%g' | format(disk.capacidade_bytes / 1000000000)).replace('.', ',') }} GB
+  {% endif %}
 {%- endmacro %}
 
 {% macro breadcrumb(items) %}

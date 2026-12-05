@@ -40,7 +40,7 @@
       <select id="assunto" name="assunto">
         <option value="">Todos</option>
         {% for value, label in history.topics.items() %}
-          <option value="{{ value }}"{% if history.subject == value %} selected{% endif %}>{{ label }}</option>
+          <option value="{{ value }}"{% if history.subject == value %} selected{% endif %}>{{ 'Baixa patrimonial' if value == 'descarte' else label }}</option>
         {% endfor %}
       </select>
     </label>
@@ -51,7 +51,7 @@
       <input id="fim" name="fim" type="date" value="{{ history.end_date }}" aria-describedby="periodo-ajuda">
     </label>
     <button class="internal-button">Filtrar</button>
-    <a href="{{ url_for('computer_cases.case_history', computer_case_id=history.asset.id) }}">Limpar filtros</a>
+    {% if request.args %}<a href="{{ url_for('computer_cases.case_history', computer_case_id=history.asset.id) }}">Limpar filtros</a>{% endif %}
   </form>
   <p class="work-meta" id="periodo-ajuda">Datas inclusivas, no horário de Brasília. A lista começa pelos eventos mais recentes.</p>
 </div>
@@ -67,7 +67,7 @@
           'allocated': 'Entrada em estação',
           'removed': 'Retirada da estação',
           'attendance': 'Atendimento de manutenção',
-          'disposal': 'Descarte registrado',
+          'disposal': 'Baixa patrimonial registrada',
           'collection': 'Coleta e observações',
           'configuration': 'Versão de configuração confirmada',
           'review': 'Revisão de coleta'
@@ -119,7 +119,7 @@
           {% endif %}
 
         {% elif kind == 'disposal' %}
-          <p>Origem: <a href="{{ url_for('computer_cases.show_computer_case', computer_case_id=history.asset.id, _anchor='descarte') }}">Registro de descarte na ficha</a>.</p>
+          <p>Origem: <a href="{{ url_for('computer_cases.show_computer_case', computer_case_id=history.asset.id, _anchor='descarte') }}">Baixa patrimonial na ficha</a>.</p>
           <p>Técnico responsável: {{ detail.technician or 'Não registrado' }}.</p>
           <p class="work-block">Motivo: {{ detail.reason }}</p>
 

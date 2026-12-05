@@ -22,7 +22,7 @@
       </select>
     </label>
     <button class="internal-button">Filtrar</button>
-    <a href="{{ url_for('tickets.list_tickets') }}">Limpar filtros</a>
+    {% if selected_scope or selected_status or filter_error %}<a href="{{ url_for('tickets.list_tickets') }}">Limpar filtros</a>{% endif %}
   </form>
 </div>
 {% if filter_error %}

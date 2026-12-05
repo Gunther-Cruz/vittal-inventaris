@@ -5,6 +5,7 @@ from datetime import date, datetime, timezone
 from app.domain.enums import (AttendanceResult, CollectionProcessingStatus, CollectionReviewStatus, PerfilUsuario,
     ServiceBehavior, ServiceOrderOrigin, ServiceOrderStatus, ServiceOrderTargetType)
 from app.domain.field_limits import DATABASE_INTEGER_MAX, POWER_SUPPLY_MODEL_MAX, POWER_SUPPLY_WATTS_MAX
+from app.domain.local_time import local_datetime
 from app.domain.models import ServiceOrderAttendance
 from app.domain.service_rules import pair_set
 from app.domain.collection_processing import ACTION_COMPONENTS, PARTITIONS, resolve_context_binding, validate_obligations
@@ -17,6 +18,12 @@ from app.services.service_authorization import require_actor
 from app.services.asset_disposal_service import AssetDisposalService
 from app.services.configuration_continuity_service import ConfigurationContinuityService
 from app.transactions import atomic_service_operation
+
+
+class AttendanceTimeConflict(ValueError):
+    def __init__(self, field):
+        super().__init__('O horário mudou desde que você abriu o formulário. Confira os horários atuais e reaplique a edição.')
+        self.field = field
 
 
 class ServiceOrderAttendanceService:
@@ -240,7 +247,7 @@ class ServiceOrderAttendanceService:
         return order, row
 
     @atomic_service_operation
-    def update_attendance_draft(self, order_id, attendance_id, user, data):
+    def update_attendance_draft(self, order_id, attendance_id, user, data, *, expected_timestamps=None):
         self.actor(user)
         order, row = self.current(order_id, attendance_id)
         self.actor(user)
@@ -255,7 +262,19 @@ class ServiceOrderAttendanceService:
             if name == 'execution':
                 continue
             if name == 'result_description': value = self.text(value)
-            elif name in ('serviced_at', 'intervention_at'): value = self.date(value)
+            elif name in ('serviced_at', 'intervention_at'):
+                value = self.date(value)
+                if expected_timestamps is not None and name in expected_timestamps:
+                    # current() locks and reloads the attendance before this comparison.
+                    stored = getattr(row, name)
+                    display_time = local_datetime(stored) if stored is not None else None
+                    stored_utc = display_time.astimezone(timezone.utc) if display_time is not None else None
+                    if expected_timestamps[name] != stored_utc:
+                        raise AttendanceTimeConflict(name)
+                    if display_time is not None and value is not None:
+                        projected = display_time.replace(tzinfo=None, microsecond=display_time.microsecond // 1000 * 1000)
+                        if local_datetime(value).replace(tzinfo=None) == projected:
+                            value = self.date(stored_utc)
             elif name in self.POWER_SUPPLY_FIELDS: value = self.power_supply_value(name, value)
             elif name == 'result_code': value = AttendanceResult(value) if value not in (None, '') else None
             elif value is not None:

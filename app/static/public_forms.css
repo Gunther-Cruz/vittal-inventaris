@@ -4,7 +4,7 @@ body > main > ul:has(> [data-category]) {
   max-width: 42rem;
   padding: clamp(1rem, 3vw, 1.5rem);
   border: 1px solid var(--public-line);
-  border-radius: 0.75rem;
+  border-radius: var(--public-radius);
   background: #fff;
 }
 
@@ -23,7 +23,7 @@ body > main > ul:has(> [data-category]) {
 
 .public-feedback {
   margin-block: 1rem;
-  border-inline-start: 4px solid #8b231b;
+  border-inline-start: 4px solid var(--public-danger);
 }
 
 .public-feedback p:last-child { margin-bottom: 0; }
@@ -46,7 +46,7 @@ body > main > ul:has(> [data-category]) {
 .public-status {
   width: fit-content;
   padding: 0.15rem 0.55rem;
-  border-radius: 0.375rem;
+  border-radius: var(--public-radius);
   background: var(--public-tint);
   color: var(--public-green);
   font-weight: 650;
@@ -71,14 +71,14 @@ body > main > ul:has(> [data-category]) {
   min-height: 44px;
   padding: 0.55rem 0.7rem;
   border: 1px solid var(--public-control-line);
-  border-radius: 0.375rem;
+  border-radius: var(--public-radius);
   background: #fff;
   color: var(--public-ink);
   font: inherit;
 }
 .public-field textarea { resize: vertical; }
 .public-field [readonly] { background: var(--public-surface); }
-.public-field [aria-invalid="true"] { border-color: #8b231b; }
+.public-field [aria-invalid="true"] { border-color: var(--public-danger); }
 
 .public-field-hint,
 .public-field-error,
@@ -87,7 +87,7 @@ body > main > ul:has(> [data-category]) {
   font-size: 0.9rem;
 }
 .public-field-hint { color: var(--public-muted); }
-.public-field-error { color: #8b231b; }
+.public-field-error { color: var(--public-danger); }
 
 .public-form button,
 .public-copy button {

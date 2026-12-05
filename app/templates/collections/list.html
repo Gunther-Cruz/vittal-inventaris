@@ -1,26 +1,45 @@
 {% extends "internal/work.html" %}
-{% from "internal/_work.html" import work_status, work_label %}
-{% block title %}Recebimentos de coletas | VITTAL Inventaris{% endblock %}
+{% from "internal/_inventory.html" import local_timestamp %}
+{% from "internal/_work.html" import work_status %}
+{% block title %}Coletas recebidas | VITTAL Inventaris{% endblock %}
 {% block content %}
-<h1>Recebimentos de coletas</h1>
+<h1>Coletas recebidas</h1>
 {% include 'collections/_workflow.html' %}
-<p class="work-meta">Até 100 recibos recentes (os que ainda exigem ação ficam na <a href="{{ url_for('collections.pending_collections') }}">fila de pendências</a>, paginada). Consulte a situação para saber se há cadastro, processamento ou revisão pendente.</p>
 {% if receipts %}
-  <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Recibos recentes">
+  <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Coletas recebidas">
     <table class="internal-table work-table">
-      <thead><tr><th scope="col">Execução</th><th scope="col">Patrimônio</th><th scope="col">Recebida em</th><th scope="col">Validação</th><th scope="col">Processamento</th></tr></thead>
+      <thead><tr><th scope="col">Patrimônio</th><th scope="col">Origem e recebimento</th><th scope="col">Situação da coleta</th><th scope="col">Próxima ação</th></tr></thead>
       <tbody>{% for receipt in receipts %}
+        {% set state = receipt.processing_status.value %}
         <tr>
-          <th scope="row"><a href="{{ url_for('collections.show_receipt', collection_id=receipt.id) }}">{{ receipt.external_collection_id }}</a></th>
-          <td>{{ receipt.asset_tag or 'Não registrado' }}</td><td>{{ receipt.received_at }}</td>
-          <td>{{ 'Válida' if receipt.is_valid else 'Inválida' }}</td><td>{{ work_status(receipt.processing_status.value) }}</td>
+          <th scope="row">{{ receipt.asset_tag or 'Não informado' }}<div class="work-meta">Coleta {{ receipt.id }}</div></th>
+          <td>{{ {'LIVE_USB': 'Live USB', 'AGENTE': 'Agente'}.get(receipt.origin.value, 'Não informada') if receipt.origin else 'Não informada' }}<br>{{ local_timestamp(receipt.received_at) }}</td>
+          <td>
+            {% if not receipt.is_valid %}{{ work_status('INVALIDA') }}
+            {% elif receipt.id in disposed_collection_ids %}Em baixa patrimonial
+            {% elif receipt.review_status %}{{ work_status(receipt.review_status.value) }} · Revisão
+            {% elif state == 'BASE_CADASTRO' %}Aguardando confirmação de cadastro
+            {% else %}{{ work_status(state) }}{% endif %}
+          </td>
+          <td>
+            {% if receipt.id in disposed_collection_ids %}
+              <a href="{{ url_for('collections.show_receipt', collection_id=receipt.id) }}">Consultar recibo</a>
+            {% elif receipt.is_valid and state == 'BASE_CADASTRO' and receipt.registration_request_id %}
+              <a href="{{ url_for('registrations.show_request', request_id=receipt.registration_request_id) }}">Conferir cadastro</a>
+            {% elif receipt.is_valid and receipt.review_status and receipt.review_status.value == 'PENDENTE' %}
+              <a href="{{ url_for('collections.show_review', collection_id=receipt.id) }}">{{ 'Revisar alteração' if receipt.different_components else 'Revisar evidência' }}</a>
+            {% else %}
+              <a href="{{ url_for('collections.show_receipt', collection_id=receipt.id) }}">{{ 'Ver correções necessárias' if not receipt.is_valid else 'Ver resultado e ação' if state in ['RECEBIDA', 'AGUARDANDO_CADASTRO'] else 'Ver coleta' }}</a>
+            {% endif %}
+          </td>
         </tr>
       {% endfor %}</tbody>
     </table>
   </div>
-{% else %}<p class="internal-empty">Nenhum recibo de coleta encontrado.</p>{% endif %}
-<section class="internal-section" aria-labelledby="tentativas">
-  <h2 id="tentativas">Tentativas de recebimento</h2>
+{% else %}<p class="internal-empty">Nenhuma coleta recebida.</p>{% endif %}
+<details class="internal-section internal-disclosure">
+  <summary>Tentativas de envio</summary>
+  <p>Os resultados abaixo registram cada envio, inclusive reenvios e rejeições.</p>
   {% include 'collections/_attempts.html' %}
-</section>
+</details>
 {% endblock %}

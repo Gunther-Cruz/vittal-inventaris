@@ -1,6 +1,10 @@
 {% extends "internal/work.html" %}
-{% from "internal/_inventory.html" import breadcrumb %}
+{% from "internal/_inventory.html" import breadcrumb, local_timestamp %}
 {% from "internal/_work.html" import work_label, work_status, work_context %}
+{% block head %}
+  {{ super() }}
+  <script defer src="{{ url_for('static', filename='attendance_fields.js') }}"></script>
+{% endblock %}
 {% block title %}OS {{ service_order.id }} | VITTAL Inventaris{% endblock %}
 {% block content %}
 {% set behavior = service_order.required_behavior.value %}
@@ -18,9 +22,9 @@
     <div><dt>Origem</dt><dd>{{ work_label(service_order.origin.value) }}</dd></div>
     <div><dt>Técnico</dt><dd>{{ service_order.technician.nome if service_order.technician else 'Sem responsável' }}</dd></div>
     <div><dt>Chamado</dt><dd>{% if service_order.ticket %}<a href="{{ url_for('tickets.show_ticket', ticket_id=service_order.ticket.id) }}">{{ service_order.ticket.protocol }}</a>{% else %}Sem chamado vinculado{% endif %}</dd></div>
-    <div><dt>Abertura</dt><dd>{{ (service_order.opened_at | local_time).strftime('%d/%m/%Y %H:%M') }}</dd></div>
+    <div><dt>Abertura</dt><dd>{{ local_timestamp(service_order.opened_at) }}</dd></div>
     {% if service_order.closed_at %}
-      <div><dt>Encerramento</dt><dd>{{ (service_order.closed_at | local_time).strftime('%d/%m/%Y %H:%M') }}{% if service_order.closed_by %} · {{ service_order.closed_by.nome }}{% endif %}</dd></div>
+      <div><dt>Encerramento</dt><dd>{{ local_timestamp(service_order.closed_at) }}{% if service_order.closed_by %} · {{ service_order.closed_by.nome }}{% endif %}</dd></div>
     {% endif %}
   </dl>
 </details>
@@ -91,7 +95,7 @@
   <h3>Histórico da classificação</h3>
   <ol class="work-history">
     {% for event in classification_history %}
-      <li>{{ event.changed_at }} · {{ event.changed_by.nome }} · {{ event.reason }}<br>
+      <li>{{ local_timestamp(event.changed_at) }} · {{ event.changed_by.nome }} · {{ event.reason }}<br>
         {{ event.previous_rules.nome if event.previous_rules else 'Sem classificação' }} → {{ event.new_rules.nome }}
         {% if event.adjustment_context and 'previous_maintenance_type' in event.adjustment_context and 'new_maintenance_type' in event.adjustment_context %}
           <div>Tipo de manutenção: {{ work_label(event.adjustment_context.previous_maintenance_type) or 'Sem classificação' }} → {{ work_label(event.adjustment_context.new_maintenance_type) or 'Sem classificação' }}</div>

@@ -4,9 +4,11 @@
   --public-ink: #1f2937;
   --public-muted: #475569;
   --public-surface: #f5f7f6;
-  --public-line: #d0d9d3;
+  --public-line: #d2dcd5;
   --public-control-line: #74837a;
   --public-tint: #e7f0eb;
+  --public-radius: 0.625rem;
+  --public-danger: #8b231b;
 }
 
 * {
@@ -86,6 +88,8 @@ summary:focus-visible,
   min-height: 44px;
 }
 
+.public-nav [aria-current="page"] { color: var(--public-green); }
+
 .public-brand {
   font-size: 1.125rem;
   font-weight: 750;
@@ -129,7 +133,7 @@ summary:focus-visible,
   min-height: 100%;
   padding: 1.125rem;
   border: 1px solid var(--public-control-line);
-  border-radius: 0.75rem;
+  border-radius: var(--public-radius);
   background: #fff;
   text-decoration: none;
 }
@@ -258,7 +262,7 @@ summary:focus-visible,
 .empty-state {
   padding: 1rem;
   border: 1px solid var(--public-line);
-  border-radius: 0.75rem;
+  border-radius: var(--public-radius);
   background: #fff;
 }
 

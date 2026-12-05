@@ -72,11 +72,15 @@ class CollectionStructuresTestCase(unittest.TestCase):
         return result
 
     def configuration(self,source,index=0,number=1):
+        # Since revision 45e6c97bf2a3 a version reads its RAM occurrences from the
+        # origin receipt; the fixture places them in that report.
+        source.report={'fixture':True,'dados':{'configuracao':{'memoria':{'modulos':[deepcopy(MODULE),deepcopy(MODULE)]}}}}
+        db.session.add(source)
         result=CaseConfiguration(computer_case_id=self.case_ids[index],version_number=number,
             source_collection_id=source.id,confirmed_by_id=self.user_id,confirmed_at=STAMP,
             cpu_manufacturer='Synthetic',cpu_model='CPU-1',motherboard_manufacturer='Synthetic',motherboard_model='Board-1',
             bios_manufacturer='Synthetic',bios_version='1.20',bios_date=date(2024,1,2),os_identifier='synthetic-linux',os_version='1',
-            memory_modules=[deepcopy(MODULE),deepcopy(MODULE)],storage_devices=[deepcopy(DISK),deepcopy(DISK)],
+            storage_devices=[deepcopy(DISK),deepcopy(DISK)],
             cpu_anchor_collection_id=source.id,motherboard_anchor_collection_id=source.id)
         db.session.add(result)
         db.session.commit()
@@ -116,7 +120,8 @@ class CollectionStructuresTestCase(unittest.TestCase):
                                   'before':before,'failed_write_rolled_back':True,'session_recovered':True})
 
     def test_mapper_contract_and_native_postgresql_types(self):
-        self.assertEqual([45,7,9,19],[len(model.__table__.columns) for model in NEW_MODELS])
+        # CaseConfiguration lost its RAM column in 45e6c97bf2a3 (read from the origin receipt).
+        self.assertEqual([45,7,9,18],[len(model.__table__.columns) for model in NEW_MODELS])
         for model in NEW_MODELS:
             for column in model.__table__.columns:
                 if isinstance(column.type,sa.Enum):
@@ -240,7 +245,8 @@ class CollectionStructuresTestCase(unittest.TestCase):
         configuration=self.configuration(collection)
         for value in ('[]','null'):
             self.reject('UPDATE coleta SET relatorio=CAST(:value AS jsonb) WHERE id=:id',{'value':value,'id':collection.id},'23514','ck_coleta_relatorio_object')
-        for column,value,constraint in (('ram','[]','ck_config_memory_array'),('discos','{}','ck_config_storage_array'),('ram','null','ck_config_memory_array')):
+        # The RAM array column and its check left the table in 45e6c97bf2a3.
+        for column,value,constraint in (('discos','{}','ck_config_storage_array'),):
             self.reject(f'UPDATE configuracao_gabinete SET {column}=CAST(:value AS jsonb) WHERE id=:id',
                         {'value':value,'id':configuration.id},'23514',constraint)
         self.reject('UPDATE coleta SET aplicacao_automatica=CAST(:value AS jsonb),processada_em=:stamp,processamento=\'PROCESSADA\' WHERE id=:id',

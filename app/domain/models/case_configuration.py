@@ -1,7 +1,11 @@
 """Approved persistence structure; future services own transitions and JSON elements."""
 
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import column_property
 
+from app.domain.models.collection import Collection
+from app.domain.ram import project_memory_modules
 from app.extensions import db
 
 
@@ -23,7 +27,6 @@ class CaseConfiguration(db.Model):
     bios_date = db.Column('bios_data', db.Date, nullable=False)
     os_identifier = db.Column('so_identificador', db.Text, nullable=False)
     os_version = db.Column('so_versao', db.Text, nullable=False)
-    memory_modules = db.Column('ram', JSONB(none_as_null=True).with_variant(db.JSON(none_as_null=True), "sqlite"), nullable=False)
     storage_devices = db.Column('discos', JSONB(none_as_null=True).with_variant(db.JSON(none_as_null=True), "sqlite"), nullable=False)
     cpu_anchor_collection_id = db.Column('cpu_coleta_base_id', db.Integer, nullable=False)
     motherboard_anchor_collection_id = db.Column('placa_coleta_base_id', db.Integer, nullable=False)
@@ -36,7 +39,6 @@ class CaseConfiguration(db.Model):
         db.UniqueConstraint('id', 'id_gabinete', name='uq_config_id_case'),
         db.CheckConstraint('numero > 0', name='ck_config_positive_number'),
         db.CheckConstraint('length(trim(cpu_fabricante)) > 0 AND length(trim(cpu_modelo)) > 0 AND length(trim(placa_fabricante)) > 0 AND length(trim(placa_modelo)) > 0 AND length(trim(bios_fabricante)) > 0 AND length(trim(bios_versao)) > 0 AND length(trim(so_identificador)) > 0 AND length(trim(so_versao)) > 0', name='ck_config_comparators_nonempty'),
-        db.CheckConstraint("ram IS NULL OR (CASE WHEN jsonb_typeof(ram) = 'array' THEN jsonb_array_length(ram) > 0 ELSE FALSE END)", name='ck_config_memory_array').ddl_if(dialect="postgresql"),
         db.CheckConstraint("discos IS NULL OR (CASE WHEN jsonb_typeof(discos) = 'array' THEN jsonb_array_length(discos) > 0 ELSE FALSE END)", name='ck_config_storage_array').ddl_if(dialect="postgresql"),
         db.ForeignKeyConstraint(['id_gabinete'], ['gabinete.id_gabinete'], name='fk_config_case'),
         db.ForeignKeyConstraint(['confirmada_por_id'], ['usuario.id'], name='fk_config_confirmed_by'),
@@ -58,3 +60,16 @@ class CaseConfiguration(db.Model):
     motherboard_anchor_collection = db.relationship("Collection", viewonly=True,
         primaryjoin="and_(CaseConfiguration.motherboard_anchor_collection_id == Collection.id, CaseConfiguration.computer_case_id == Collection.computer_case_id)",
         foreign_keys=[motherboard_anchor_collection_id])
+
+    # The fixed origin supplied the mandatory RAM observation for this version.
+    # Read only that array from PostgreSQL, never the case's latest receipt.
+    reported_memory_modules = column_property(select(
+        Collection.report["dados"]["configuracao"]["memoria"]["modulos"],
+    ).where(
+        Collection.id == source_collection_id,
+        Collection.computer_case_id == computer_case_id,
+    ).correlate_except(Collection).scalar_subquery())
+
+    @property
+    def memory_modules(self):
+        return project_memory_modules(self.reported_memory_modules)

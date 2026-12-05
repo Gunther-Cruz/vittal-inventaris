@@ -26,3 +26,41 @@
   {% else %}{{ value }}
   {% endif %}
 {%- endmacro %}
+
+{% macro comparison_field(label, rendered, changed) -%}
+  <dt>{{ label }}</dt><dd>{% if changed %}<mark>{{ rendered }}</mark>{% else %}{{ rendered }}{% endif %}</dd>
+{%- endmacro %}
+
+{% macro comparison_value(group, item, other, highlight) %}
+  {% set value = item.get('value') %}
+  {% set other_value = other.get('value') %}
+  {% if value is none %}
+    {{ 'Leitura indisponível' if item.get('availability') == 'UNAVAILABLE' else 'Não informado' }}
+  {% elif value is mapping and other_value is mapping %}
+    {% set labels = {'fabricante_id':'Fabricante', 'modelo':'Modelo', 'fabricante':'Fabricante', 'versao':'Versão',
+      'data':'Data', 'id':'Sistema', 'version_id':'Versão'} %}
+    <dl>{% for field, observed in value.items() %}
+      {{ comparison_field(labels.get(field, field), observed if observed is not none else 'Não informado', highlight and observed != other_value.get(field)) }}
+    {% endfor %}</dl>
+  {% elif group in ['RAM', 'DISCO', 'FIRMWARE_DISCO'] and other_value is sequence and other_value is not string %}
+    {% set fields = {'RAM':[('capacidade_bytes','Capacidade'), ('slot','Slot'), ('fabricante','Fabricante'), ('modelo','Modelo'), ('frequencia_hz','Frequência')],
+      'DISCO':[('capacidade_bytes','Capacidade'), ('tipo','Tipo'), ('fabricante','Fabricante'), ('modelo','Modelo')],
+      'FIRMWARE_DISCO':[('firmware','Versão de firmware'), ('fabricante','Fabricante'), ('modelo','Modelo')]} %}
+    {% if value %}
+      <ul>{% for record in value %}<li><dl>
+        {% for key, label in fields[group] %}
+          {% set setting = record.get(key) %}
+          {% set difference = (value | map(attribute=key) | map('string') | sort) != (other_value | map(attribute=key) | map('string') | sort) %}
+          {% if key == 'capacidade_bytes' and setting is number %}
+            {% set rendered = ('%g' | format(setting / (1073741824 if group == 'RAM' else 1000000000))).replace('.', ',') ~ (' GiB' if group == 'RAM' else ' GB') %}
+          {% elif key == 'frequencia_hz' and setting is number %}
+            {% set rendered = ('%g' | format(setting / 1000000)).replace('.', ',') ~ ' MHz' %}
+          {% else %}{% set rendered = setting if setting is not none else 'Não informado' %}{% endif %}
+          {{ comparison_field(label, rendered, highlight and difference) }}
+        {% endfor %}
+      </dl></li>{% endfor %}</ul>
+    {% else %}Nenhum dispositivo informado.{% endif %}
+  {% else %}
+    {{ configuration_value(group, value) }}
+  {% endif %}
+{% endmacro %}

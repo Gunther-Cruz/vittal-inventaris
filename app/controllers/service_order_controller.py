@@ -1,16 +1,20 @@
+from datetime import datetime, timezone
+
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from app.controllers.internal_work import work_message
 from app.controllers.list_filters import INVALID_FILTER_STATUS, FilterError, accepted_values, read_filters
 from app.domain.enums import AttendanceResult, MaintenanceType, ServiceBehavior, ServiceOrderStatus, ServiceOrderTargetType
+from app.repositories.asset_disposal_repository import AssetDisposalRepository
 from app.security.decorators import permissao_requerida
 from app.security.permissions import can_manage_service_orders, can_view_service_orders
 from app.services.service_order_service import ServiceOrderService, order_targets_asset
 from app.services.ticket_service import TicketService
 from app.services.problem_type_service import ProblemTypeService
-from app.services.service_order_attendance_service import ServiceOrderAttendanceService
+from app.services.service_order_attendance_service import AttendanceTimeConflict, ServiceOrderAttendanceService
 from app.domain.service_rules import SERVICE_CATALOG
+from app.domain.local_time import LOCAL_TIMEZONE
 
 service_orders_bp = Blueprint("service_orders", __name__, url_prefix="/service-orders")
 
@@ -93,7 +97,7 @@ def show_service_order(service_order_id: int):
     return _render_service_order(service_order_id)
 
 
-def _render_service_order(service_order_id, *, failed_step=None, form_data=None, attendance_id=None):
+def _render_service_order(service_order_id, *, failed_step=None, form_data=None, attendance_id=None, field_error=None):
     """Internal details of a service order and its current lifecycle actions."""
     service = ServiceOrderService()
     service_order = _get_service_order_or_404(service, service_order_id)
@@ -139,6 +143,8 @@ def _render_service_order(service_order_id, *, failed_step=None, form_data=None,
         attendance_errors=attendance_errors,
         workflow_form=form_data,
         failed_step=failed_step,
+        field_error=field_error,
+        attendance_components=attendance_service.TARGET_COMPONENTS,
         attendance_results=AttendanceResult,
         technicians=ServiceOrderAttendanceService().technicians() if can_manage_service_orders(current_user) else [],
         principal_evidences=_principal_evidences(service_order.id),
@@ -326,6 +332,7 @@ def _render_form(ticket=None, form_data=None):
     return render_template(
         "service_orders/form.html",
         ticket=ticket,
+        ticket_target_disposed=ticket is not None and AssetDisposalRepository().ticket_target_disposed(ticket),
         form_data=form_data,
         available_services=ProblemTypeService().list_active_by_scope(scope.value) if scope is not None else [],
         target_types=ServiceOrderTargetType,
@@ -389,6 +396,59 @@ def _form_identity(value):
         raise ValueError('Os dados do formulário estão incompletos ou inválidos. Recarregue a página e tente de novo.') from None
 
 
+class AttendanceFieldError(ValueError):
+    def __init__(self, field, message):
+        super().__init__(message)
+        self.field = field
+
+
+def _attendance_integer(form, field):
+    try:
+        return _form_integer(form.get(field))
+    except ValueError as error:
+        raise AttendanceFieldError(field, str(error)) from error
+
+
+ATTENDANCE_TIMESTAMPS = ('serviced_at', 'intervention_at')
+
+
+def _attendance_instant(value, field):
+    if not value:
+        return None
+    try:
+        instant = datetime.fromisoformat(value)
+        if instant.tzinfo is None:
+            if 'T' not in value:
+                raise ValueError('Expected a date and time.')
+            instant = instant.replace(tzinfo=LOCAL_TIMEZONE)
+        return ServiceOrderAttendanceService.date(instant)
+    except (ValueError, OverflowError) as error:
+        raise AttendanceFieldError(field, 'Informe uma data e hora válidas, até o momento atual.') from error
+
+
+def _attendance_timestamp_expectations(form):
+    expected = {}
+    for field in ATTENDANCE_TIMESTAMPS:
+        if field not in form:
+            continue
+        entered = form[field]
+        expected_field = f'{field}_original'
+        # Offset-bearing ISO inputs keep their legacy write semantics.
+        if entered and datetime.fromisoformat(entered).tzinfo is not None:
+            continue
+        if expected_field not in form and not entered:
+            continue
+        try:
+            original = form[expected_field]
+            original = datetime.fromisoformat(original) if original else None
+            if original is not None and original.tzinfo is None:
+                raise ValueError('Expected an offset-bearing version.')
+            expected[field] = original.astimezone(timezone.utc) if original is not None else None
+        except (KeyError, ValueError, OverflowError) as error:
+            raise AttendanceFieldError(field, 'Reabra a ordem e confira o horário atual antes de editar.') from error
+    return expected
+
+
 def _planned_actions(form):
     actions = []
     for token in form.getlist('planned_pairs'):
@@ -399,7 +459,7 @@ def _planned_actions(form):
         if flag not in ('true', 'false'):
             raise ValueError('Invalid planned flag.')
         actions.append({'componente': component, 'acao': action, 'prevista': flag == 'true',
-            'quantidade_prevista': _form_integer(form.get('planquantity_' + token))})
+            'quantidade_prevista': _attendance_integer(form, 'planquantity_' + token)})
     return actions
 
 
@@ -414,7 +474,7 @@ def _attendance_form(operation):
     common = {'csrf_token'}
     if operation == 'register':
         ServiceOrderAttendanceService.fields(form, common | {'target_type', 'target_id', 'planned_pairs'} | _planning_fields())
-        return {'target_type': form.get('target_type'), 'target_id': _form_integer(form.get('target_id')),
+        return {'target_type': form.get('target_type'), 'target_id': _attendance_integer(form, 'target_id'),
                 'actions': _planned_actions(form)}
     if operation == 'extend':
         ServiceOrderAttendanceService.fields(form, common | {'planned_pairs', 'reason'} | _planning_fields())
@@ -437,16 +497,19 @@ def _attendance_form(operation):
             if value not in ('', 'true', 'false'):
                 raise ValueError('Invalid executed flag.')
             execution.append({'sequencia': sequence, 'executada': {'': None, 'true': True, 'false': False}[value],
-                'quantidade_executada': _form_integer(form.get(f'quantity_{sequence}')),
+                'quantidade_executada': _attendance_integer(form, f'quantity_{sequence}'),
                 'justificativa': form.get(f'justification_{sequence}'), 'observacao': form.get(f'observation_{sequence}')})
-    ServiceOrderAttendanceService.fields(form, common | static | dynamic)
+    ServiceOrderAttendanceService.fields(form, common | static | dynamic | {f'{field}_original' for field in ATTENDANCE_TIMESTAMPS})
     data = {key: form.get(key) for key in static if key in form}
+    for field in ATTENDANCE_TIMESTAMPS:
+        if field in data:
+            data[field] = _attendance_instant(data[field], field)
     if 'responsible_technician_id' in data:
         data['responsible_technician_id'] = _form_integer(data['responsible_technician_id'])
     if 'proposed_power_supply_model' in data:
         data['proposed_power_supply_model'] = data['proposed_power_supply_model'] or None
     if 'proposed_power_supply_watts' in data:
-        data['proposed_power_supply_watts'] = _form_integer(data['proposed_power_supply_watts'])
+        data['proposed_power_supply_watts'] = _attendance_integer(form, 'proposed_power_supply_watts')
     if 'proposed_power_supply_dual_voltage' in data:
         flag = data['proposed_power_supply_dual_voltage']
         if flag not in ('', 'true', 'false'):
@@ -475,20 +538,29 @@ def _write_attendance(order_id, identity, operation):
         data = _attendance_form(operation)
         if operation == 'register':
             service.register_attendance(order_id, current_user, data)
+        elif operation == 'draft':
+            service.update_attendance_draft(order_id, identity, current_user, data,
+                                            expected_timestamps=_attendance_timestamp_expectations(request.form))
         else:
-            method = {'draft': service.update_attendance_draft, 'extend': service.extend_attendance,
-                      'context': service.complement_context}[operation]
+            method = {'extend': service.extend_attendance, 'context': service.complement_context}[operation]
             method(order_id, identity, current_user, data)
     except PermissionError:
         abort(403)
     except ValueError as error:
-        flash(work_message(error), 'error')
+        message = work_message(error)
+        field_error = (error.field, message) if isinstance(error, (AttendanceFieldError, AttendanceTimeConflict)) else None
+        form_data = request.form
+        if isinstance(error, AttendanceTimeConflict):
+            form_data = form_data.copy()
+            for field in ATTENDANCE_TIMESTAMPS:
+                form_data.pop(field, None)
+        if not field_error:
+            flash(message, 'error')
         if operation == 'register':
-            return _render_service_order(order_id, failed_step='plan', form_data=request.form), 400
+            return _render_service_order(order_id, failed_step='plan', form_data=request.form, field_error=field_error), 400
         if operation in ('draft', 'extend'):
             return _render_service_order(order_id, failed_step='service' if operation == 'draft' else 'actions',
-                                         form_data=request.form,
-                                         attendance_id=identity), 400
+                                         form_data=form_data, attendance_id=identity, field_error=field_error), 400
         return redirect(url_for('service_orders.show_service_order', service_order_id=order_id, step='manage'))
     else:
         flash('Atendimento salvo.', 'success')

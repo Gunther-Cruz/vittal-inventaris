@@ -1,0 +1,86 @@
+{% from "internal/_inventory.html" import capacity_gib, local_timestamp %}
+
+{% macro text(value) -%}
+  {{ value if value is not none and value is not undefined and value != '' else 'Não informado' }}
+{%- endmacro %}
+
+{% if receipt.is_valid and receipt.report is mapping %}
+  {% set data = receipt.report.get('dados') or {} %}
+  {% set config = data.get('configuracao') or {} %}
+  {% set diagnostic = data.get('diagnostico') or {} %}
+  {% set cpu = config.get('processador') or {} %}
+  {% set board = config.get('placa_mae') or {} %}
+  {% set memory = (config.get('memoria') or {}).get('modulos') %}
+  {% set disks = (config.get('armazenamento') or {}).get('dispositivos') %}
+  {% set system = config.get('sistema') or {} %}
+  {% set os = system.get('sistema_operacional') or {} %}
+  {% set secure_boot = (system.get('firmware') or {}).get('secure_boot') or {} %}
+  <section class="internal-section" aria-labelledby="dados-observados">
+    <h2 id="dados-observados">Dados observados nesta coleta</h2>
+    <p>{{ {'LIVE_USB': 'Live USB', 'AGENTE': 'Agente'}.get(receipt.origin.value, 'Origem não informada') if receipt.origin else 'Origem não informada' }} · {{ local_timestamp(receipt.collected_at) }}</p>
+    <p>Esta leitura registra o que o relatório observou. A configuração confirmada está na ficha do gabinete.</p>
+    <div class="internal-cards">
+      <article>
+        <h3>Processador</h3>
+        {% if (diagnostic.get('processador') or {}).get('coletado') is sameas false %}<p>Leitura indisponível na origem.</p>
+        {% elif cpu %}
+          <dl><dt>Modelo</dt><dd>{{ text(cpu.modelo) }}</dd>
+          <dt>Fabricante</dt><dd>{{ text({'GenuineIntel': 'Intel', 'AuthenticAMD': 'AMD'}.get(cpu.fabricante_id, cpu.fabricante_id)) }}</dd>
+          <dt>Arquitetura</dt><dd>{{ text(cpu.arquitetura) }}</dd>
+          <dt>Processadores lógicos</dt><dd>{{ text(cpu.processadores_logicos) }}</dd></dl>
+        {% else %}<p>Dados não informados.</p>{% endif %}
+      </article>
+      <article>
+        <h3>Placa-mãe</h3>
+        {% if board %}
+          <dl><dt>Fabricante</dt><dd>{{ text(board.fabricante) }}</dd>
+          <dt>Modelo</dt><dd>{{ text(board.modelo) }}</dd>
+          <dt>Slots de memória</dt><dd>{{ text(board.total_slots_memoria) }}</dd></dl>
+        {% else %}<p>Dados não informados.</p>{% endif %}
+      </article>
+      <article>
+        <h3>Memória RAM</h3>
+        {% if memory %}
+          <ul>{% for module in memory %}<li>Slot {{ text(module.slot) }} · {{ capacity_gib(module.capacidade_bytes) }}<br>
+            {{ text([module.fabricante, module.modelo] | select | join(' ')) }}
+            {% if module.frequencia_hz is number %} · {{ ('%g' | format(module.frequencia_hz / 1000000)).replace('.', ',') }} MHz{% endif %}
+          </li>{% endfor %}</ul>
+        {% else %}<p>{{ 'Nenhum módulo informado.' if memory == [] else 'Dados não informados.' }}</p>{% endif %}
+      </article>
+      <article>
+        <h3>Discos</h3>
+        {% set disk_diagnostic = diagnostic.get('armazenamento') or {} %}
+        {% if disk_diagnostic.get('coletado') is sameas false %}
+          <p>Leitura indisponível na origem.{% if disk_diagnostic.get('motivo_nao_coletado') %} {{ disk_diagnostic.motivo_nao_coletado }}{% endif %}</p>
+        {% elif disks %}
+          <ul>{% for disk in disks %}<li>{{ text([disk.fabricante, disk.modelo] | select | join(' ')) }}<br>
+            {{ text(disk.tipo) }} · {% if disk.capacidade_bytes is number %}{{ ('%g' | format(disk.capacidade_bytes / 1000000000)).replace('.', ',') }} GB{% else %}Capacidade não informada{% endif %}
+          </li>{% endfor %}</ul>
+        {% else %}<p>{{ 'Nenhum disco informado.' if disks == [] else 'Dados não informados.' }}</p>{% endif %}
+      </article>
+      <article>
+        <h3>Sistema operacional</h3>
+        {% if os %}
+          <dl><dt>Sistema</dt><dd>{{ text(os.pretty_name if os.pretty_name else os.id) }}</dd>
+          <dt>Versão</dt><dd>{{ text(os.version_id) }}</dd>
+          <dt>Kernel</dt><dd>{{ text(system.kernel) }}</dd></dl>
+        {% else %}<p>Dados não informados.</p>{% endif %}
+      </article>
+    </div>
+    <details class="internal-disclosure">
+      <summary>Detalhes técnicos da leitura</summary>
+      <dl class="internal-facts">
+        <div><dt>Socket da placa-mãe</dt><dd>{{ text(board.socket) }}</dd></div>
+        <div><dt>Secure Boot</dt><dd>{% if secure_boot.get('disponivel') is sameas false %}Leitura indisponível{% else %}{{ text(secure_boot.estado) }}{% endif %}</dd></div>
+      </dl>
+      {% if cpu.caches %}<h3>Caches</h3><pre class="work-json" tabindex="0">{{ cpu.caches | tojson(indent=2) }}</pre>{% endif %}
+      {% if data.get('telemetria') %}<h3>Sensores e SMART</h3><pre class="work-json" tabindex="0">{{ data.telemetria | tojson(indent=2) }}</pre>{% endif %}
+      {% if data.get('testes') %}<h3>Testes registrados</h3><pre class="work-json" tabindex="0">{{ data.testes | tojson(indent=2) }}</pre>{% endif %}
+    </details>
+  </section>
+{% else %}
+  <section class="internal-section" aria-labelledby="dados-observados">
+    <h2 id="dados-observados">Dados observados</h2>
+    <p>{{ 'Relatório observado não disponível para consulta.' if receipt.is_valid else 'Dados indisponíveis porque o arquivo foi rejeitado.' }}</p>
+  </section>
+{% endif %}

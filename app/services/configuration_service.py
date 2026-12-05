@@ -9,6 +9,7 @@ from app.domain.collection_processing import (CONFIGURATION_FIELDS, configuratio
     comparison_algorithm_version, resolve_context_binding)
 from app.domain.enums import PerfilUsuario, CollectionReviewStatus as Review, CollectionProcessingStatus as Processing
 from app.domain.models import CaseConfiguration, Usuario
+from app.domain.ram import summarize_memory
 from app.extensions import db
 from app.repositories.case_configuration_repository import CaseConfigurationRepository
 from app.services.collection_processing_service import CollectionProcessingService
@@ -104,6 +105,11 @@ class ConfigurationService:
         if (not original['valid'] or controlled_proposal(reference, original) != receipt.controlled_proposal
                 or sorted(original['changed_groups']) != sorted(receipt.different_components or [])):
             raise ValueError('The fixed proposal does not match its original report/reference/comparison.')
+        # Every new version uses this receipt as its origin, even for changes
+        # outside RAM. Its required observation must reconstruct this proposal.
+        observed_memory = original['after']['RAM']
+        if observed_memory['availability'] != 'KNOWN' or observed_memory['value'] != proposal['memory_modules']:
+            raise ValueError('The version source does not contain the proposed RAM occurrences.')
         return proposal, compare_collection(reference, configuration_report(proposal), algorithm_version=version)
 
     @staticmethod
@@ -195,6 +201,10 @@ class ConfigurationService:
         events = []
         if action == 'APPROVE':
             if comparison['changed_groups']:
+                memory_modules = proposal.pop('memory_modules')
+                if comparison['controlled']['RAM']['status'] == 'DIFFERENT':
+                    for field, value in summarize_memory(memory_modules).items():
+                        setattr(case, field, value)
                 proposal['bios_date'] = date.fromisoformat(proposal['bios_date']) if isinstance(proposal['bios_date'], str) else proposal['bios_date']
                 result = CaseConfiguration(computer_case_id=case.id, version_number=current.version_number + 1,
                     source_collection_id=receipt.id, confirmed_by_id=actor.id, confirmed_at=now, **proposal,

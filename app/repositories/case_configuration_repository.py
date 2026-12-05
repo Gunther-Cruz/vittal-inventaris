@@ -8,6 +8,7 @@ from app.domain.models import (
 )
 from app.domain.enums import CollectionReviewStatus
 from app.domain.collection_processing import CONFIGURATION_FIELDS
+from app.domain.ram import project_memory_modules
 from app.extensions import db
 from app.repositories.asset_disposal_repository import AssetDisposalRepository
 
@@ -21,7 +22,8 @@ class CaseConfigurationRepository:
         'review_checked_at', 'review_decided_by_id', 'review_decided_at', 'review_reason', 'resulting_configuration_id',
         'review_superseded_at', 'observation_adjustments_on_decision', 'association_context', 'automatic_application')
     CONFIGURATION_FIELDS = ('id', 'computer_case_id', 'version_number', 'source_collection_id', 'confirmed_by_id',
-        'confirmed_at', 'cpu_anchor_collection_id', 'motherboard_anchor_collection_id', *CONFIGURATION_FIELDS.keys())
+        'confirmed_at', 'cpu_anchor_collection_id', 'motherboard_anchor_collection_id',
+        *(field for field in CONFIGURATION_FIELDS if field != 'memory_modules'))
 
     @staticmethod
     def _snapshot(model, fields, identity):
@@ -36,7 +38,23 @@ class CaseConfigurationRepository:
         return self._snapshot(Collection, self.REVIEW_FIELDS, identity)
 
     def configuration_snapshot(self, identity):
-        return self._snapshot(CaseConfiguration, self.CONFIGURATION_FIELDS, identity)
+        with db.session.no_autoflush:
+            row = db.session.execute(self._configuration_snapshot_statement().where(
+                CaseConfiguration.id == identity)).mappings().one_or_none()
+            return self._with_memory_modules(row) if row is not None else None
+
+    @classmethod
+    def _configuration_snapshot_statement(cls):
+        return select(
+            *(getattr(CaseConfiguration, field).label(field) for field in cls.CONFIGURATION_FIELDS),
+            CaseConfiguration.reported_memory_modules.label("reported_memory_modules"),
+        )
+
+    @staticmethod
+    def _with_memory_modules(row):
+        snapshot = dict(row)
+        snapshot["memory_modules"] = project_memory_modules(snapshot.pop("reported_memory_modules"))
+        return snapshot
 
     def case_snapshot(self, identity):
         return self._snapshot(ComputerCase, ('id', 'asset_tag', 'latest_eligible_collection_id',
@@ -58,8 +76,8 @@ class CaseConfigurationRepository:
 
     def version_snapshots(self, case_id):
         with db.session.no_autoflush:
-            return [dict(row) for row in db.session.execute(select(*(getattr(CaseConfiguration, field).label(field)
-                for field in self.CONFIGURATION_FIELDS)).where(CaseConfiguration.computer_case_id == case_id)
+            return [self._with_memory_modules(row) for row in db.session.execute(
+                self._configuration_snapshot_statement().where(CaseConfiguration.computer_case_id == case_id)
                 .order_by(CaseConfiguration.version_number.desc())).mappings()]
 
     def review_queue(self, page, state=None, case_id=None):
@@ -129,7 +147,7 @@ class CaseConfigurationRepository:
             Usuario, Usuario.id == CaseConfiguration.confirmed_by_id,
         ).join(Collection, Collection.id == CaseConfiguration.source_collection_id)
 
-    def find_current_by_computer_case(self, computer_case_id: int) -> RowMapping | None:
+    def find_current_by_computer_case(self, computer_case_id: int) -> dict | None:
         # Projections avoid returning a dirty identity-map object as confirmed
         # state. no_autoflush also prevents a read from flushing pending work.
         statement = self._confirmation_statement().add_columns(
@@ -142,13 +160,19 @@ class CaseConfigurationRepository:
             CaseConfiguration.bios_date.label("bios_date"),
             CaseConfiguration.os_identifier.label("os_identifier"),
             CaseConfiguration.os_version.label("os_version"),
-            CaseConfiguration.memory_modules.label("memory_modules"),
+            CaseConfiguration.reported_memory_modules.label("reported_memory_modules"),
             CaseConfiguration.storage_devices.label("storage_devices"),
-        ).where(CaseConfiguration.computer_case_id == computer_case_id).order_by(
+            ComputerCase.ram_manufacturer.label("ram_manufacturer"),
+            ComputerCase.ram_total_capacity_bytes.label("memory_bytes"),
+            ComputerCase.ram_frequency_hz.label("ram_frequency_hz"),
+        ).join(ComputerCase, ComputerCase.id == CaseConfiguration.computer_case_id).where(
+            CaseConfiguration.computer_case_id == computer_case_id,
+        ).order_by(
             CaseConfiguration.version_number.desc(), CaseConfiguration.id.desc(),
         ).limit(1)
         with db.session.no_autoflush:
-            return db.session.execute(statement).mappings().one_or_none()
+            row = db.session.execute(statement).mappings().one_or_none()
+            return self._with_memory_modules(row) if row is not None else None
 
     def list_current_summaries(self, computer_case_ids: list[int]) -> dict[int, RowMapping]:
         if not computer_case_ids:
@@ -166,11 +190,12 @@ class CaseConfigurationRepository:
             CaseConfiguration.computer_case_id,
             CaseConfiguration.cpu_manufacturer,
             CaseConfiguration.cpu_model,
-            self._capacity_sum(CaseConfiguration.memory_modules, "memory_item").label("memory_bytes"),
+            ComputerCase.ram_total_capacity_bytes.label("memory_bytes"),
+            CaseConfiguration.storage_devices,
         ).select_from(CaseConfiguration).join(latest, and_(
             CaseConfiguration.computer_case_id == latest.c.case_id,
             CaseConfiguration.version_number == latest.c.version,
-        ))
+        )).join(ComputerCase, ComputerCase.id == CaseConfiguration.computer_case_id)
         with db.session.no_autoflush:
             return {row.computer_case_id: row for row in db.session.execute(statement).mappings()}
 
@@ -208,12 +233,9 @@ class CaseConfigurationRepository:
             else_=None,
         )).select_from(items).correlate(CaseConfiguration).scalar_subquery()
 
-    def capacity_totals(self, configuration_id: int) -> RowMapping | None:
-        # Independent correlated aggregates preserve duplicate occurrences and
-        # cannot multiply RAM by the number of disks (or vice versa).
+    def storage_capacity(self, configuration_id: int):
         statement = select(
-            self._capacity_sum(CaseConfiguration.memory_modules, "memory_item").label("memory_bytes"),
             self._capacity_sum(CaseConfiguration.storage_devices, "storage_item").label("storage_bytes"),
         ).select_from(CaseConfiguration).where(CaseConfiguration.id == configuration_id)
         with db.session.no_autoflush:
-            return db.session.execute(statement).mappings().one_or_none()
+            return db.session.execute(statement).scalar_one_or_none()

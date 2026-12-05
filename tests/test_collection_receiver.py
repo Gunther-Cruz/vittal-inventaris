@@ -397,7 +397,8 @@ class CollectionReceiverTestCase(unittest.TestCase):
         response=self.upload(client,token,fixture()); self.assertEqual(302,response.status_code)
         page=client.get(response.headers['Location']); self.assertEqual(200,page.status_code)
         self.assertIn('Recebida',page.get_data(as_text=True))
-        self.assertIn('Consulte a situação para saber se há cadastro, processamento ou revisão pendente.',client.get('/collections').get_data(as_text=True))
+        # Interface de 04/12: a lista indica a próxima ação de cada coleta em coluna própria.
+        self.assertIn('Próxima ação',client.get('/collections').get_data(as_text=True))
         bad=fixture(); bad['dados']['configuracao']['processador']['modelo']='different'
         self.assertEqual(409,self.upload(client,token,bad).status_code)
         for index,expected in ((1,403),(2,403),(3,302),(None,302)):

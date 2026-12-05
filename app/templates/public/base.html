@@ -8,9 +8,11 @@
 <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
 <header class="public-header">
   <nav class="public-container public-nav" aria-label="Navegação principal">
-    <a class="public-brand" href="{{ url_for('public.home') }}">VITTAL Inventaris</a>
+    {% if (request.script_root ~ request.path) == url_for('public.home') %}<span class="public-brand" aria-current="page">VITTAL Inventaris</span>
+    {% else %}<a class="public-brand" href="{{ url_for('public.home') }}">VITTAL Inventaris</a>{% endif %}
     <div class="public-nav-links">
-      <a href="{{ url_for('public_tickets.lookup_ticket_form') }}">Consultar protocolo</a>
+      {% if (request.script_root ~ request.path) == url_for('public_tickets.lookup_ticket_form') %}<strong aria-current="page">Consultar protocolo</strong>
+      {% else %}<a href="{{ url_for('public_tickets.lookup_ticket_form') }}">Consultar protocolo</a>{% endif %}
       {% if current_user.is_authenticated %}
         <a href="{{ url_for('auth.perfil') }}">Minha conta</a>
         <form method="post" action="{{ url_for('auth.logout') }}">

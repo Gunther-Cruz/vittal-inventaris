@@ -1,5 +1,5 @@
 {% extends "internal/work.html" %}
-{% from "internal/_inventory.html" import breadcrumb %}
+{% from "internal/_inventory.html" import breadcrumb, local_timestamp %}
 {% from "internal/_work.html" import work_status %}
 {% from "collections/_configuration_summary.html" import configuration_value %}
 {% macro field_error(field, errors) %}
@@ -101,7 +101,7 @@
 {% else %}
   <section class="internal-panel" aria-labelledby="decisao-cadastro">
     <h2 id="decisao-cadastro">{{ 'Gabinete cadastrado' if registration.status.value == 'APROVADA' else 'Cadastro recusado' }}</h2>
-    <p>{{ registration.decided_at }} · {{ user_label(registration.decided_by_id) }}</p>
+    <p>{{ local_timestamp(registration.decided_at) }} · {{ user_label(registration.decided_by_id) }}</p>
     {% if registration.decision_reason %}<p>Motivo: {{ registration.decision_reason }}</p>{% endif %}
     {% if registration.created_computer_case_id %}<a class="internal-button" href="{{ url_for('computer_cases.show_computer_case', computer_case_id=registration.created_computer_case_id) }}">Ver gabinete</a>{% endif %}
     {% set waiting_count = collections | selectattr('processing_status.value', 'equalto', 'AGUARDANDO_CADASTRO') | list | length %}
@@ -124,7 +124,7 @@
         <thead><tr><th scope="col">Coleta</th><th scope="col">Recebida</th><th scope="col">Coletada</th><th scope="col">Situação</th><th scope="col">Diagnóstico</th></tr></thead>
         <tbody>{% for item in collections %}<tr>
           <th scope="row"><a href="{{ url_for('collections.show_receipt', collection_id=item.id) }}">Coleta {{ item.id }}{% if item.id == registration.base_collection_id %} (inicial){% endif %}</a></th>
-          <td>{{ item.received_at }}</td><td>{{ item.collected_at }}</td><td>{{ work_status(item.processing_status.value) }}</td>
+          <td>{{ local_timestamp(item.received_at) }}</td><td>{{ local_timestamp(item.collected_at) }}</td><td>{{ work_status(item.processing_status.value) }}</td>
           <td>{% if diagnostics and diagnostics.get(item.id) %}{{ diagnostics[item.id] | join(' · ') }}{% elif item.processing_status.value == 'AGUARDANDO_CADASTRO' and registration.status.value == 'APROVADA' %}Ainda não processada.{% else %}—{% endif %}</td>
         </tr>{% endfor %}</tbody>
       </table>

@@ -2,6 +2,11 @@
 
 
 _WORK_MESSAGES = {
+    "Ativo descartado. O histórico continua disponível para consulta.": "Ativo em baixa patrimonial. O histórico continua disponível para consulta.",
+    "Informe um motivo de descarte válido.": "Informe um motivo válido para a baixa patrimonial.",
+    "Desaloque o ativo antes de registrar o descarte.": "Desvincule o ativo da estação antes de registrar a baixa patrimonial.",
+    "Ativo em funcionamento sem vínculo de alocação. Verifique a inconsistência antes do descarte.": "Ativo em funcionamento sem vínculo de alocação. Verifique a inconsistência antes da baixa patrimonial.",
+    "Conclua ou cancele a OS aberta vinculada a este ativo antes do descarte.": "Conclua ou cancele a OS aberta vinculada a este ativo antes da baixa patrimonial.",
     "Reason is required.": "Informe o motivo.",
     "Solution is required.": "Informe a solução do chamado.",
     "Ticket no longer exists.": "O chamado não está mais disponível.",
@@ -31,6 +36,10 @@ _WORK_MESSAGES = {
     "Service order already has this classification.": "A OS já tem essa classificação.",
     "Attendance dates require an explicit timezone and cannot be in the future.": "Use data e hora com fuso explícito e sem data futura.",
     "Expected a positive integer identity or quantity.": "Informe um identificador ou quantidade inteira positiva.",
+    "Expected a date and time.": "Informe a data e a hora.",
+    "Expected an offset-bearing version.": "Reabra a ordem e confira o horário atual antes de editar.",
+    "Confirmed RAM capacity exceeds the supported total.": "A capacidade total de RAM confirmada excede o limite suportado.",
+    "The version source does not contain the proposed RAM occurrences.": "A coleta de origem da versão não contém os módulos de RAM propostos.",
     "A non-empty explanation is required.": "Informe uma justificativa.",
     "Attendance target does not exist.": "Alvo do atendimento não encontrado.",
     "Attendance target differs from the service order target.": "O alvo atende a outro escopo ou difere do alvo da OS.",

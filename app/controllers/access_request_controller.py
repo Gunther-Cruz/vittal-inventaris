@@ -20,11 +20,11 @@ def request_access():
     if request.method == "POST":
         details = {field: request.form.get(field, "") for field in ("nome", "email", "perfil")}
         try:
-            code = AccessRequestService().submit(request.form)
+            AccessRequestService().submit(request.form)
         except ValueError as exc:
             error = str(exc)
         else:
-            response = make_response(render_template("auth/request_access.html", code=code), 200)
+            response = make_response(render_template("auth/request_access.html", submitted=True), 200)
             response.headers["Cache-Control"] = "no-store"
             return response
 
@@ -56,13 +56,8 @@ def queue():
 def decide(request_id: int):
     decisions = request.form.getlist("decision")
     decision = decisions[0] if len(decisions) == 1 else ""
-    codes = request.form.getlist("verification_code")
     try:
-        AccessRequestService().decide(
-            request_id, current_user, decision=decision,
-            verified=request.form.getlist("verified") == ["yes"],
-            code=codes[0] if len(codes) == 1 else "",
-        )
+        AccessRequestService().decide(request_id, current_user, decision=decision)
     except PermissionError:
         abort(403)
     except LookupError:

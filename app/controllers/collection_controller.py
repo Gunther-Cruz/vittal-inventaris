@@ -40,7 +40,9 @@ def upload_too_large(error):
 @permissao_requerida(can_access_receipts)
 def list_receipts():
     receipts, attempts = CollectionService().list_receipts(current_user)
-    return render_template('collections/list.html', receipts=receipts, attempts=attempts)
+    disposed_ids = AssetDisposalRepository().disposed_collection_ids([receipt.id for receipt in receipts])
+    return render_template('collections/list.html', receipts=receipts, attempts=attempts,
+                           disposed_collection_ids=disposed_ids)
 
 
 @collections_bp.get('/import')

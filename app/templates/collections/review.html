@@ -1,6 +1,7 @@
 {% extends "internal/work.html" %}
+{% from "internal/_inventory.html" import local_timestamp %}
 {% from "internal/_work.html" import work_status %}
-{% from "collections/_configuration_summary.html" import component_name, configuration_value %}
+{% from "collections/_configuration_summary.html" import component_name, configuration_value, comparison_value %}
 {% block title %}Revisão da coleta {{ details.review.id }}{% endblock %}
 {% block content %}
 {% set row = details.review %}
@@ -24,14 +25,14 @@
   {% elif state == 'ULTRAPASSADA' %}<p>Uma configuração mais recente já foi confirmada. Esta proposta permanece no histórico.</p>{% endif %}
   {% if displayed_groups %}
     <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Alterações detectadas">
-      <table class="internal-table work-table"><thead><tr><th scope="col">Componente</th><th scope="col">Configuração de referência</th><th scope="col">Coleta observada</th></tr></thead>
+      <table class="internal-table work-table work-comparison"><thead><tr><th scope="col">Componente</th><th scope="col">Antes · configuração de referência</th><th scope="col">Depois · coleta observada</th></tr></thead>
         <tbody>{% for group in displayed_groups %}{% set item = details.comparison.controlled[group] %}
-          <tr><th scope="row">{{ component_name(group) }}{% if group in details.unresolved %} · Inconclusiva{% endif %}</th><td>{{ configuration_value(group, item.before.get('value')) }}</td><td>{{ configuration_value(group, item.after.get('value')) }}</td></tr>
+          <tr><th scope="row">{{ component_name(group) }}{% if group in details.unresolved %} · Inconclusiva{% endif %}</th><td>{{ comparison_value(group, item.before, item.after, item.status == 'DIFFERENT') }}</td><td>{{ comparison_value(group, item.after, item.before, item.status == 'DIFFERENT') }}</td></tr>
         {% endfor %}</tbody>
       </table>
     </div>
   {% else %}
-    <p>A configuração permanece igual. A coleta pode servir como evidência de uma OS.</p>
+    <p>A comparação não encontrou alteração controlada. Confirme a evidência aqui antes de selecioná-la na OS.</p>
   {% endif %}
   {% if details.evidences %}
     <p>Ordens de serviço relacionadas:</p>
@@ -43,7 +44,7 @@
   {% endif %}
 
   {% if details.asset_disposed and state == 'PENDENTE' %}
-    <p>Gabinete descartado. A proposta está disponível para consulta histórica.</p>
+    <p>Gabinete em baixa patrimonial. A proposta está disponível para consulta histórica.</p>
   {% elif state == 'PENDENTE' %}
     {% if details.unresolved %}<p class="work-error">A comparação ficou inconclusiva. Obtenha uma nova leitura ou recuse com motivo.</p>{% endif %}
     {% if details.relevant and details.relevant.id != row.id %}
@@ -69,9 +70,9 @@
 </section>
 <details class="internal-section internal-disclosure">
   <summary>Detalhes da revisão</summary>
-  <p>Coletada em {{ row.collected_at }} · recebida em {{ row.received_at }}.</p>
+  <p>Coletada em {{ local_timestamp(row.collected_at) }} · recebida em {{ local_timestamp(row.received_at) }}.</p>
   <p>Referência: versão {{ details.base.version_number }} · versão atual: {{ details.current.version_number }}.</p>
-  {% if row.review_decided_at %}<p>Decisão: {{ user_label(row.review_decided_by_id) }} · {{ row.review_decided_at }}.</p>{% endif %}
+  {% if row.review_decided_at %}<p>Decisão: {{ user_label(row.review_decided_by_id) }} · {{ local_timestamp(row.review_decided_at) }}.</p>{% endif %}
   {% if row.review_reason %}<p>Motivo: {{ row.review_reason }}</p>{% endif %}
   <dl>{% for group, item in details.comparison.controlled.items() %}<dt>{{ component_name(group) }}</dt><dd>{{ configuration_value(group, item.after.get('value')) }}</dd>{% endfor %}</dl>
   {% if row.observation_adjustments_on_decision %}

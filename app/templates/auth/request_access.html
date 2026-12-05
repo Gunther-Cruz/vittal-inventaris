@@ -3,15 +3,14 @@
 {% block public_content %}
 <header class="page-heading">
   <h1>Solicitar acesso</h1>
-  {% if not code %}
+  {% if not submitted %}
   <p>Professores e técnicos podem solicitar uma conta. Aguarde a análise da coordenação antes de entrar.</p>
   {% endif %}
 </header>
-{% if code %}
-<section class="public-panel" aria-labelledby="access-code-heading">
-  <h2 id="access-code-heading">Código desta tentativa</h2>
-  <p><code>{{ code }}</code></p>
-  <p>Guarde o código da primeira solicitação. Quando a coordenação entrar em contato por um canal institucional conhecido, informe esse código.</p>
+{% if submitted %}
+<section class="public-panel" aria-labelledby="access-submitted-heading">
+  <h2 id="access-submitted-heading">Solicitação recebida</h2>
+  <p>Aguarde a análise da coordenação antes de entrar com uma conta nova.</p>
   <p>Se você já tem uma conta, entre com seu e-mail e senha.</p>
 </section>
 {% else %}

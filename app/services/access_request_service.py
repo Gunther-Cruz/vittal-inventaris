@@ -1,8 +1,5 @@
 from collections.abc import Mapping
 from datetime import datetime, timezone
-from hashlib import sha256
-from hmac import compare_digest
-from secrets import token_urlsafe
 
 from flask import current_app
 from sqlalchemy.exc import IntegrityError
@@ -28,20 +25,16 @@ class AccessRequestService:
         self.requests = AccessRequestRepository()
         self.users = UsuarioRepository()
 
-    def submit(self, data: Mapping[str, str]) -> str:
-        code = token_urlsafe(16)
+    def submit(self, data: Mapping[str, str]) -> None:
         try:
-            self._submit(data, sha256(code.encode("ascii")).hexdigest())
+            self._submit(data)
         except IntegrityError as error:
             if not is_email_uniqueness_conflict(error, "access_request", "uq_access_request_pending_email"):
                 raise
             # The atomic guard already rolled back a competing submission.
-        # Unused codes are indistinguishable in the public response. Only the
-        # code tied to the retained request can authorize that request.
-        return code
 
     @atomic_service_operation
-    def _submit(self, data: Mapping[str, str], verification_digest: str) -> None:
+    def _submit(self, data: Mapping[str, str]) -> None:
         role = next((role for role in REQUESTABLE_ROLES if role.value == data.get("perfil")), None)
         if role is None:
             raise ValueError("Selecione Professor ou Técnico.")
@@ -66,7 +59,6 @@ class AccessRequestService:
         self.requests.save(AccessRequest(
             name=name, email=email, requested_role=role.value,
             password_hash=AuthService.gerar_hash_senha(password),
-            verification_digest=verification_digest,
             status="PENDING", requested_at=datetime.now(timezone.utc),
         ))
 
@@ -79,7 +71,7 @@ class AccessRequestService:
         return self.requests.count_pending()
 
     @atomic_service_operation
-    def decide(self, request_id: int, actor: Usuario, *, decision: str, verified: bool, code: str) -> None:
+    def decide(self, request_id: int, actor: Usuario, *, decision: str) -> None:
         require_actor(actor, COORDINATOR_ONLY)
         if decision not in {"approve", "refuse"}:
             raise ValueError("Selecione uma decisão válida.")
@@ -92,14 +84,6 @@ class AccessRequestService:
 
         new_user = None
         if decision == "approve":
-            if verified is not True:
-                raise ValueError("Confirme a conferência institucional antes de aprovar.")
-            code = code.strip()
-            if (
-                len(code) != 22 or not code.isascii()
-                or not compare_digest(sha256(code.encode("ascii")).hexdigest(), access_request.verification_digest)
-            ):
-                raise ValueError("O código não corresponde a esta solicitação.")
             role = PerfilUsuario(access_request.requested_role)
             if role not in REQUESTABLE_ROLES:
                 raise ValueError("Perfil solicitado não permitido.")

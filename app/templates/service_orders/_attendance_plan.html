@@ -30,7 +30,10 @@
     <input type="hidden" name="target_type" value="{{ registration_type.value }}">
     {{ choose_target('target_id', 'attendance-target', registration_type, registration_choices, previous_id) }}
     {% endif %}
-    <fieldset><legend>Ações do planejamento</legend>{% with planning_form=registration_form %}{% include 'service_orders/_planned_pairs.html' %}{% endwith %}</fieldset>
+    <fieldset><legend>O que será feito?</legend>
+      <p>Inclua as ações que se aplicam ao alvo. Depois, registre o que de fato foi realizado.</p>
+      {% with planning_form=registration_form, planning_target=registration_type or service_order.target_type %}{% include 'service_orders/_planned_pairs.html' %}{% endwith %}
+    </fieldset>
     <button class="internal-button" type="submit"{% if editable and not registration_choices %} disabled{% endif %}>Salvar e continuar</button>
   </form>
   {% endif %}

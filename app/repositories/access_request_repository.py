@@ -52,7 +52,7 @@ class AccessRequestRepository:
             status="APPROVED" if user is not None else "REFUSED",
             decided_by_id=coordinator_id, decided_at=decided_at,
             approved_user_id=user.id if user is not None else None,
-            password_hash=None, verification_digest=None,
+            password_hash=None,
         ).execution_options(synchronize_session=False))
         if result.rowcount != 1:
             return False

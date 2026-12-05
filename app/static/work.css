@@ -12,16 +12,6 @@
 .work-flow a { display: inline-flex; align-items: center; min-height: 44px; }
 
 .work-filters label { display: grid; gap: 0.25rem; min-width: 0; }
-.work-filters :is(input, select),
-.work-form :is(input:not([type="hidden"], [type="checkbox"]), select, textarea) {
-  max-width: 100%;
-  min-height: 44px;
-  padding: 0.45rem;
-  border: 1px solid var(--inventory-control);
-  border-radius: 0.375rem;
-  background: #fff;
-  color: var(--inventory-ink);
-}
 .work-filter-panel { margin-block: 1rem; }
 
 .work-form {
@@ -39,7 +29,7 @@
   gap: 0.55rem;
   padding: 0.75rem;
   border: 1px solid var(--inventory-control);
-  border-radius: 0.375rem;
+  border-radius: var(--inventory-radius);
 }
 .work-form legend { font-weight: 650; }
 .work-form button { justify-self: start; }
@@ -55,10 +45,10 @@
 .work-meta { margin: 0.25rem 0 1rem; color: var(--inventory-muted); }
 .work-error {
   padding: 0.75rem;
-  border-inline-start: 4px solid #8b231b;
+  border-inline-start: 4px solid var(--inventory-danger);
   background: #fff3ef;
 }
-.work-error-text { color: #8b231b; }
+.work-error-text { color: var(--inventory-danger); }
 
 .work-json {
   max-width: 100%;
@@ -73,3 +63,9 @@
 .work-history > li + li { margin-top: 0.75rem; }
 .work-table { min-inline-size: 38rem; }
 .work-table th[scope="col"] { white-space: nowrap; }
+
+.work-form label[hidden],
+.work-form [data-pair-details][hidden] { display: none; }
+.work-form small.work-error-text { color: var(--inventory-danger); }
+.work-flow [aria-current="page"] { align-self: center; }
+.work-comparison mark { padding-inline: 0.2em; background: #fff0b3; color: #5c4100; }

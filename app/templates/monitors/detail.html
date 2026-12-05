@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "internal/_inventory.html" import asset_status, breadcrumb, movement_history %}
+{% from "internal/_inventory.html" import asset_status, breadcrumb, known_size_inches, movement_history %}
 
 {% block title %}Monitor {{ monitor.asset_tag }} | VITTAL Inventaris{% endblock %}
 
@@ -23,7 +23,7 @@
       {% else %}Sem estação vinculada{% endif %}
     </dd></div>
     <div><dt>Número de série</dt><dd>{{ monitor.serial_number or '—' }}</dd></div>
-    <div><dt>Tamanho da tela</dt><dd>{% if monitor.screen_size_inches is not none %}{{ monitor.screen_size_inches }} pol.{% else %}—{% endif %}</dd></div>
+    <div><dt>Tamanho da tela</dt><dd>{{ known_size_inches(monitor.screen_size_inches) }}</dd></div>
     <div><dt>Conexão de vídeo</dt><dd>{{ monitor.display_connection.value if monitor.display_connection else '—' }}</dd></div>
     <div><dt>Observações</dt><dd>{{ monitor.notes or '—' }}</dd></div>
   </dl>

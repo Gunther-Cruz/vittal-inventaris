@@ -90,7 +90,8 @@ class ServiceOrderFlowTestCase(unittest.TestCase):
 
         self.assertEqual(200, response.status_code)
         self.assertIn("Ordem de serviço criada.".encode(), response.data)
-        self.assertIn(b"WORKSTATION", response.data)
+        # Interface de 04/12: o alvo aparece com rótulo em português.
+        self.assertIn("Estação".encode(), response.data)
 
     def test_technician_creates_service_order_from_ticket(self):
         ticket = self.ticket_service.open_public_ticket(

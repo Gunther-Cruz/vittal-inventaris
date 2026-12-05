@@ -1,8 +1,8 @@
 {% extends "internal/work.html" %}
 {% from "internal/_work.html" import work_status %}
-{% block title %}Solicitações de cadastro | VITTAL Inventaris{% endblock %}
+{% block title %}Cadastros a confirmar | VITTAL Inventaris{% endblock %}
 {% block content %}
-<h1>Solicitações de cadastro</h1>
+<h1>Cadastros a confirmar</h1>
 {% include 'collections/_workflow.html' %}
 <p class="work-meta">Todas as solicitações pendentes e as 100 decididas mais recentes. Abra o patrimônio para conferir a coleta base, as esperas e a decisão.</p>
 {% if registrations %}
@@ -20,8 +20,8 @@
     </table>
   </div>
 {% else %}<p class="internal-empty">Nenhuma solicitação de cadastro.</p>{% endif %}
-<section class="internal-section" aria-labelledby="encaminhamento-pendente">
-  <h2 id="encaminhamento-pendente">Recibos aguardando encaminhamento</h2>
+<details class="internal-section internal-disclosure"{% if page > 1 %} open{% endif %}>
+  <summary>Diagnóstico de encaminhamento</summary>
   {% for item in unrouted %}
     <form class="work-flow" method="post" action="{{ url_for('registrations.route_collection', collection_id=item.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -36,5 +36,5 @@
       {% if more_unrouted %}<a href="{{ url_for('registrations.list_requests', pagina=page + 1) }}">Próxima página</a>{% endif %}
     </nav>
   {% endif %}
-</section>
+</details>
 {% endblock %}

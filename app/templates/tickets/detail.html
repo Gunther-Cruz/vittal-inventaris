@@ -5,7 +5,7 @@
 {% block content %}
 {% set is_open = ticket.status.value in ['ABERTO', 'EM_ATENDIMENTO'] %}
 {% set active_orders = service_orders | rejectattr('status.value', 'in', ['FINALIZADA', 'CANCELADA']) | list %}
-{% set show_assign_first = is_open and can_assign and (ticket.status.value == 'ABERTO' or not ticket.assigned_to_user_id) %}
+{% set show_assign_first = is_open and can_assign and not ticket.assigned_to_user_id %}
 {{ breadcrumb([('Chamados', url_for('tickets.list_tickets'))]) }}
 <header>
   <div class="internal-heading">
@@ -29,7 +29,7 @@
     <p>Há ordem de serviço em andamento vinculada a este chamado.</p>
     <a class="internal-button" href="#ordens-vinculadas">Ver ordens vinculadas</a>
   {% elif is_open and can_resolve %}
-    <p>Se o atendimento terminou, registre a solução. Se for preciso executar um serviço, abra uma OS.</p>
+    <p>Se o atendimento terminou, registre a solução.{% if can_create_order %} Se for preciso executar um serviço, abra uma OS.{% endif %}</p>
     <div class="internal-actions">
       <a class="internal-button" href="#resolver">Registrar solução</a>
       {% if can_create_order %}<a href="#ordens-vinculadas">Ver opções de ordem de serviço</a>{% endif %}
@@ -40,10 +40,10 @@
   {% else %}
     <a href="#historico">Consultar histórico</a>
   {% endif %}
-  {% if is_open and can_assign %}
+  {% if show_assign_first %}
     <form class="work-flow" method="post" action="{{ url_for('tickets.assign_ticket', ticket_id=ticket.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button type="submit"{% if show_assign_first %} class="internal-button"{% endif %}>Assumir chamado</button>
+      <button type="submit" class="internal-button">Assumir chamado</button>
     </form>
   {% endif %}
 </section>
@@ -68,6 +68,8 @@
   {% else %}<p>Nenhuma OS vinculada.</p>{% endif %}
   {% if is_open and can_create_order %}
     <a href="{{ url_for('service_orders.new_service_order_for_ticket', ticket_id=ticket.id) }}">Criar OS para este chamado</a>
+  {% elif ticket_target_disposed %}
+    <p>Alvo em baixa patrimonial. As OS vinculadas continuam disponíveis para consulta.</p>
   {% endif %}
 </section>
 {% endif %}

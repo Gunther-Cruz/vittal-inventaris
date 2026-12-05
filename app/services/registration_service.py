@@ -10,6 +10,7 @@ from app.domain.enums import (PerfilUsuario,OperationalStatus,RegistrationStatus
 from app.domain.field_limits import (BATCH_MAX, MANUFACTURER_MAX, MODEL_MAX, POWER_SUPPLY_MODEL_MAX,
     POWER_SUPPLY_WATTS_MAX, SERIAL_NUMBER_MAX)
 from app.domain.models import RegistrationRequest, ComputerCase, CaseConfiguration
+from app.domain.ram import project_memory_modules, summarize_memory
 from app.extensions import db
 from app.repositories.registration_repository import RegistrationRepository
 from app.repositories.collection_repository import CollectionRepository
@@ -247,12 +248,20 @@ class RegistrationService:
         if base.processing_status!=CollectionProcessingStatus.REGISTRATION_BASE:
             raise RegistrationConflict('A coleta-base não está disponível para confirmação.')
         config=self._report(base); values=self._manual(data)
+        try:
+            ram_summary = summarize_memory(project_memory_modules(config['memoria']['modulos']))
+        except ValueError as error:
+            raise RegistrationValidationError([{
+                'campo': '$.dados.configuracao.memoria.modulos', 'codigo': 'RAM_TOTAL_RANGE',
+                'mensagem': 'A capacidade total de RAM excede o limite suportado.',
+            }]) from error
         if self.repository.serial_exists(values['serial_number']):
             raise RegistrationValidationError([{'campo':'serial_number','codigo':'DUPLICATE','mensagem':'Número de série já cadastrado.'}])
         now=self._decision_time(request,base,requests)
         self._settle_closed(collections,requests,case)
         self._attach(request,collections)
-        case=ComputerCase(asset_tag=request.asset_tag,operational_status=OperationalStatus.FUNCIONAL_DESALOCADO,**values)
+        case=ComputerCase(asset_tag=request.asset_tag,operational_status=OperationalStatus.FUNCIONAL_DESALOCADO,
+            **values, **ram_summary)
         self.repository.add(case); self._flush()
         waits=[row for row in collections if row.registration_request_id==request.id]
         for row in waits: row.computer_case_id=case.id
@@ -263,8 +272,6 @@ class RegistrationService:
             motherboard_manufacturer=board['fabricante'],motherboard_model=board['modelo'],
             bios_manufacturer=bios['fabricante'],bios_version=bios['versao'],bios_date=date.fromisoformat(bios['data']),
             os_identifier=system['id'],os_version=system['version_id'],
-            memory_modules=[{key:row[key] for key in ('slot','fabricante','modelo','capacidade_bytes','frequencia_hz')}
-                for row in config['memoria']['modulos']],
             storage_devices=[{key:row[key] for key in ('fabricante','modelo','tipo','capacidade_bytes','firmware')}
                 for row in config['armazenamento']['dispositivos']],
             cpu_anchor_collection_id=base.id,motherboard_anchor_collection_id=base.id)

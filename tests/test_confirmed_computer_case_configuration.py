@@ -37,11 +37,22 @@ FROZEN_FIELDS = (
 )
 
 
-def add_source_collection(session, identity, asset_tag, external_id):
+def memory_report(modules):
+    """Since 45e6c97bf2a3 a version reads its RAM occurrences from the origin receipt."""
+    return {"dados": {"configuracao": {"memoria": {"modulos": deepcopy(modules)}}}}
+
+
+def set_origin_modules(session, configuration, modules):
+    origin = session.get(Collection, configuration.source_collection_id)
+    origin.report = memory_report(modules)
+
+
+def add_source_collection(session, identity, asset_tag, external_id, modules=None):
     source = Collection(external_collection_id=external_id, content_hash="c" * 64, asset_tag=asset_tag,
                         format_version=1, collected_at=STAMP + timedelta(hours=1), received_at=STAMP + timedelta(hours=1),
                         origin=CollectionOrigin.AGENT, profile=CollectionProfile.PASSIVE, is_valid=True,
-                        processing_status=CollectionProcessingStatus.RECEIVED, report={}, comparison_version=1,
+                        processing_status=CollectionProcessingStatus.RECEIVED,
+                        report=memory_report(modules) if modules is not None else {}, comparison_version=1,
                         controlled_signature="d" * 64, computer_case_id=identity)
     session.add(source)
     session.flush()
@@ -66,14 +77,17 @@ def seed_configuration_read_fixture():
     other.serial_number = "SERIAL-DUP"
     base = db.session.get(CaseConfiguration, ids["configurations"][0])
     base.cpu_model = "Confirmed CPU v1"
-    source = add_source_collection(db.session, ids["cases"][0], "S10-1", "s106-v2")
+    modules = [{"slot": "SLOT-X", "fabricante": "Synthetic RAM", "modelo": "RAM-DUP",
+                "capacidade_bytes": 4 * GIB, "frequencia_hz": 1333000000}] * 2
+    source = add_source_collection(db.session, ids["cases"][0], "S10-1", "s106-v2", modules=modules)
+    # The approval stores the confirmed RAM summary on the case.
+    case.ram_manufacturer, case.ram_total_capacity_bytes, case.ram_frequency_hz = "Synthetic RAM", 8 * GIB, 1333000000
     values = {attr.key: deepcopy(getattr(base, attr.key))
-              for attr in sa.inspect(CaseConfiguration).column_attrs if attr.key != "id"}
+              for attr in sa.inspect(CaseConfiguration).column_attrs
+              if attr.key not in ("id", "reported_memory_modules")}
     values.update(version_number=2, source_collection_id=source.id, confirmed_at=STAMP + timedelta(hours=1),
                   cpu_model="Confirmed CPU v2", motherboard_model="Confirmed Board v2",
                   os_identifier="Confirmed OS", os_version="2",
-                  memory_modules=[{"slot": "SLOT-X", "fabricante": "Synthetic RAM", "modelo": "RAM-DUP",
-                                   "capacidade_bytes": 4 * GIB, "frequencia_hz": 1333000000}] * 2,
                   storage_devices=[{"fabricante": "Synthetic disk", "modelo": "DISK-DUP", "tipo": "SSD",
                                     "capacidade_bytes": 128 * GIB, "firmware": "FW-SYNTH"}] * 3)
     current = CaseConfiguration(**values)
@@ -215,7 +229,7 @@ class ConfirmedComputerCaseConfigurationTestCase(unittest.TestCase):
     def test_confirmed_template_autoescapes_and_does_not_dump_malformed_json(self):
         row = db.session.get(CaseConfiguration, self.ids["current"])
         row.cpu_model = '<script>alert("synthetic")</script>'
-        row.memory_modules = [{"modelo": {"private_nested_marker": "Must not dump"}, "capacidade_bytes": GIB}]
+        set_origin_modules(db.session, row, [{"modelo": {"private_nested_marker": "Must not dump"}, "capacidade_bytes": GIB}])
         row.storage_devices = [{"firmware": {"private_firmware_marker": "Must not dump"}}]
         db.session.commit()
         client = self.login()
@@ -233,11 +247,13 @@ class ConfirmedComputerCaseConfigurationTestCase(unittest.TestCase):
                 row = db.session.get(CaseConfiguration, self.ids["current"])
                 # Structural JSONB arrays allow incomplete values; do not fake
                 # normalized import data or weaken any persistence constraint.
-                row.memory_modules = modules
+                set_origin_modules(db.session, row, modules)
                 row.storage_devices = disks
                 db.session.commit()
                 details = self.service.get_computer_case_configuration_details(self.case())
-                self.assertIsNone(details["memory_bytes"])
+                # RAM total comes from the confirmed summary on the case, never
+                # recomputed from (possibly incomplete) origin occurrences.
+                self.assertEqual(8 * GIB, details["memory_bytes"])
                 self.assertIsNone(details["storage_bytes"])
 
     def test_confirmed_http_detail_frequency_duplicates_no_raw_data_and_read_only(self):
@@ -253,10 +269,12 @@ class ConfirmedComputerCaseConfigurationTestCase(unittest.TestCase):
             sa.event.remove(db.engine, "before_cursor_execute", record)
         self.assertEqual(200, response.status_code)
         html = response.get_data(as_text=True)
-        for text in ("Confirmed CPU v2", "Confirmed Board v2", "Confirmed OS", "8,00 GiB", "384,00 GiB",
-                     "Independent legacy PSU", "Synthetic actor 0", "AGENT"):
+        # Interface de 04/12: capacidades inteiras sem casas decimais e origem em português.
+        for text in ("Confirmed CPU v2", "Confirmed Board v2", "Confirmed OS", "8 GiB", "384 GiB",
+                     "Independent legacy PSU", "Synthetic actor 0", "Agente"):
             self.assertIn(text, html)
-        self.assertEqual(2, html.count("1333,0 MHz"))
+        # Resumo confirmado da RAM (1) e as duas ocorrências da coleta de origem (2).
+        self.assertEqual(3, html.count("1333,0 MHz"))
         self.assertEqual(2, html.count("RAM-DUP"))
         self.assertEqual(3, html.count("DISK-DUP"))
         for text in ("LEGACY-CPU-DO-NOT-USE", "LEGACY-BOARD-DO-NOT-USE", "LEGACY-STORAGE-DO-NOT-USE",

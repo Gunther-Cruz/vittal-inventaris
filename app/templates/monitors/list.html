@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "internal/_inventory.html" import asset_status %}
+{% from "internal/_inventory.html" import asset_status, known_size_inches %}
 
 {% block title %}Monitores | VITTAL Inventaris{% endblock %}
 
@@ -13,15 +13,15 @@
 
 {% if monitors %}
   <div class="internal-table-scroll" tabindex="0" role="region" aria-label="Lista de monitores">
-    <table class="internal-table">
-      <thead><tr><th scope="col">Patrimônio</th><th scope="col">Equipamento</th><th scope="col">Número de série</th><th scope="col">Conexão</th><th scope="col">Situação</th></tr></thead>
+    <table class="internal-table internal-table--readable">
+      <thead><tr><th scope="col">Patrimônio</th><th scope="col">Equipamento</th><th scope="col">Tamanho</th><th scope="col">Conexão</th><th scope="col">Situação</th></tr></thead>
       <tbody>
         {% for asset in monitors %}
           <tr>
             <th scope="row"><a class="asset-code" href="{{ url_for('monitors.show_monitor', monitor_id=asset.id) }}">{{ asset.asset_tag }}</a></th>
             <td>{{ asset.manufacturer }} {{ asset.model }}</td>
-            <td>{{ asset.serial_number or '—' }}</td>
-            <td>{{ asset.display_connection.value if asset.display_connection else '—' }}</td>
+            <td>{{ known_size_inches(asset.screen_size_inches) }}</td>
+            <td>{{ asset.display_connection.value if asset.display_connection else 'Não informada' }}</td>
             <td><span class="internal-status">{{ asset_status('DESCARTADO' if asset.id in disposed_ids else asset.operational_status.value) }}</span></td>
           </tr>
         {% endfor %}

@@ -9,7 +9,7 @@
   {% endif %}
   <h2 id="concluir-os-titulo">{{ 'Aguardando coleta' if readiness.blocked else ('Evidência e conclusão' if behavior == 'OBSERVAVEL' else 'Concluir OS') }}</h2>
   {% if readiness.blocked %}
-    <p>O registro do serviço está salvo. Para concluir, cada atendimento precisa de uma coleta aprovada que comprove o serviço e seja posterior à intervenção.</p>
+    <p>O registro do serviço está salvo. Para concluir, use uma coleta posterior à intervenção que comprove o serviço. Confirme a evidência em Coletas antes de selecioná-la nesta OS.</p>
     <ul>
       {% for row in attendances %}
         {% set options = completion_options.get(row.id, []) %}

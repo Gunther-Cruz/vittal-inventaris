@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 
 from app.domain.enums import DisplayConnection, OperationalStatus, PerfilUsuario
+from app.domain.ram import has_mixed_memory_values
 from app.domain.models import (
     ComputerCase,
     ComputerCaseAllocation,
@@ -333,13 +334,15 @@ class InventoryService:
             current = self.case_configuration_repository.find_current_by_computer_case(computer_case.id)
             if current is None:
                 return {"current": None, "history": [], "memory_bytes": None, "storage_bytes": None}
-            totals = self.case_configuration_repository.capacity_totals(current["configuration_id"]) or {}
+            modules = current["memory_modules"]
             stored_case = self.case_configuration_repository.case_snapshot(computer_case.id)
             return {
                 "current": current,
                 "history": self.case_configuration_repository.list_by_computer_case(computer_case.id),
-                "memory_bytes": totals.get("memory_bytes"),
-                "storage_bytes": totals.get("storage_bytes"),
+                "memory_bytes": current["memory_bytes"],
+                "ram_manufacturers_mixed": has_mixed_memory_values(modules, "fabricante"),
+                "ram_frequencies_mixed": has_mixed_memory_values(modules, "frequencia_hz"),
+                "storage_bytes": self.case_configuration_repository.storage_capacity(current["configuration_id"]),
                 "cpu_details": self.case_configuration_repository.observation_snapshot(stored_case['cpu_details_collection_id'])
                     if stored_case and stored_case['cpu_details_collection_id'] else None,
                 "motherboard_details": self.case_configuration_repository.observation_snapshot(stored_case['motherboard_details_collection_id'])

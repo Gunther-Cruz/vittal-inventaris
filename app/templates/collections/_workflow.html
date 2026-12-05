@@ -1,7 +1,16 @@
-<nav class="work-flow" aria-label="Etapas de coleta">
-  <a href="{{ url_for('collections.import_form') }}"{% if request.endpoint in ['collections.import_form', 'collections.import_report'] %} aria-current="page"{% endif %}>Importar JSON</a>
-  <a href="{{ url_for('collections.list_receipts') }}"{% if request.endpoint == 'collections.list_receipts' %} aria-current="page"{% endif %}>Recebimentos</a>
-  <a href="{{ url_for('registrations.list_requests') }}"{% if request.endpoint == 'registrations.list_requests' %} aria-current="page"{% endif %}>Solicitações de cadastro</a>
-  <a href="{{ url_for('collections.review_queue') }}"{% if request.endpoint == 'collections.review_queue' %} aria-current="page"{% endif %}>Revisões</a>
-  <a href="{{ url_for('collections.pending_collections') }}"{% if request.endpoint == 'collections.pending_collections' %} aria-current="page"{% endif %}>Diagnóstico</a>
+<nav class="work-flow" aria-label="Coletas">
+  {% for endpoint, label, current in [
+    ('collections.list_receipts', 'Recebidas', request.endpoint == 'collections.list_receipts'),
+    ('registrations.list_requests', 'Cadastros a confirmar', request.endpoint == 'registrations.list_requests'),
+    ('collections.review_queue', 'Alterações a revisar', request.endpoint == 'collections.review_queue'),
+    ('collections.import_form', 'Importar JSON', request.endpoint in ['collections.import_form', 'collections.import_report'])
+  ] %}
+    {% if current %}<strong aria-current="page">{{ label }}</strong>
+    {% else %}<a href="{{ url_for(endpoint) }}">{{ label }}</a>{% endif %}
+  {% endfor %}
 </nav>
+{% if request.endpoint == 'collections.pending_collections' %}
+  <p class="work-meta"><strong aria-current="page">Diagnóstico</strong></p>
+{% else %}
+  <p class="work-meta"><a href="{{ url_for('collections.pending_collections') }}">Diagnóstico de processamento</a></p>
+{% endif %}

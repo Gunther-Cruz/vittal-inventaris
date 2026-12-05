@@ -1,0 +1,31 @@
+{% macro action_label(component, verb) -%}
+  {%- set actions = {'LIMPAR':'Limpar', 'DIAGNOSTICAR':'Diagnosticar', 'INSPECIONAR':'Inspecionar',
+    'SUBSTITUIR':'Trocar', 'ADICIONAR':'Adicionar', 'RETIRAR':'Retirar', 'REINSTALAR':'Reinstalar',
+    'ATUALIZAR':'Atualizar', 'AJUSTAR':'Ajustar', 'REPARAR':'Reparar', 'ORGANIZAR':'Organizar', 'REALOCAR':'Realocar'} -%}
+  {%- set components = {'GABINETE':'gabinete', 'CPU':'processador', 'PLACA':'placa-mãe', 'RAM':'módulos de memória',
+    'DISCO':'discos', 'SO':'sistema operacional', 'BIOS':'BIOS', 'FIRMWARE_DISCO':'firmware do disco',
+    'FONTE':'fonte de alimentação', 'ELETRICA':'infraestrutura elétrica', 'REDE':'ponto de rede',
+    'PERIFERICO':'periféricos', 'CONEXOES':'conexões', 'ATIVO':'equipamentos da estação', 'ESTACAO':'estação',
+    'EQUIPAMENTO_COLETIVO':'equipamentos de uso coletivo', 'LABORATORIO':'laboratório', 'MONITOR':'monitor'} -%}
+  {{ actions.get(verb, verb) }} {{ components.get(component, component) }}
+{%- endmacro %}
+
+{% macro quantity_label(component) -%}
+  {{ {'RAM':'Quantos módulos de memória?', 'DISCO':'Quantos discos?', 'PERIFERICO':'Quantos periféricos?',
+    'ATIVO':'Quantos equipamentos?', 'EQUIPAMENTO_COLETIVO':'Quantos equipamentos?'}.get(component, '') }}
+{%- endmacro %}
+
+{% macro field_warning(error, name) %}
+  {% if error and error[0] == name %}<small class="work-error-text" role="alert" id="erro-{{ name }}">{{ error[1] }}</small>{% endif %}
+{% endmacro %}
+
+{% macro date_field(name, label, date, saved, error, help_id) %}
+  {% set current = (date | local_time) if date else none %}
+  <label>{{ label }}
+    <input type="datetime-local" step="0.001" name="{{ name }}"
+      value="{{ saved.get(name, current.replace(tzinfo=none).isoformat(timespec='milliseconds') if current else '') }}"
+      aria-describedby="{{ help_id }}{% if error and error[0] == name %} erro-{{ name }}{% endif %}"{% if error and error[0] == name %} aria-invalid="true"{% endif %}>
+    {{ field_warning(error, name) }}
+  </label>
+  <input type="hidden" name="{{ name }}_original" value="{{ current.isoformat() if current else '' }}">
+{% endmacro %}

@@ -17,7 +17,7 @@
       </select>
     </label>
     <button class="internal-button">Filtrar</button>
-    <a href="{{ url_for('service_orders.list_service_orders') }}">Limpar filtro</a>
+    {% if selected_status or filter_error %}<a href="{{ url_for('service_orders.list_service_orders') }}">Limpar filtro</a>{% endif %}
   </form>
 </div>
 <p><a href="{{ url_for('service_orders.attendance_history') }}">Consultar atendimentos por alvo</a></p>

@@ -1,12 +1,18 @@
-{% from "internal/_inventory.html" import capacity_gib, local_timestamp %}
+{% from "internal/_inventory.html" import capacity_gib, local_timestamp, processor_label %}
 
 {% macro text(value) -%}
   {{ value if value is string and value else 'Desconhecido' }}
 {%- endmacro %}
 
 <dl class="internal-facts">
-  <div><dt>Processador</dt><dd>{{ [confirmed_configuration.cpu_manufacturer, confirmed_configuration.cpu_model] | select | join(' ') or 'Não informado' }}</dd></div>
+  <div><dt>Processador</dt><dd>{{ processor_label(confirmed_configuration.cpu_manufacturer, confirmed_configuration.cpu_model, 'Não informado') }}</dd></div>
   <div><dt>Memória RAM</dt><dd>{{ capacity_gib(configuration_details.memory_bytes) }}</dd></div>
+  <div><dt>Fabricante da RAM</dt><dd>{{ 'Mistos' if configuration_details.ram_manufacturers_mixed else text(confirmed_configuration.ram_manufacturer) }}</dd></div>
+  <div><dt>Frequência da RAM</dt><dd>
+    {% if configuration_details.ram_frequencies_mixed %}Mista
+    {% elif confirmed_configuration.ram_frequency_hz is not none %}{{ ('%.1f' | format(confirmed_configuration.ram_frequency_hz / 1000000)).replace('.', ',') }} MHz
+    {% else %}Desconhecida{% endif %}
+  </dd></div>
   <div><dt>Armazenamento</dt><dd>{{ capacity_gib(configuration_details.storage_bytes) }}</dd></div>
   <div><dt>Sistema operacional</dt><dd>{{ [confirmed_configuration.os_identifier, confirmed_configuration.os_version] | select | join(' ') or 'Não informado' }}</dd></div>
 </dl>

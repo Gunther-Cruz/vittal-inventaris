@@ -119,7 +119,7 @@ def dispose_computer_case(computer_case_id):
     except ValueError as error:
         flash(work_message(error), 'error')
     else:
-        flash('Descarte registrado. Consulte o histórico do gabinete.', 'success')
+        flash('Baixa patrimonial registrada. Consulte o histórico do gabinete.', 'success')
     return redirect(url_for('computer_cases.show_computer_case', computer_case_id=computer_case_id))
 
 
