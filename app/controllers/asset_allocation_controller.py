@@ -9,8 +9,10 @@ from app.security.permissions import can_manage_asset_allocations, can_view_asse
 from app.services.allocation_errors import AllocationConflictError
 from app.services.inventory_service import InventoryService
 
+# ROTAS DA MOVIMENTAÇÃO: alocar e retirar gabinete e monitor de uma estação. Cada rota chama o InventoryService.
 asset_allocations_bp = Blueprint("asset_allocations", __name__, url_prefix="/workstations")
 
+# Status permitidos na retirada.
 UNASSIGNMENT_STATUSES = (
     OperationalStatus.FUNCIONAL_DESALOCADO,
     OperationalStatus.EM_MANUTENCAO,
@@ -20,6 +22,7 @@ UNASSIGNMENT_ACTIONS = {"case-unassign", "monitor-unassign"}
 INVALID_ALLOCATION_ID = "A valid expected allocation ID is required."
 
 
+# Tela: ativos da estação, disponíveis para alocar e histórico de movimentações.
 @asset_allocations_bp.get("/<int:workstation_id>/assets")
 @permissao_requerida(can_view_asset_allocations)
 def show_workstation_assets(workstation_id: int):
@@ -29,6 +32,7 @@ def show_workstation_assets(workstation_id: int):
     return _render_assets_page(inventory_service, workstation)
 
 
+# ALOCA O GABINETE. Chama InventoryService.assign_computer_case_to_workstation.
 @asset_allocations_bp.post("/<int:workstation_id>/computer-case")
 @permissao_requerida(can_manage_asset_allocations)
 def assign_computer_case(workstation_id: int):
@@ -52,6 +56,7 @@ def assign_computer_case(workstation_id: int):
     return redirect(url_for("asset_allocations.show_workstation_assets", workstation_id=workstation.id))
 
 
+# RETIRA O GABINETE. Chama InventoryService.unassign_computer_case_from_workstation.
 @asset_allocations_bp.post("/<int:workstation_id>/computer-case/unassign")
 @permissao_requerida(can_manage_asset_allocations)
 def unassign_computer_case(workstation_id: int):
@@ -79,6 +84,7 @@ def unassign_computer_case(workstation_id: int):
     return redirect(url_for("asset_allocations.show_workstation_assets", workstation_id=workstation.id))
 
 
+# ALOCA O MONITOR. Chama InventoryService.assign_monitor_to_workstation.
 @asset_allocations_bp.post("/<int:workstation_id>/monitor")
 @permissao_requerida(can_manage_asset_allocations)
 def assign_monitor(workstation_id: int):
@@ -102,6 +108,7 @@ def assign_monitor(workstation_id: int):
     return redirect(url_for("asset_allocations.show_workstation_assets", workstation_id=workstation.id))
 
 
+# RETIRA O MONITOR. Chama InventoryService.unassign_monitor_from_workstation.
 @asset_allocations_bp.post("/<int:workstation_id>/monitor/unassign")
 @permissao_requerida(can_manage_asset_allocations)
 def unassign_monitor(workstation_id: int):
@@ -129,6 +136,7 @@ def unassign_monitor(workstation_id: int):
     return redirect(url_for("asset_allocations.show_workstation_assets", workstation_id=workstation.id))
 
 
+# Lê o id da alocação que estava na tela (para detectar mudança feita por outra pessoa).
 def _get_expected_allocation_id() -> int:
     values = request.form.getlist("expected_allocation_id")
     if len(values) != 1 or not values[0].isascii() or not values[0].isdecimal():
@@ -142,11 +150,13 @@ def _get_expected_allocation_id() -> int:
     return allocation_id
 
 
+# Se a alocação mudou no meio, recarrega a tela com aviso.
 def _redirect_unassignment_conflict(workstation_id: int):
     flash("O vínculo mudou. Confira os equipamentos na página recarregada antes de tentar novamente.", "error")
     return redirect(url_for("asset_allocations.show_workstation_assets", workstation_id=workstation_id), code=303)
 
 
+# Mostra a tela de ativos com o erro da operação.
 def _render_allocation_error(inventory_service, workstation, action, error, *, expected_allocation_id=None):
     if isinstance(error, AllocationConflictError):
         if action in UNASSIGNMENT_ACTIONS:
@@ -182,6 +192,7 @@ def _render_allocation_error(inventory_service, workstation, action, error, *, e
     )
 
 
+# Monta a tela de ativos da estação.
 def _render_assets_page(
     inventory_service: InventoryService, workstation, *, failed_action=None, form_data=None,
     error_message=None, expected_allocation_id=None,
@@ -227,6 +238,7 @@ def _render_assets_page(
     return (page, 400) if error_message is not None else page
 
 
+# Busca a estação ou responde 404.
 def _get_workstation_or_404(inventory_service: InventoryService, workstation_id: int):
     try:
         return inventory_service.get_workstation(workstation_id)
@@ -234,6 +246,7 @@ def _get_workstation_or_404(inventory_service: InventoryService, workstation_id:
         abort(404)
 
 
+# Busca o gabinete ou responde 404.
 def _get_computer_case_or_404(inventory_service: InventoryService, computer_case_id):
     try:
         return inventory_service.get_computer_case(int(computer_case_id))
@@ -241,6 +254,7 @@ def _get_computer_case_or_404(inventory_service: InventoryService, computer_case
         abort(404)
 
 
+# Busca o monitor ou responde 404.
 def _get_monitor_or_404(inventory_service: InventoryService, monitor_id):
     try:
         return inventory_service.get_monitor(int(monitor_id))

@@ -10,38 +10,46 @@ from decimal import Decimal
 import re
 from app.domain.collection_json import canonical_json, content_hash
 
+# Marca de "campo não enviado" (diferente de enviado como null).
 UNSET = object()
 MAX_ERRORS = 100
 
 
+# Descreve um campo simples do JSON: tipo, obrigatório, aceita null, unidade, limites e papel na comparação.
 def scalar(kind='text', *, required=False, nullable=True, unit=None, minimum=None, maximum=None,
            comparison=None, projection=None, choices=None, technical=None):
     return dict(kind=kind, required=required, nullable=nullable, unit=unit, minimum=minimum, maximum=maximum,
                 comparison=comparison, projection=projection, choices=choices, technical=technical)
 
 
+# Descreve um objeto do JSON e os campos que ele pode ter.
 def object_field(fields, *, required=False, nullable=False, origin=None):
     return dict(kind='object', fields=fields, required=required, nullable=nullable, origin=origin)
 
 
+# Descreve uma lista do JSON e o formato de cada item.
 def array_field(item, *, required=False, nullable=True, minimum_length=0, origin=None):
     return dict(kind='array', item=item, required=required, nullable=nullable, minimum_length=minimum_length, origin=origin)
 
 
+# Campo usado na comparação: "controlled" entra na configuração revisada pelo técnico; "automatic" é só observado.
 def comparator(role='controlled', kind='text', unit=None, minimum=None):
     return scalar(kind, required=True, nullable=False, unit=unit, minimum=minimum, comparison=role)
 
 
+# Atalho: vários campos inteiros (contagens) de uma vez.
 def count_fields(names, *, positive=False, unit=None):
     return {name: scalar('integer', minimum=1 if positive else 0, unit=unit) for name in names.split()}
 
 
+# Atalhos: vários campos de texto, de sim/não ou numéricos de uma vez.
 def text_fields(names): return {name: scalar() for name in names.split()}
 def flag_fields(names): return {name: scalar('boolean') for name in names.split()}
 def number_fields(names, *, minimum=None, maximum=None, unit=None):
     return {name: scalar('number', minimum=minimum, maximum=maximum, unit=unit) for name in names.split()}
 
 
+# Sensores de temperatura: nome original do sensor -> valor em Celsius.
 SENSORS = dict(kind='sensors', required=False, nullable=True, unit='Celsius')
 # Historical tool results are optional and describe execution, not machine health.
 # Commands/output are producer-sanitized contract data, never executable input.
@@ -49,6 +57,7 @@ def sanitized_text():
     return {**scalar(), 'content_policy':'Producer-sanitized text; suppress credentials and personal data at source'}
 
 
+# Formato dos resultados dos testes de estresse (CPU, memória, disco) e do SMART dos discos.
 STRESS_COUNTS = object_field({**count_fields('aprovados falhos ignorados metricas_nao_confiaveis')}, nullable=True)
 STRESS_METRICS = array_field(object_field({'stressor': scalar(), **count_fields('operacoes_bogo'),
     **number_fields('tempo_real_segundos tempo_sistema_segundos tempo_usuario_segundos', minimum=0, unit='seconds'),
@@ -102,6 +111,7 @@ SMART = object_field({'smart_aprovado': scalar('boolean'), 'codigo_saida_smartct
     'horas_ligado': scalar('number', minimum=0, unit='hours'), 'ciclos_energia': scalar('integer', minimum=0),
     'atributos_ata_selecionados': array_field(ATA), 'nvme': NVME}, nullable=True)
 
+# Contexto dos testes (perfil de diagnóstico, ferramentas, o que foi sanitizado).
 TEST_CONTEXT = object_field({'perfil_diagnostico': object_field({**text_fields('nome versao cpu_metodo memoria_metodo'),
     **flag_fields('benchmark verify_solicitado'),
     **count_fields('aquecimento_cpu_segundos cpu_segundos memoria_segundos resfriamento_memoria_limite_segundos', unit='seconds'),
@@ -126,15 +136,19 @@ UNCLASSIFIED_READING = object_field({
     'unidade': scalar(required=True, nullable=False, choices=('DESCONHECIDA',))})
 
 
+# Periféricos (vídeo, áudio, USB): lista de dispositivos com fabricante e modelo observados.
 def peripheral(origin):
     return object_field({'dispositivos': array_field(object_field({
         'fabricante': comparator('automatic'), 'modelo': comparator('automatic'),
         **text_fields('descricao versao driver')}))}, origin=origin)
 
 
+# Índice de um disco dentro do próprio relatório (não é a identidade física do disco).
 DISK_REFERENCE = scalar('integer', required=True, nullable=False, minimum=0,
     technical='Zero-based occurrence in dados.configuracao.armazenamento.dispositivos, same report only')
+# CONTRATO DO JSON DA COLETA: todos os campos aceitos, em quatro blocos (configuração, telemetria, testes, diagnóstico).
 REPORT_SCHEMA = object_field({
+    # Cabeçalho: versão do formato, id da coleta, patrimônio do gabinete, data, origem (Live USB/agente) e perfil.
     'versao_formato': scalar('integer', required=True, nullable=False, choices=(1,)),
     'id_coleta': scalar(required=True, nullable=False), 'patrimonio': scalar(required=True, nullable=False),
     'coletado_em': scalar('instant', required=True, nullable=False),
@@ -142,6 +156,7 @@ REPORT_SCHEMA = object_field({
     'perfil': scalar(required=True, nullable=False, choices=('PASSIVO','COM_CARGA')),
     'metadados': object_field({'versao_coletor': scalar()}, origin='$.metadados'),
     'dados': object_field({
+        # Configuração: processador, placa-mãe/BIOS, memória, discos, sistema, vídeo, áudio, USB e rede.
         'configuracao': object_field({
             'gabinete': object_field({'versao': scalar()}, origin='$.equipamento'),
             'processador': object_field({'fabricante_id': comparator(), 'modelo': comparator(),
@@ -159,7 +174,10 @@ REPORT_SCHEMA = object_field({
                     'data': comparator(kind='date', unit='YYYY-MM-DD')})}, required=True, origin='$.placa_mae'),
             'memoria': object_field({'modulos': array_field(object_field({
                 'slot': comparator(), 'capacidade_bytes': comparator(kind='integer', unit='bytes', minimum=1),
-                'fabricante': comparator(), 'modelo': comparator(),
+                # Fabricante e modelo do pente podem vir null ou ausentes quando o SPD do módulo não os
+                # informa (ex.: JEDEC ID 00 00 sem part number); a comparação trata os dois como "não informado".
+                'fabricante': {**comparator(), 'required': False, 'nullable': True},
+                'modelo': {**comparator(), 'required': False, 'nullable': True},
                 'frequencia_hz': comparator(kind='integer', unit='Hz, producer semantics unconfirmed', minimum=1),
                 'descricao': scalar(), 'largura_bits': scalar('integer', minimum=1, unit='bits')}),
                 required=True, nullable=False, minimum_length=1)}, required=True, origin='$.memoria'),
@@ -183,6 +201,7 @@ REPORT_SCHEMA = object_field({
                     'mtu': scalar('integer', minimum=1, unit='bytes'), 'velocidade_mbps': scalar('number', minimum=0, unit='Mbps'),
                     'hardware': object_field({'fabricante': comparator('automatic'), 'modelo': comparator('automatic'),
                         **text_fields('descricao versao driver')}, required=True)}))}, origin='$.rede')}, required=True),
+        # Telemetria: temperaturas, uso de memória e SMART dos discos.
         'telemetria': object_field({
             'processador': object_field({'sensores_temperatura_celsius': SENSORS}, origin='$.processador'),
             'placa_mae': object_field({'sensores_temperatura_celsius': SENSORS}, origin='$.placa_mae'),
@@ -191,6 +210,7 @@ REPORT_SCHEMA = object_field({
             'armazenamento': object_field({'sensores_temperatura_celsius': SENSORS,
                 'dispositivos': array_field(object_field({'dispositivo_indice': DISK_REFERENCE,
                     'smart': {**SMART, 'origin': '$.armazenamento.dispositivos[].smart'}}))}, origin='$.armazenamento')}, required=True),
+        # Testes opcionais: estresse de CPU e memória e leitura de disco.
         'testes': object_field({'contexto': TEST_CONTEXT, 'processador': object_field({'teste_estresse': CPU_TEST}),
             'memoria': object_field({'teste_estresse': MEMORY_TEST}),
             'armazenamento': object_field({'teste_leitura': object_field({**flag_fields('autorizado executado aprovado'),
@@ -201,6 +221,7 @@ REPORT_SCHEMA = object_field({
                 nullable=True, origin='$.armazenamento.teste_leitura'),
                 'dispositivos': array_field(object_field({'dispositivo_indice': DISK_REFERENCE,
                     'teste_leitura': {**DISK_TEST, 'origin': '$.armazenamento.dispositivos[].teste_leitura'}}))})}, nullable=True),
+        # Diagnóstico: o que foi coletado ou não, e por quê.
         'diagnostico': object_field({
             # Unknown quantities retain original values/identifiers, never a
             # guessed Celsius reading. The producer must explicitly place them here.
@@ -225,29 +246,37 @@ REPORT_SCHEMA = object_field({
 }, required=True)
 
 
+# Monta um erro de validação (campo, código e mensagem).
 def error(path, code, message): return {'campo': path, 'codigo': code, 'mensagem': message}
 
 
+# VALIDA O JSON RECEBIDO contra o contrato e devolve a lista de erros (no máximo 100).
 def validate_report(value, now):
     errors = []
     def fail(path, code, message):
         if len(errors) < MAX_ERRORS: errors.append(error(path, code, message))
+    # Percorre o contrato campo a campo e confere presença, null, tipo, valores permitidos, limites e datas.
     def visit(spec, item, path):
+        # Campo obrigatório que não veio.
         if item is UNSET:
             if spec.get('required'): fail(path, 'REQUIRED', 'Required field is missing.')
             return
+        # Campo enviado como null onde não pode.
         if item is None:
             if not spec.get('nullable'): fail(path, 'NULL_NOT_ALLOWED', 'This reported field cannot be null.')
             return
         kind = spec['kind']
+        # Objeto: não pode ter campos fora do contrato.
         if kind == 'object':
             if type(item) is not dict: fail(path, 'TYPE', 'Expected an object.'); return
             if set(item) - set(spec['fields']): fail(path, 'UNEXPECTED_FIELD', 'Object contains fields outside the approved view.')
             for key, child in spec['fields'].items(): visit(child, item.get(key, UNSET), path + '.' + key)
+        # Lista: precisa ter o mínimo de itens (ex.: pelo menos um módulo de memória e um disco).
         elif kind == 'array':
             if type(item) is not list: fail(path, 'TYPE', 'Expected an array.'); return
             if len(item) < spec.get('minimum_length', 0): fail(path, 'REQUIRED_ITEMS', 'Essential hardware occurrences are missing.')
             for index, child in enumerate(item): visit(spec['item'], child, path + '[' + str(index) + ']')
+        # Sensores: cada leitura precisa do nome original do sensor e de um número.
         elif kind == 'sensors':
             if type(item) is not dict: fail(path, 'TYPE', 'Expected original sensor identifiers mapped to Celsius values.'); return
             for sensor, reading in item.items():
@@ -255,6 +284,7 @@ def validate_report(value, now):
                 if re.search(r'::(?:fan\d+|vdd[^:]*)$',sensor,re.I):
                     fail(path,'UNCLASSIFIED_SENSOR','This known mixed quantity belongs in diagnostic unclassified readings, not Celsius telemetry.')
                 visit(scalar('number', nullable=False), reading, path + '.{sensor}')
+        # Valores simples: tipo certo, texto não vazio, valor permitido, dentro dos limites, data e instante válidos.
         else:
             valid = (type(item) is int if kind == 'integer' else type(item) in (int, Decimal) if kind == 'number'
                 else type(item) is bool if kind == 'boolean' else type(item) is str)
@@ -275,7 +305,9 @@ def validate_report(value, now):
                 try: received_instant(item, now)
                 except ValueError: fail(path, 'INSTANT', 'Expected an explicit timezone, at most microsecond precision and no more than five minutes in the future.')
     visit(REPORT_SCHEMA, value, '$')
+    # Regras que dependem de mais de um campo:
     if not isinstance(value, dict): return errors
+    # Patrimônio e id da coleta têm tamanho máximo.
     for key, maximum in (('patrimonio',80),('id_coleta',512)):
         item = value.get(key)
         if isinstance(item,str) and len(item) > maximum: fail('$.' + key, 'LENGTH', 'Text exceeds the supported field length.')
@@ -285,6 +317,7 @@ def validate_report(value, now):
     system = config.get('sistema') if isinstance(config,dict) else None
     firmware = system.get('firmware') if isinstance(system,dict) else None
     secure = firmware.get('secure_boot') if isinstance(firmware,dict) else None
+    # Secure Boot: se a consulta estava indisponível, o estado tem que ser null; senão, o estado é obrigatório.
     if isinstance(secure,dict):
         state = secure.get('estado',UNSET)
         unavailable = secure.get('disponivel') is False
@@ -294,6 +327,7 @@ def validate_report(value, now):
         elif not unavailable and state is None:
             fail('$.dados.configuracao.sistema.firmware.secure_boot.estado','NULL_NOT_ALLOWED',
                 'A reported state is required unless the query is explicitly unavailable.')
+    # Telemetria e testes de disco só podem apontar para discos que existem no próprio relatório.
     disks = config.get('armazenamento',{}).get('dispositivos') if isinstance(config,dict) and isinstance(config.get('armazenamento'),dict) else None
     for group in ('telemetria','testes'):
         container = data.get(group)
@@ -305,6 +339,7 @@ def validate_report(value, now):
                 reference = record.get('dispositivo_indice')
                 if type(reference) is int and reference >= 0 and (not isinstance(disks,list) or reference >= len(disks)):
                     fail(f'$.dados.{group}.armazenamento.dispositivos[{index}].dispositivo_indice', 'DISK_REFERENCE', 'Reference must identify an existing disk occurrence in this report.')
+    # Leituras não classificadas têm que manter o grupo e o nome original do sensor.
     diagnostic = data.get('diagnostico')
     unclassified = diagnostic.get('leituras_nao_classificadas') if isinstance(diagnostic,dict) else None
     if isinstance(unclassified,list):
@@ -318,9 +353,11 @@ def validate_report(value, now):
                 for group in ('processador','placa_mae','armazenamento')}):
                 fail(f'$.dados.diagnostico.leituras_nao_classificadas[{index}].caminho_origem',
                     'SENSOR_ORIGIN','Origin must retain the original sensor group and identifier.')
+    # Se os discos não foram coletados, o motivo é obrigatório.
     storage = diagnostic.get('armazenamento') if isinstance(diagnostic,dict) else None
     if isinstance(storage,dict) and storage.get('coletado') is False and not (isinstance(storage.get('motivo_nao_coletado'),str) and storage['motivo_nao_coletado'].strip()):
         fail('$.dados.diagnostico.armazenamento.motivo_nao_coletado', 'REQUIRED', 'State why storage was not collected; this is not a broken-machine diagnosis.')
+    # Contagens do processador não podem passar do limite que o banco aceita.
     if isinstance(config,dict) and isinstance(config.get('processador'),dict):
         cpu = config['processador']
         for key in ('processadores_logicos','nucleos_por_soquete','soquetes','threads_por_nucleo'):
@@ -330,6 +367,7 @@ def validate_report(value, now):
     return errors
 
 
+# Converte a data/hora da coleta; exige fuso horário e aceita no máximo 5 minutos no futuro.
 def received_instant(text, now):
     if type(text) is not str: raise ValueError('Invalid instant')
     if not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:[0-5]\d)', text):
@@ -344,6 +382,7 @@ def received_instant(text, now):
         raise ValueError('Invalid instant') from None
 
 
+# Separa só os campos "controlled" do relatório (os que formam a configuração revisada).
 def controlled_projection(value):
     def select_fields(spec, item):
         if spec.get('comparison') == 'controlled': return item
@@ -362,6 +401,7 @@ def controlled_projection(value):
     return selected if selected is not UNSET else {}
 
 
+# Resumos gravados com a coleta: assinatura dos campos controlados e dados do processador, placa, kernel e firmware.
 def observed_projections(value):
     config = value['dados']['configuracao']
     cpu, board = config['processador'], config['placa_mae']
@@ -378,6 +418,7 @@ def observed_projections(value):
         boot_mode=firmware.get('modo'), secure_boot_state=None if secure.get('disponivel') is False else secure.get('estado'))
 
 
+# Lista todos os campos do contrato com origem, unidade e destino (documentação gerada pelo código).
 def contract_fields():
     """Machine-readable origin -> expected view -> projection/unit/condition map."""
     result = []

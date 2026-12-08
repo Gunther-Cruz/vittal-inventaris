@@ -17,6 +17,7 @@ from app.extensions import db
 from app.session import WRITE_TRACKING_KEY as _WRITES_KEY
 
 
+# Marca que a sessão do banco já escreveu algo (antes de gravar).
 @event.listens_for(Session, "before_flush")
 def _remember_flush(session, flush_context, instances):
     # dirty/new/deleted become empty after flush; retain ownership until the
@@ -24,6 +25,7 @@ def _remember_flush(session, flush_context, instances):
     session.info[_WRITES_KEY] = True
 
 
+# Comando que não é leitura também conta como escrita.
 @event.listens_for(Session, "do_orm_execute")
 def _remember_statement(execute_state):
     # Conservatively treat textual/unknown statements as writes as well.
@@ -31,12 +33,14 @@ def _remember_statement(execute_state):
         execute_state.session.info[_WRITES_KEY] = True
 
 
+# Limpa a marca quando a transação termina.
 @event.listens_for(Session, "after_transaction_end")
 def _forget_writes(session, transaction):
     if transaction.parent is None:
         session.info.pop(_WRITES_KEY, None)
 
 
+# Desfaz a transação sem esconder o erro original.
 def rollback_preserving_error(session, error: BaseException) -> None:
     """Attempt cleanup without replacing the error that rejected the operation."""
     try:
@@ -46,6 +50,7 @@ def rollback_preserving_error(session, error: BaseException) -> None:
         error.add_note(f"Session rollback failed ({type(rollback_error).__name__}); discard this Session.")
 
 
+# TUDO OU NADA: se qualquer passo da operação falhar, o banco volta ao estado de antes (rollback).
 def atomic_service_operation(method):
     """Let the repository commit; roll back any failure inside the admitted case.
 
@@ -56,6 +61,7 @@ def atomic_service_operation(method):
     """
     @wraps(method)
     def wrapped(*args, **kwargs):
+        # Antes de começar, recusa se já há escrita pendente de outra operação.
         session = db.session()
         transaction = session.get_transaction()
         if (
@@ -69,6 +75,7 @@ def atomic_service_operation(method):
         ):
             raise ValueError("Finish pending Session work before this service operation.")
 
+        # Executa a operação; em qualquer erro desfaz tudo e repassa o erro.
         try:
             return method(*args, **kwargs)
         except Exception as error:

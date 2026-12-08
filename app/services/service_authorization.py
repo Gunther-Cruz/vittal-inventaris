@@ -3,6 +3,7 @@ from sqlalchemy import inspect
 from app.domain.models import Usuario
 from app.repositories.usuario_repository import UsuarioRepository
 
+# SEGUNDA BARREIRA DE PERMISSÃO, dentro dos serviços: relê o usuário no banco e confere se está ativo e tem o perfil. Vale mesmo se alguém chamar o serviço sem passar pela rota.
 def require_actor(user, roles):
     if hasattr(user, '_get_current_object'):
         user = user._get_current_object()

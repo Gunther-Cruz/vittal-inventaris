@@ -10,6 +10,8 @@ RAM_FIELDS = {
     "modelo": "text",
     "frequencia_hz": "quantity",
 }
+# Campos que o SPD do pente pode não informar: chegam como null e são comparados como "não informado".
+RAM_NULLABLE_FIELDS = frozenset({"fabricante", "modelo"})
 MAX_BIGINT = 2**63 - 1
 
 
@@ -18,7 +20,7 @@ def project_memory_modules(raw):
     if not isinstance(raw, list):
         return raw
     return [
-        {field: module[field] for field in RAM_FIELDS if field in module}
+        {field: module.get(field) for field in RAM_FIELDS if field in module or field in RAM_NULLABLE_FIELDS}
         if isinstance(module, Mapping) else module
         for module in raw
     ]

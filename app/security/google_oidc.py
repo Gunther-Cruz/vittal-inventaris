@@ -20,23 +20,28 @@ GOOGLE_ISSUER = "https://accounts.google.com"
 REQUEST_TIMEOUT = 5
 
 
+# Recusa do login Google, sem dados do provedor na mensagem.
 class GoogleOIDCRejected(Exception):
     """Expected refusal with no provider data in the error."""
 
 
+# Identidade confirmada: id do Google e e-mail.
 @dataclass(frozen=True)
 class GoogleIdentity:
     subject: str
     email: str
 
 
+# LOGIN PELO GOOGLE (conta institucional).
 class GoogleOIDC:
+    # Lê do config o cliente do Google e os domínios aceitos.
     def __init__(self, config):
         self.client_id = config["GOOGLE_OIDC_CLIENT_ID"]
         self.client_secret = config["GOOGLE_OIDC_CLIENT_SECRET"]
         self.redirect_uri = config["GOOGLE_OIDC_REDIRECT_URI"]
         self.domains = config["GOOGLE_OIDC_HOSTED_DOMAINS"]
 
+    # Monta o link para a tela de login do Google (com state, nonce e PKCE contra fraude).
     def authorization_url(self, state: str, nonce: str, verifier: str) -> str:
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest())
         return f"{AUTHORIZATION_URL}?" + urlencode({
@@ -50,6 +55,7 @@ class GoogleOIDC:
             "code_challenge_method": "S256",
         })
 
+    # Troca o código devolvido pelo Google pelo token e confere a assinatura do token.
     def exchange(self, code: str, nonce: str, verifier: str) -> GoogleIdentity:
         try:
             with requests.Session() as transport:
@@ -80,6 +86,7 @@ class GoogleOIDC:
 
         return self._institutional_identity(claims, nonce)
 
+    # CONFERE O TOKEN: é para este sistema, não expirou, o domínio é institucional e o e-mail foi verificado.
     def _institutional_identity(self, claims, nonce: str) -> GoogleIdentity:
         actual_nonce = claims.get("nonce")
         domain = claims.get("hd")

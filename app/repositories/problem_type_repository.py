@@ -4,6 +4,7 @@ from app.extensions import db
 from sqlalchemy import select
 
 
+# ACESSO AO BANCO: catálogo de serviços (tipos de problema).
 class ProblemTypeRepository:
     """Database access for technical maintenance problem classifications."""
 
@@ -20,6 +21,7 @@ class ProblemTypeRepository:
     def find_by_code(self, code: int) -> ProblemType | None:
         return ProblemType.query.filter_by(code=code).first()
 
+    # Lista com filtros.
     def list_all(self, filters: dict | None = None) -> list[ProblemType]:
         query = ProblemType.query.order_by(ProblemType.code.asc())
         filters = filters or {}
@@ -34,6 +36,7 @@ class ProblemTypeRepository:
 
         return list(query.all())
 
+    # Serviços ativos de um escopo (gabinete, monitor, estação ou laboratório).
     def list_active_by_scope(self, scope: ProblemScope) -> list[ProblemType]:
         return list(
             ProblemType.query.filter_by(scope=scope, active=True)

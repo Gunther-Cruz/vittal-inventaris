@@ -6,21 +6,25 @@ from app.extensions import db
 from app.transactions import rollback_preserving_error
 
 
+# ACESSO AO BANCO: histórico de alocações do gabinete nas estações.
 class ComputerCaseAllocationRepository:
     """Database access for computer case allocation history."""
 
+    # Alocação aberta do gabinete, se houver.
     def find_active_by_computer_case(self, computer_case_id: int) -> ComputerCaseAllocation | None:
         return ComputerCaseAllocation.query.filter_by(
             computer_case_id=computer_case_id,
             end_at=None,
         ).first()
 
+    # Alocação aberta da estação, se houver.
     def find_active_by_workstation(self, workstation_id: int) -> ComputerCaseAllocation | None:
         return ComputerCaseAllocation.query.filter_by(
             workstation_id=workstation_id,
             end_at=None,
         ).first()
 
+    # Estação e laboratório atuais de cada gabinete.
     def list_active_locations(self, computer_case_ids: list[int]) -> dict[int, RowMapping]:
         if not computer_case_ids:
             return {}
@@ -40,6 +44,7 @@ class ComputerCaseAllocationRepository:
         )
         return {row.computer_case_id: row for row in db.session.execute(statement).mappings()}
 
+    # Ids dos gabinetes com alocação aberta.
     def list_active_computer_case_ids(self) -> set[int]:
         rows = (
             db.session.query(ComputerCaseAllocation.computer_case_id)
@@ -48,6 +53,7 @@ class ComputerCaseAllocationRepository:
         )
         return {computer_case_id for (computer_case_id,) in rows}
 
+    # Histórico de estações por onde o gabinete passou.
     def list_by_computer_case(self, computer_case_id: int) -> list[ComputerCaseAllocation]:
         return list(
             ComputerCaseAllocation.query.filter_by(computer_case_id=computer_case_id)
@@ -55,6 +61,7 @@ class ComputerCaseAllocationRepository:
             .all()
         )
 
+    # Histórico de gabinetes que passaram pela estação.
     def list_by_workstation(self, workstation_id: int) -> list[ComputerCaseAllocation]:
         return list(
             ComputerCaseAllocation.query.filter_by(workstation_id=workstation_id)
@@ -66,6 +73,7 @@ class ComputerCaseAllocationRepository:
         db.session.add(allocation)
         return self.commit(allocation)
 
+    # FECHA A ALOCAÇÃO só se ela ainda estiver aberta e for a mesma lida na tela; devolve False se outra operação mudou antes.
     def close_if_open(self, allocation_id: int, computer_case_id: int, workstation_id: int,
                       *, end_at, withdrawal_technician_id: int, withdrawal_reason: str,
                       withdrawal_notes: str | None) -> bool:
@@ -90,6 +98,7 @@ class ComputerCaseAllocationRepository:
         )
         return result.rowcount == 1
 
+    # Confirma a retirada no banco.
     def commit_unassignment(self, allocation: ComputerCaseAllocation) -> ComputerCaseAllocation:
         # The admitted service uses only conditional SQL, with a clean identity
         # map. Expire its read snapshots explicitly, even if expire_on_commit is

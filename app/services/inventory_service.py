@@ -37,6 +37,7 @@ from app.domain.field_limits import (
 )
 
 
+# ESTOQUE E ESTRUTURA FÍSICA: laboratórios, estações, gabinetes, monitores e movimentações.
 class InventoryService:
     """Use cases for physical structure, inventory, movements, and asset lifecycle."""
 
@@ -69,6 +70,7 @@ class InventoryService:
         "A estação está ocupada. Retire ou realoque o gabinete e o monitor antes de arquivá-la."
     )
 
+    # Recebe os repositórios (ou cria os padrões) usados pelo serviço.
     def __init__(
         self,
         laboratory_repository: LaboratoryRepository | None = None,
@@ -95,6 +97,7 @@ class InventoryService:
     # Laboratories
     # -------------------------------------------------------------------------
 
+    # Cadastra um laboratório; o código não pode se repetir.
     def create_laboratory(self, data: Mapping[str, object], actor=None) -> Laboratory:
         require_actor(actor, self.STRUCTURE_ROLES)
         laboratory = self._build_laboratory(data)
@@ -103,6 +106,7 @@ class InventoryService:
 
         return self.laboratory_repository.save(laboratory)
 
+    # Edita os dados do laboratório, mantendo o código único.
     @atomic_service_operation
     def update_laboratory(self, laboratory: Laboratory, data: Mapping[str, object], actor=None) -> Laboratory:
         require_actor(actor, self.STRUCTURE_ROLES)
@@ -117,6 +121,7 @@ class InventoryService:
         laboratory.notes = notes
         return self.laboratory_repository.commit(laboratory)
 
+    # Ativa ou desativa o laboratório; o registro nunca é apagado.
     @atomic_service_operation
     def set_laboratory_status(self, laboratory: Laboratory, active: bool, actor=None) -> Laboratory:
         """Deactivate or reactivate a laboratory; its record is always retained.
@@ -133,12 +138,15 @@ class InventoryService:
         locked.active = active
         return self.laboratory_repository.commit(locked)
 
+    # Lista todos os laboratórios (telas internas).
     def list_laboratories(self) -> list[Laboratory]:
         return self.laboratory_repository.list_all()
 
+    # Lista só os laboratórios ativos (tela pública do chamado).
     def list_public_laboratories(self) -> list[Laboratory]:
         return self.laboratory_repository.list_active()
 
+    # Busca um laboratório pelo id.
     def get_laboratory(self, laboratory_id: int) -> Laboratory:
         laboratory = self.laboratory_repository.find_by_id(laboratory_id)
         if laboratory is None:
@@ -146,6 +154,7 @@ class InventoryService:
 
         return laboratory
 
+    # Lê e valida código, nome e pavilhão do laboratório.
     def _laboratory_texts(self, data: Mapping[str, object]) -> tuple[str, str, str]:
         """Required laboratory texts, within the column limits (80/160/80)."""
         return (
@@ -154,6 +163,7 @@ class InventoryService:
             self._checked_text(data.get("pavilion", ""), "pavilion", "Pavilhão", LABORATORY_PAVILION_MAX),
         )
 
+    # Monta o laboratório novo a partir do formulário; ele nasce ativo.
     def _build_laboratory(self, data: Mapping[str, object]) -> Laboratory:
         code, name, pavilion = self._laboratory_texts(data)
         return Laboratory(
@@ -168,6 +178,7 @@ class InventoryService:
     # Workstations
     # -------------------------------------------------------------------------
 
+    # Cadastra uma estação no laboratório; o código não pode se repetir no mesmo laboratório.
     def create_workstation(self, laboratory: Laboratory, data: Mapping[str, object], actor=None) -> Workstation:
         require_actor(actor, self.STRUCTURE_ROLES)
         workstation = self._build_workstation(laboratory, data)
@@ -176,6 +187,7 @@ class InventoryService:
 
         return self.workstation_repository.save(workstation)
 
+    # Edita a estação: só as observações mudam, porque a estação é um posto físico fixo.
     def update_workstation(self, workstation: Workstation, data: Mapping[str, object], actor=None) -> Workstation:
         """Common edition changes only the notes: a workstation is a fixed physical post.
 
@@ -191,6 +203,7 @@ class InventoryService:
         workstation.notes = self._normalize_optional_text(data.get("notes", ""))
         return self.workstation_repository.commit(workstation)
 
+    # ARQUIVA OU REATIVA A ESTAÇÃO. O registro nunca é apagado.
     @atomic_service_operation
     def set_workstation_status(self, workstation: Workstation, active: bool, actor=None) -> Workstation:
         """Archive (active=False) or reactivate a workstation, retaining its record.
@@ -206,6 +219,7 @@ class InventoryService:
         locked = self.workstation_repository.lock_for_allocation(workstation.id)
         if locked is None:
             raise ValueError("Estação não encontrada.")
+        # Estação com gabinete ou monitor não pode ser arquivada: primeiro é preciso retirar os ativos.
         if not active and (
             locked.current_computer_case_id is not None
             or locked.current_monitor_id is not None
@@ -213,6 +227,7 @@ class InventoryService:
             or self.monitor_allocation_repository.find_active_by_workstation(locked.id) is not None
         ):
             raise WorkstationOccupiedError(self.OCCUPIED_WORKSTATION_MESSAGE)
+        # Para reativar a estação, o laboratório dela precisa estar ativo.
         if active and not locked.active:
             # Same lock order as an allocation (station, then laboratory in shared
             # mode): a concurrent laboratory deactivation waits for this change.
@@ -222,6 +237,7 @@ class InventoryService:
         locked.active = active
         return self.workstation_repository.commit(locked)
 
+    # Lista as estações de um laboratório (opcionalmente com o gabinete e o monitor atuais).
     def list_workstations_by_laboratory(
         self, laboratory: Laboratory, *, include_bindings: bool = False,
     ) -> list[Workstation]:
@@ -229,15 +245,18 @@ class InventoryService:
             return self.workstation_repository.list_by_laboratory(laboratory.id, include_bindings=True)
         return self.workstation_repository.list_by_laboratory(laboratory.id)
 
+    # Lista as estações ativas para a tela pública; laboratório inativo não mostra nenhuma.
     def list_public_workstations_by_laboratory(self, laboratory: Laboratory) -> list[Workstation]:
         if not laboratory.active:
             return []
 
         return self.workstation_repository.list_active_by_laboratory(laboratory.id)
 
+    # Ids das estações com chamado aberto (para destacar no mapa).
     def list_workstation_ids_with_open_problems(self, laboratory: Laboratory) -> set[int]:
         return self.ticket_repository.list_workstation_ids_with_open_problems(laboratory.id)
 
+    # Busca uma estação pelo id.
     def get_workstation(self, workstation_id: int) -> Workstation:
         workstation = self.workstation_repository.find_by_id(workstation_id)
         if workstation is None:
@@ -245,6 +264,7 @@ class InventoryService:
 
         return workstation
 
+    # Monta a estação nova, já com a posição no mapa.
     def _build_workstation(self, laboratory: Laboratory, data: Mapping[str, object]) -> Workstation:
         map_position_x, map_position_y = self._calculate_next_workstation_position(laboratory)
         return Workstation(
@@ -256,6 +276,7 @@ class InventoryService:
             notes=self._normalize_optional_text(data.get("notes", "")),
         )
 
+    # Calcula a próxima posição no mapa, preenchendo linhas de 4 colunas.
     def _calculate_next_workstation_position(self, laboratory: Laboratory) -> tuple[int, int]:
         workstations = self.workstation_repository.list_by_laboratory(laboratory.id)
         next_index = len(workstations)
@@ -267,10 +288,12 @@ class InventoryService:
     # Computer cases
     # -------------------------------------------------------------------------
 
+    # Cadastro direto de gabinete é bloqueado: o gabinete só entra pela coleta (cadastro inicial).
     @atomic_service_operation
     def create_computer_case(self, data: Mapping[str, object]) -> ComputerCase:
         raise ValueError('Importe uma coleta e confirme sua solicitação de cadastro; cadastro direto de gabinete não é permitido.')
 
+    # Edita os dados administrativos do gabinete (série, lote e observações).
     @atomic_service_operation
     @translate_identifier_conflict
     def update_computer_case(
@@ -287,9 +310,11 @@ class InventoryService:
         computer_case = self.computer_case_repository.lock_for_update(computer_case.id)
         if computer_case is None:
             raise ValueError("Computer case no longer exists. Refresh and try again.")
+        # Gabinete descartado não pode mais ser editado.
         AssetDisposalService().require_eligible('COMPUTER_CASE', computer_case.id)
         return self._update_computer_case_administration(computer_case, data)
 
+    # Aplica a edição: só série, lote e observações; o hardware vem da coleta, não do formulário.
     def _update_computer_case_administration(
         self, computer_case: ComputerCase, data: Mapping[str, object],
     ) -> ComputerCase:
@@ -313,6 +338,7 @@ class InventoryService:
                 raise AssetFieldError(name, f"{label}: contém caracteres inválidos.")
             if value is not None and len(value) > limit:
                 raise AssetFieldError(name, f"{label}: no máximo {limit} caracteres (informado: {len(value)}).")
+        # O número de série não pode se repetir em outro gabinete.
         existing = self.computer_case_repository.find_by_serial_number(serial)
         if existing is not None and existing.id != computer_case.id:
             raise AssetFieldError("serial_number", "Serial number already exists.")
@@ -320,15 +346,18 @@ class InventoryService:
             setattr(computer_case, name, value)
         return self.computer_case_repository.commit(computer_case)
 
+    # Diz se o gabinete já tem configuração confirmada (versão 1 ou maior).
     def has_confirmed_computer_case_configuration(self, computer_case: ComputerCase) -> bool:
         # Resolving an expired ORM identity can itself trigger autoflush before
         # entering the repository. Keep that lazy load read-only as well.
         with db.session.no_autoflush:
             return self.case_configuration_repository.exists_for_computer_case(computer_case.id)
 
+    # Diz se há uma coleta esperando a revisão do técnico para este gabinete.
     def has_pending_computer_case_review(self, computer_case: ComputerCase) -> bool:
         return self.case_configuration_repository.has_pending_review(computer_case.id)
 
+    # Junta a configuração atual e o histórico de versões para a tela do gabinete.
     def get_computer_case_configuration_details(self, computer_case: ComputerCase) -> dict[str, object]:
         with db.session.no_autoflush:
             current = self.case_configuration_repository.find_current_by_computer_case(computer_case.id)
@@ -349,6 +378,7 @@ class InventoryService:
                     if stored_case and stored_case['motherboard_details_collection_id'] else None,
             }
 
+    # Mudar o status à mão é bloqueado: ele muda pela alocação, pela retirada ou pela OS.
     def set_computer_case_status(
         self,
         computer_case: ComputerCase,
@@ -356,6 +386,7 @@ class InventoryService:
     ) -> ComputerCase:
         raise ValueError(self.MANUAL_STATUS_CHANGE_MESSAGE)
 
+    # Para a listagem: onde cada gabinete está e o resumo da configuração.
     def get_computer_case_list_details(self, computer_cases: list[ComputerCase]):
         case_ids = [computer_case.id for computer_case in computer_cases]
         return (
@@ -363,12 +394,15 @@ class InventoryService:
             self.case_configuration_repository.list_current_summaries(case_ids),
         )
 
+    # Lista todos os gabinetes.
     def list_computer_cases(self) -> list[ComputerCase]:
         return self.computer_case_repository.list_all()
 
+    # Busca um gabinete pelo número de patrimônio.
     def find_computer_case_by_asset_tag(self, asset_tag: str) -> ComputerCase | None:
         return self.computer_case_repository.find_by_asset_tag(asset_tag)
 
+    # Gabinetes que podem ser alocados: funcionais, desalocados e não descartados.
     def list_available_computer_cases(self) -> list[ComputerCase]:
         # Two set queries instead of one allocation lookup per asset (was N+1).
         disposed = AssetDisposalService().repository.disposed_ids('COMPUTER_CASE')
@@ -380,9 +414,11 @@ class InventoryService:
             and computer_case.id not in allocated
         ]
 
+    # Ids dos gabinetes alocados agora.
     def list_assigned_computer_case_ids(self) -> set[int]:
         return self.computer_case_allocation_repository.list_active_computer_case_ids()
 
+    # Busca um gabinete pelo id.
     def get_computer_case(self, computer_case_id: int) -> ComputerCase:
         computer_case = self.computer_case_repository.find_by_id(computer_case_id)
         if computer_case is None:
@@ -394,6 +430,7 @@ class InventoryService:
     # Monitors
     # -------------------------------------------------------------------------
 
+    # Cadastra um monitor (feito à mão, ao contrário do gabinete); patrimônio e série não se repetem.
     @atomic_service_operation
     @translate_identifier_conflict
     def create_monitor(self, data: Mapping[str, object], actor=None) -> Monitor:
@@ -403,6 +440,7 @@ class InventoryService:
         self._ensure_unique_monitor_identifiers(monitor)
         return self.monitor_repository.save(monitor)
 
+    # Edita o monitor: depois do cadastro só o modelo pode ser corrigido.
     @atomic_service_operation
     def update_monitor(self, monitor: Monitor, data: Mapping[str, object], actor=None) -> Monitor:
         """After registration only the model can be corrected.
@@ -420,12 +458,15 @@ class InventoryService:
         monitor.model = model
         return self.monitor_repository.commit(monitor)
 
+    # Mudar o status do monitor à mão é bloqueado, como no gabinete.
     def set_monitor_status(self, monitor: Monitor, operational_status: object) -> Monitor:
         raise ValueError(self.MANUAL_STATUS_CHANGE_MESSAGE)
 
+    # Lista todos os monitores.
     def list_monitors(self) -> list[Monitor]:
         return self.monitor_repository.list_all()
 
+    # Monitores que podem ser alocados: funcionais, desalocados e não descartados.
     def list_available_monitors(self) -> list[Monitor]:
         disposed = AssetDisposalService().repository.disposed_ids('MONITOR')
         allocated = self.monitor_allocation_repository.list_active_monitor_ids()
@@ -436,9 +477,11 @@ class InventoryService:
             and monitor.id not in allocated
         ]
 
+    # Ids dos monitores alocados agora.
     def list_assigned_monitor_ids(self) -> set[int]:
         return self.monitor_allocation_repository.list_active_monitor_ids()
 
+    # Busca um monitor pelo id.
     def get_monitor(self, monitor_id: int) -> Monitor:
         monitor = self.monitor_repository.find_by_id(monitor_id)
         if monitor is None:
@@ -446,12 +489,14 @@ class InventoryService:
 
         return monitor
 
+    # Monta o monitor novo; ele nasce "funcional desalocado".
     def _build_monitor(self, data: Mapping[str, object]) -> Monitor:
         return Monitor(
             **self._prepare_monitor_data(data),
             operational_status=OperationalStatus.FUNCIONAL_DESALOCADO,
         )
 
+    # Valida cada campo do formulário do monitor dentro do limite da coluna.
     def _prepare_monitor_data(self, data: Mapping[str, object]) -> dict[str, object]:
         values = {}
         # Limits are checked on the value that will be stored (upper-casing can
@@ -472,6 +517,7 @@ class InventoryService:
         values["notes"] = self._normalize_optional_text(data.get("notes", ""))
         return values
 
+    # Confere que patrimônio e número de série não se repetem em outro monitor.
     def _ensure_unique_monitor_identifiers(self, monitor: Monitor) -> None:
         existing_asset = self.monitor_repository.find_by_asset_tag(monitor.asset_tag)
         if existing_asset is not None and existing_asset.id != monitor.id:
@@ -485,6 +531,7 @@ class InventoryService:
     # Current bindings and movements
     # -------------------------------------------------------------------------
 
+    # ALOCA UM GABINETE NA ESTAÇÃO (movimentação de entrada).
     @atomic_service_operation
     @translate_allocation_conflict
     def assign_computer_case_to_workstation(
@@ -495,16 +542,19 @@ class InventoryService:
         data: Mapping[str, object],
     ) -> ComputerCaseAllocation:
         actor = require_actor(technician, self.ASSET_ROLES)
+        # Trava o gabinete e a estação, para que duas operações não aloquem ao mesmo tempo; gabinete descartado é recusado.
         computer_case = AssetDisposalService().lock_eligible('COMPUTER_CASE', computer_case.id)
         workstation = self.workstation_repository.lock_for_allocation(workstation.id)
         if workstation is None:
             raise ValueError('Estação não encontrada.')
+        # Regras: estação e laboratório ativos, gabinete funcional desalocado, estação sem gabinete e gabinete sem outra alocação.
         self._ensure_can_assign_asset_to_workstation(workstation, computer_case, "computer case")
         if workstation.current_computer_case_id is not None:
             raise ValueError("Workstation already has a computer case.")
         if self.computer_case_allocation_repository.find_active_by_computer_case(computer_case.id):
             raise ValueError("Computer case already has an active allocation.")
 
+        # Grava a movimentação (quem, quando e motivo), liga o gabinete à estação e muda o status para "em funcionamento".
         allocation = ComputerCaseAllocation(
             computer_case_id=computer_case.id,
             workstation_id=workstation.id,
@@ -517,6 +567,7 @@ class InventoryService:
         db.session.add(allocation)
         return self.computer_case_allocation_repository.commit(allocation)
 
+    # RETIRA O GABINETE DA ESTAÇÃO (movimentação de saída).
     @atomic_service_operation
     @translate_allocation_conflict
     def unassign_computer_case_from_workstation(
@@ -539,6 +590,7 @@ class InventoryService:
         if expected_allocation_id is not None:
             self._require_current_allocation(allocation.id == expected_allocation_id)
 
+        # O técnico escolhe o novo status (funcional desalocado, em manutenção ou desativado); o motivo é obrigatório.
         new_status = self._normalize_unassignment_status(data.get("operational_status", ""))
         movement_reason = self._normalize_movement_reason(data.get("movement_reason", ""))
         notes = self._normalize_optional_text(data.get("notes", ""))
@@ -547,6 +599,7 @@ class InventoryService:
         # assignment and disposal, then let the existing predicates detect a
         # stale movement or slot without ever replacing that expected identity.
         AssetDisposalService().lock_eligible('COMPUTER_CASE', asset_id)
+        # Fecha a alocação (data de fim, quem retirou e motivo), esvazia a estação e muda o status. Se algo mudou no meio, tudo é desfeito.
         # Do not dirty the old ORM snapshots. Each SQL predicate is checked by
         # the database; any mismatch raises inside the P1 B rollback boundary.
         # Closing the exact allocation first also protects a later reuse of A.
@@ -563,6 +616,7 @@ class InventoryService:
             ))
         return self.computer_case_allocation_repository.commit_unassignment(allocation)
 
+    # ALOCA UM MONITOR NA ESTAÇÃO (mesmas regras do gabinete).
     @atomic_service_operation
     @translate_allocation_conflict
     def assign_monitor_to_workstation(
@@ -583,6 +637,7 @@ class InventoryService:
         if self.monitor_allocation_repository.find_active_by_monitor(monitor.id):
             raise ValueError("Monitor already has an active allocation.")
 
+        # Grava a movimentação do monitor e muda o status dele para "em funcionamento".
         allocation = MonitorAllocation(
             monitor_id=monitor.id,
             workstation_id=workstation.id,
@@ -595,6 +650,7 @@ class InventoryService:
         db.session.add(allocation)
         return self.monitor_allocation_repository.commit(allocation)
 
+    # RETIRA O MONITOR DA ESTAÇÃO (mesmas regras do gabinete).
     @atomic_service_operation
     @translate_allocation_conflict
     def unassign_monitor_from_workstation(
@@ -622,6 +678,7 @@ class InventoryService:
         notes = self._normalize_optional_text(data.get("notes", ""))
         allocation_id, asset_id, workstation_id = allocation.id, allocation.monitor_id, workstation.id
         AssetDisposalService().lock_eligible('MONITOR', asset_id)
+        # Fecha a alocação, esvazia a estação e muda o status do monitor: tudo ou nada.
         # Mirror the case protocol without changing the independent slot or
         # assigning stale relationships that a later flush could write back.
         with db.session.no_autoflush:
@@ -637,6 +694,7 @@ class InventoryService:
             ))
         return self.monitor_allocation_repository.commit_unassignment(allocation)
 
+    # Erro de conflito: outra operação mudou a alocação ao mesmo tempo.
     @staticmethod
     def _require_current_allocation(matched: bool) -> None:
         if not matched:
@@ -644,18 +702,22 @@ class InventoryService:
                 "The allocation changed in another operation. Refresh and review before trying again."
             )
 
+    # Histórico de onde o gabinete já esteve.
     def list_computer_case_allocations(self, computer_case: ComputerCase) -> list[ComputerCaseAllocation]:
         return self.computer_case_allocation_repository.list_by_computer_case(computer_case.id)
 
+    # Histórico de onde o monitor já esteve.
     def list_monitor_allocations(self, monitor: Monitor) -> list[MonitorAllocation]:
         return self.monitor_allocation_repository.list_by_monitor(monitor.id)
 
+    # Histórico dos gabinetes que passaram pela estação.
     def list_workstation_computer_case_allocations(
         self,
         workstation: Workstation,
     ) -> list[ComputerCaseAllocation]:
         return self.computer_case_allocation_repository.list_by_workstation(workstation.id)
 
+    # Histórico dos monitores que passaram pela estação.
     def list_workstation_monitor_allocations(self, workstation: Workstation) -> list[MonitorAllocation]:
         return self.monitor_allocation_repository.list_by_workstation(workstation.id)
 
@@ -671,6 +733,7 @@ class InventoryService:
 
     # Analytical inventory queries must consume VITTAL PostgreSQL data.
 
+    # Texto obrigatório: tira os espaços e recusa vazio.
     @staticmethod
     def _normalize_required_text(value: object, message: str) -> str:
         normalized = str(value).strip()
@@ -679,6 +742,7 @@ class InventoryService:
 
         return normalized
 
+    # Motivo da movimentação: obrigatório, com até 255 caracteres.
     @staticmethod
     def _normalize_movement_reason(value: object) -> str:
         reason = InventoryService._normalize_required_text(value, "Movement reason is required.")
@@ -686,6 +750,7 @@ class InventoryService:
             raise ValueError("Movement reason must have at most 255 characters.")
         return reason
 
+    # Texto opcional: vazio vira None.
     @staticmethod
     def _normalize_optional_text(value: object, uppercase: bool = False) -> str | None:
         normalized = str(value).strip()
@@ -694,6 +759,7 @@ class InventoryService:
 
         return normalized or None
 
+    # Número inteiro opcional.
     @staticmethod
     def _normalize_optional_int(value: object, message: str = "Map positions must be integers.") -> int | None:
         normalized = str(value).strip()
@@ -705,6 +771,7 @@ class InventoryService:
         except ValueError as exc:
             raise ValueError(message) from exc
 
+    # Valida um texto: obrigatório (se for o caso), sem caracteres inválidos e dentro do limite da coluna.
     @staticmethod
     def _checked_text(
         value: object, field: str, label: str, limit: int, *, required: bool = True, uppercase: bool = False,
@@ -727,6 +794,7 @@ class InventoryService:
             raise AssetFieldError(field, f"{label}: no máximo {limit} caracteres (informado: {len(text)}).")
         return text
 
+    # Valida o tamanho da tela (até 999,99 polegadas, com 2 casas).
     @staticmethod
     def _normalize_screen_size(value: object) -> Decimal | None:
         """Accept only what NUMERIC(5,2) can store: 0 < size <= 999.99, 2 decimals."""
@@ -744,6 +812,7 @@ class InventoryService:
             raise AssetFieldError("screen_size_inches", message)
         return number.quantize(Decimal("0.01"))
 
+    # Número decimal opcional.
     @staticmethod
     def _normalize_optional_decimal(value: object, message: str) -> Decimal | None:
         normalized = str(value).strip().replace(",", ".")
@@ -755,6 +824,7 @@ class InventoryService:
         except InvalidOperation as exc:
             raise ValueError(message) from exc
 
+    # Converte o texto no status operacional.
     @staticmethod
     def _normalize_operational_status(value: object) -> OperationalStatus:
         normalized = str(value).strip().upper()
@@ -763,6 +833,7 @@ class InventoryService:
         except ValueError as exc:
             raise ValueError("Invalid operational status.") from exc
 
+    # Status permitidos na retirada: funcional desalocado, em manutenção ou desativado.
     @staticmethod
     def _normalize_unassignment_status(value: object) -> OperationalStatus:
         status = InventoryService._normalize_operational_status(value)
@@ -775,25 +846,30 @@ class InventoryService:
 
         return status
 
+    # Ativo fora de estação não pode estar "em funcionamento".
     @staticmethod
     def _ensure_unassigned_asset_status(status: OperationalStatus) -> None:
         if status == OperationalStatus.EM_FUNCIONAMENTO:
             raise ValueError("Unassigned assets cannot be in operation.")
 
+    # Recusa formulário que tente mudar o status diretamente.
     def _reject_manual_operational_status(self, data: Mapping[str, object]) -> None:
         if "operational_status" in data:
             raise ValueError(self.MANUAL_STATUS_CHANGE_MESSAGE)
 
+    # Confere que um gabinete "em funcionamento" está alocado.
     def _ensure_computer_case_status_is_consistent(self, computer_case: ComputerCase) -> None:
         active_allocation = self.computer_case_allocation_repository.find_active_by_computer_case(computer_case.id)
         if computer_case.operational_status == OperationalStatus.EM_FUNCIONAMENTO and active_allocation is None:
             raise ValueError("Computer case in operation must be assigned to a workstation.")
 
+    # Confere que um monitor "em funcionamento" está alocado.
     def _ensure_monitor_status_is_consistent(self, monitor: Monitor) -> None:
         active_allocation = self.monitor_allocation_repository.find_active_by_monitor(monitor.id)
         if monitor.operational_status == OperationalStatus.EM_FUNCIONAMENTO and active_allocation is None:
             raise ValueError("Monitor in operation must be assigned to a workstation.")
 
+    # Gabinete alocado não muda de status à mão; desalocado não pode ficar "em funcionamento".
     def _ensure_computer_case_status_change_is_allowed(
         self,
         computer_case: ComputerCase,
@@ -806,6 +882,7 @@ class InventoryService:
         if not has_active_allocation:
             self._ensure_unassigned_asset_status(requested_status)
 
+    # Mesma regra para o monitor.
     def _ensure_monitor_status_change_is_allowed(
         self,
         monitor: Monitor,
@@ -818,18 +895,21 @@ class InventoryService:
         if not has_active_allocation:
             self._ensure_unassigned_asset_status(requested_status)
 
+    # Diz se o gabinete tem alocação ativa.
     def _computer_case_has_active_allocation(self, computer_case: ComputerCase) -> bool:
         if computer_case.id is None:
             return False
 
         return self.computer_case_allocation_repository.find_active_by_computer_case(computer_case.id) is not None
 
+    # Diz se o monitor tem alocação ativa.
     def _monitor_has_active_allocation(self, monitor: Monitor) -> bool:
         if monitor.id is None:
             return False
 
         return self.monitor_allocation_repository.find_active_by_monitor(monitor.id) is not None
 
+    # REGRAS PARA RECEBER UM ATIVO: estação ativa, laboratório ativo e ativo funcional desalocado.
     def _ensure_can_assign_asset_to_workstation(
         self,
         workstation: Workstation,
@@ -846,6 +926,7 @@ class InventoryService:
         if asset.operational_status != OperationalStatus.FUNCIONAL_DESALOCADO:
             raise ValueError(f"Only unassigned functional {asset_label}s can be assigned.")
 
+    # Converte o tipo de conexão de vídeo do monitor.
     @staticmethod
     def _normalize_display_connection(value: object) -> DisplayConnection | None:
         normalized = str(value).strip().upper()

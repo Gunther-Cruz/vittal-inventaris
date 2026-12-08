@@ -4,7 +4,9 @@ from app.domain.models.google_oidc_attempt import GoogleOIDCAttempt, GoogleOIDCL
 from app.extensions import db
 
 
+# ACESSO AO BANCO: tentativas de login pelo Google e sessões locais.
 class GoogleOIDCAttemptRepository:
+    # Registra uma tentativa de login que começou.
     def create(
         self, attempt: GoogleOIDCAttempt, previous_browser_digest: str | None,
     ) -> None:
@@ -28,6 +30,7 @@ class GoogleOIDCAttemptRepository:
             GoogleOIDCLocalSession.expires_at > now,
         ).with_for_update()).scalar_one_or_none()
 
+    # Usa a tentativa uma única vez (impede reaproveitar o retorno do Google).
     def claim(
         self, state_digest: str, browser_digest: str, now: int, user_id: int | None,
         local_session_digest: str | None,
@@ -97,6 +100,7 @@ class GoogleOIDCAttemptRepository:
         )
 
     @staticmethod
+    # Apaga tentativas e sessões vencidas.
     def purge_expired(now: int) -> int:
         # Lock expiring contexts before their children, matching logout and
         # link start. Count the attempts explicitly before cascading contexts.

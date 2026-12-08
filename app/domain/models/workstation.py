@@ -1,11 +1,13 @@
 from app.extensions import db
 
 
+# TABELA estacao_trabalho: posto físico do laboratório, com posição no mapa e o gabinete e monitor atuais.
 class Workstation(db.Model):
     """Fixed physical workstation position inside an institutional laboratory."""
 
     __tablename__ = "estacao_trabalho"
     __table_args__ = (
+        # O código da estação não se repete no mesmo laboratório.
         db.UniqueConstraint(
             "id_laboratorio",
             "codigo_estacao",
@@ -23,6 +25,7 @@ class Workstation(db.Model):
     )
     code = db.Column("codigo_estacao", db.String(80), nullable=False)
     map_position_x = db.Column("posicao_mapa_x", db.Integer, nullable=True)
+    # Gabinete atual da estação: o mesmo gabinete não pode estar em duas estações.
     map_position_y = db.Column("posicao_mapa_y", db.Integer, nullable=True)
     current_computer_case_id = db.Column(
         "id_gabinete_atual",
@@ -32,6 +35,7 @@ class Workstation(db.Model):
         unique=True,
         index=True,
     )
+    # Monitor atual da estação: o mesmo monitor não pode estar em duas estações.
     current_monitor_id = db.Column(
         "id_monitor_atual",
         db.Integer,

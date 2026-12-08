@@ -17,9 +17,11 @@ from app.security.permissions import (
 from app.services.service_order_service import ServiceOrderService
 from app.services.ticket_service import TicketService
 
+# ROTAS INTERNAS DO CHAMADO (endereços /tickets). Cada rota chama o TicketService.
 tickets_bp = Blueprint("tickets", __name__, url_prefix="/tickets")
 
 
+# Tela: fila de chamados com filtros. Chama TicketService.list_tickets.
 @tickets_bp.get("")
 @permissao_requerida(can_view_tickets)
 def list_tickets():
@@ -48,6 +50,7 @@ def list_tickets():
     ), status_code
 
 
+# Tela: detalhe do chamado, com histórico e OS ligadas.
 @tickets_bp.get("/<int:ticket_id>")
 @permissao_requerida(can_view_tickets)
 def show_ticket(ticket_id: int):
@@ -69,6 +72,7 @@ def show_ticket(ticket_id: int):
     )
 
 
+# Técnico assume o chamado. Chama TicketService.assign_ticket.
 @tickets_bp.post("/<int:ticket_id>/assign")
 @permissao_requerida(can_assign_tickets)
 def assign_ticket(ticket_id: int):
@@ -85,6 +89,7 @@ def assign_ticket(ticket_id: int):
     return redirect(url_for("tickets.show_ticket", ticket_id=ticket.id))
 
 
+# Coordenador muda o status à mão. Chama TicketService.change_status_by_coordinator.
 @tickets_bp.post("/<int:ticket_id>/status")
 @permissao_requerida(can_change_ticket_status_manually)
 def change_ticket_status(ticket_id: int):
@@ -106,6 +111,7 @@ def change_ticket_status(ticket_id: int):
     return redirect(url_for("tickets.show_ticket", ticket_id=ticket.id))
 
 
+# Técnico resolve o chamado com a solução. Chama TicketService.resolve_ticket.
 @tickets_bp.post("/<int:ticket_id>/resolve")
 @permissao_requerida(can_resolve_tickets)
 def resolve_ticket(ticket_id: int):
@@ -121,6 +127,7 @@ def resolve_ticket(ticket_id: int):
     return redirect(url_for("tickets.show_ticket", ticket_id=ticket_id))
 
 
+# Busca o chamado ou responde 404.
 def _get_ticket_or_404(ticket_service: TicketService, ticket_id: int):
     try:
         return ticket_service.get_ticket(ticket_id)

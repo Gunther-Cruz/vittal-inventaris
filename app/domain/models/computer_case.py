@@ -2,13 +2,17 @@ from app.extensions import db
 from app.domain.models.it_asset import ITAssetMixin
 
 
+# TABELA gabinete: o computador (patrimônio, série, fonte e status), com ligação às últimas coletas.
 class ComputerCase(ITAssetMixin, db.Model):
     """Physical computer case registered in VITTAL inventory."""
 
     __tablename__ = "gabinete"
     __table_args__ = (
+        # Liga o id ao patrimônio, para as coletas apontarem para o gabinete certo.
         db.UniqueConstraint('id_gabinete', 'num_patrimonio', name='uq_gabinete_id_tag'),
+        # A fonte precisa ter modelo e potência maior que zero.
         db.CheckConstraint('length(trim(fonte_modelo)) > 0 AND fonte_potencia_watts > 0',name='ck_case_power_supply'),
+        # Ligações com as coletas usadas como referência (última elegível, última relevante, detalhes de CPU e placa etc.).
         *(db.ForeignKeyConstraint([column,'id_gabinete'],['coleta.id','coleta.id_gabinete'],
             name='fk_case_'+suffix,use_alter=True) for column,suffix in (
                 ('ultima_coleta_elegivel_id','latest_eligible'),('ultima_coleta_relevante_id','latest_relevant'),

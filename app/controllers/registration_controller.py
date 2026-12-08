@@ -7,9 +7,11 @@ from app.security.decorators import permissao_requerida
 from app.security.permissions import can_manage_registrations
 from app.services.registration_service import RegistrationService, RegistrationConflict, RegistrationValidationError
 
+# ROTAS DO CADASTRO INICIAL DO GABINETE (endereços /registrations). Cada rota chama o RegistrationService.
 registrations_bp=Blueprint('registrations',__name__,url_prefix='/registrations')
 
 
+# Tela: solicitações de cadastro e coletas ainda não encaminhadas.
 @registrations_bp.get('')
 @permissao_requerida(can_manage_registrations)
 def list_requests():
@@ -23,6 +25,7 @@ def list_requests():
     return render_template('registrations/list.html',registrations=requests,unrouted=unrouted,page=page,more_unrouted=more)
 
 
+# Monta o detalhe da solicitação, com as coletas em espera e o diagnóstico.
 def detail(request_id,errors=(),status=200):
     try:
         service=RegistrationService()
@@ -34,12 +37,14 @@ def detail(request_id,errors=(),status=200):
         diagnostics=diagnostics,errors=errors,form_data=request.form if request.method=='POST' else {}),status
 
 
+# Tela: detalhe da solicitação de cadastro.
 @registrations_bp.get('/<int:request_id>')
 @permissao_requerida(can_manage_registrations)
 def show_request(request_id):
     return detail(request_id)
 
 
+# Encaminha uma coleta para o cadastro. Chama RegistrationService.route_collection.
 @registrations_bp.post('/collections/<int:collection_id>/route')
 @permissao_requerida(can_manage_registrations)
 def route_collection(collection_id):
@@ -59,6 +64,7 @@ def route_collection(collection_id):
     return redirect(url_for('collections.show_receipt',collection_id=collection_id))
 
 
+# APROVA O CADASTRO (cria o gabinete e a versão 1). Chama RegistrationService.approve.
 @registrations_bp.post('/<int:request_id>/approve')
 @permissao_requerida(can_manage_registrations)
 def approve_request(request_id):
@@ -76,6 +82,7 @@ def approve_request(request_id):
     return redirect(url_for('registrations.show_request',request_id=request_id))
 
 
+# Tenta de novo as coletas que esperavam o cadastro.
 @registrations_bp.post('/<int:request_id>/resume-waits')
 @permissao_requerida(can_manage_registrations)
 def resume_waits(request_id):
@@ -92,6 +99,7 @@ def resume_waits(request_id):
     return redirect(url_for('registrations.show_request',request_id=request_id))
 
 
+# Processa as coletas em espera depois do cadastro aprovado.
 def _forward_waits(request_id,resumed=False):
     """The registration is already committed; waits follow as separate steps."""
     try: outcome=RegistrationService().forward_waiting_collections(request_id,current_user)
@@ -114,6 +122,7 @@ def _forward_waits(request_id,resumed=False):
               %(outcome['suspended']['external_id'],len(outcome['remaining'])),'error')
 
 
+# RECUSA O CADASTRO com motivo. Chama RegistrationService.reject.
 @registrations_bp.post('/<int:request_id>/reject')
 @permissao_requerida(can_manage_registrations)
 def reject_request(request_id):

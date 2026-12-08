@@ -16,9 +16,11 @@ from app.services.service_order_attendance_service import AttendanceTimeConflict
 from app.domain.service_rules import SERVICE_CATALOG
 from app.domain.local_time import LOCAL_TIMEZONE
 
+# ROTAS DA ORDEM DE SERVIÇO (endereços /service-orders). Cada rota chama o ServiceOrderService ou o ServiceOrderAttendanceService.
 service_orders_bp = Blueprint("service_orders", __name__, url_prefix="/service-orders")
 
 
+# Tela: lista de OS com filtros. Chama ServiceOrderService.list_service_orders.
 @service_orders_bp.get("")
 @permissao_requerida(can_view_service_orders)
 def list_service_orders():
@@ -43,6 +45,7 @@ def list_service_orders():
     ), status_code
 
 
+# Tela: formulário de OS avulsa (sem chamado).
 @service_orders_bp.get("/new")
 @permissao_requerida(can_manage_service_orders)
 def new_service_order():
@@ -50,6 +53,7 @@ def new_service_order():
     return _render_form()
 
 
+# Grava a OS avulsa. Chama ServiceOrderService.create_standalone.
 @service_orders_bp.post("/new")
 @permissao_requerida(can_manage_service_orders)
 def create_service_order():
@@ -65,6 +69,7 @@ def create_service_order():
     return redirect(url_for("service_orders.show_service_order", service_order_id=service_order.id))
 
 
+# Tela: formulário de OS aberta a partir de um chamado.
 @service_orders_bp.get("/tickets/<int:ticket_id>/new")
 @permissao_requerida(can_manage_service_orders)
 def new_service_order_for_ticket(ticket_id: int):
@@ -74,6 +79,7 @@ def new_service_order_for_ticket(ticket_id: int):
     return _render_form(ticket=ticket)
 
 
+# Grava a OS ligada ao chamado. Chama ServiceOrderService.create_for_ticket.
 @service_orders_bp.post("/tickets/<int:ticket_id>/new")
 @permissao_requerida(can_manage_service_orders)
 def create_service_order_for_ticket(ticket_id: int):
@@ -91,12 +97,14 @@ def create_service_order_for_ticket(ticket_id: int):
     return redirect(url_for("service_orders.show_service_order", service_order_id=service_order.id))
 
 
+# Tela: detalhe da OS (passo a passo: classificar, planejar, atender, concluir).
 @service_orders_bp.get("/<int:service_order_id>")
 @permissao_requerida(can_view_service_orders)
 def show_service_order(service_order_id: int):
     return _render_service_order(service_order_id)
 
 
+# Monta a tela da OS: atendimentos, evidências, opções de conclusão e histórico de classificação.
 def _render_service_order(service_order_id, *, failed_step=None, form_data=None, attendance_id=None, field_error=None):
     """Internal details of a service order and its current lifecycle actions."""
     service = ServiceOrderService()
@@ -156,6 +164,7 @@ def _render_service_order(service_order_id, *, failed_step=None, form_data=None,
     )
 
 
+# Escolhe em qual passo a tela da OS abre (classificar, planejar, atendimento ou concluir). Só apresentação: quem decide é o serviço.
 def _order_workflow(order, attendances, attendance_service, editable, failed_step, attendance_id):
     """Choose a presentation step from saved data; write services still decide eligibility."""
     requested = failed_step or request.args.get('step')
@@ -196,6 +205,7 @@ def _order_workflow(order, attendances, attendance_service, editable, failed_ste
     return 'finish', None, errors
 
 
+# Evidência principal (coleta) de cada atendimento, para mostrar na tela.
 def _principal_evidences(order_id):
     if not current_user.ativo:
         return {}
@@ -204,6 +214,7 @@ def _principal_evidences(order_id):
     return {row.id: CollectionProcessingService().principal_evidence(row.id) for row in rows}
 
 
+# Técnico assume a OS. Chama ServiceOrderService.assume_service_order.
 @service_orders_bp.post('/<int:service_order_id>/assume')
 @permissao_requerida(can_manage_service_orders)
 def assume_service_order(service_order_id):
@@ -220,6 +231,7 @@ def assume_service_order(service_order_id):
     return redirect(url_for('service_orders.show_service_order', service_order_id=service_order_id))
 
 
+# Tela: edição da OS.
 @service_orders_bp.get("/<int:service_order_id>/edit")
 @permissao_requerida(can_manage_service_orders)
 def edit_service_order(service_order_id: int):
@@ -229,6 +241,7 @@ def edit_service_order(service_order_id: int):
     return render_template("service_orders/edit.html", service_order=service_order)
 
 
+# Grava a edição. Chama ServiceOrderService.update_service_order.
 @service_orders_bp.post("/<int:service_order_id>/edit")
 @permissao_requerida(can_manage_service_orders)
 def update_service_order(service_order_id: int):
@@ -247,6 +260,7 @@ def update_service_order(service_order_id: int):
     return redirect(url_for("service_orders.show_service_order", service_order_id=service_order.id))
 
 
+# Muda o status da OS. Chama ServiceOrderService.change_status.
 @service_orders_bp.post("/<int:service_order_id>/status")
 @permissao_requerida(can_manage_service_orders)
 def change_service_order_status(service_order_id: int):
@@ -268,6 +282,7 @@ def change_service_order_status(service_order_id: int):
     return redirect(url_for("service_orders.show_service_order", service_order_id=service_order.id))
 
 
+# ROTA QUE CONCLUI A OS: lê do formulário a evidência escolhida para cada atendimento e chama ServiceOrderService.finish_service_order.
 @service_orders_bp.post("/<int:service_order_id>/finish")
 @permissao_requerida(can_manage_service_orders)
 def finish_service_order(service_order_id: int):
@@ -291,6 +306,7 @@ def finish_service_order(service_order_id: int):
             raise ValueError('Escolha as evidências nos campos de cada atendimento.')
         if selections:
             data['evidence_selections'] = selections
+        # CONCLUI A OS (as regras ficam no serviço; se falhar, a tela volta no passo de conclusão com o erro).
         service.finish_service_order(service_order, current_user, data)
     except (PermissionError, ValueError) as exc:
         flash(work_message(exc), "error")
@@ -300,6 +316,7 @@ def finish_service_order(service_order_id: int):
     return redirect(url_for("service_orders.show_service_order", service_order_id=service_order.id))
 
 
+# Cancela a OS com motivo. Chama ServiceOrderService.cancel_service_order.
 @service_orders_bp.post("/<int:service_order_id>/cancel")
 @permissao_requerida(can_manage_service_orders)
 def cancel_service_order(service_order_id: int):
@@ -316,6 +333,7 @@ def cancel_service_order(service_order_id: int):
     return redirect(url_for("service_orders.show_service_order", service_order_id=service_order.id))
 
 
+# Monta o formulário de nova OS (avulsa ou do chamado).
 def _render_form(ticket=None, form_data=None):
     selected_type = None
     target_choices = []
@@ -342,6 +360,7 @@ def _render_form(ticket=None, form_data=None):
     )
 
 
+# Lê o tipo de alvo escolhido (gabinete, monitor, estação...).
 def _selected_target_type(value):
     try:
         return ServiceOrderTargetType(value)
@@ -349,6 +368,7 @@ def _selected_target_type(value):
         return None
 
 
+# Busca o chamado ou responde 404.
 def _get_ticket_or_404(ticket_service: TicketService, ticket_id: int):
     try:
         return ticket_service.get_ticket(ticket_id)
@@ -356,6 +376,7 @@ def _get_ticket_or_404(ticket_service: TicketService, ticket_id: int):
         abort(404)
 
 
+# Busca a OS ou responde 404.
 def _get_service_order_or_404(service: ServiceOrderService, service_order_id: int):
     try:
         return service.get_service_order(service_order_id)
@@ -363,6 +384,7 @@ def _get_service_order_or_404(service: ServiceOrderService, service_order_id: in
         abort(404)
 
 
+# Classifica a OS (serviços e tipo de manutenção). Chama ServiceOrderService.classify.
 @service_orders_bp.post('/<int:service_order_id>/classify')
 @permissao_requerida(can_manage_service_orders)
 def classify_service_order(service_order_id):
@@ -379,6 +401,7 @@ def classify_service_order(service_order_id):
     return redirect(url_for('service_orders.show_service_order', service_order_id=service_order_id))
 
 
+# Número inteiro opcional vindo do formulário.
 def _form_integer(value):
     if not value or not str(value).strip():
         return None
@@ -388,6 +411,7 @@ def _form_integer(value):
         raise ValueError('Informe um número inteiro válido.') from None
 
 
+# Id vindo do formulário; valor estranho indica formulário antigo ou alterado.
 def _form_identity(value):
     """Identifier sent by the form's own fields; anything else means an old or edited form."""
     try:
@@ -396,12 +420,14 @@ def _form_identity(value):
         raise ValueError('Os dados do formulário estão incompletos ou inválidos. Recarregue a página e tente de novo.') from None
 
 
+# Erro de um campo específico do atendimento (para destacar na tela).
 class AttendanceFieldError(ValueError):
     def __init__(self, field, message):
         super().__init__(message)
         self.field = field
 
 
+# Lê um campo inteiro do atendimento.
 def _attendance_integer(form, field):
     try:
         return _form_integer(form.get(field))
@@ -409,9 +435,11 @@ def _attendance_integer(form, field):
         raise AttendanceFieldError(field, str(error)) from error
 
 
+# Campos de data e hora do atendimento.
 ATTENDANCE_TIMESTAMPS = ('serviced_at', 'intervention_at')
 
 
+# Converte a data e hora digitada (horário local) e recusa data futura.
 def _attendance_instant(value, field):
     if not value:
         return None
@@ -426,6 +454,7 @@ def _attendance_instant(value, field):
         raise AttendanceFieldError(field, 'Informe uma data e hora válidas, até o momento atual.') from error
 
 
+# Guarda os horários que estavam na tela, para detectar se outra pessoa alterou no meio.
 def _attendance_timestamp_expectations(form):
     expected = {}
     for field in ATTENDANCE_TIMESTAMPS:
@@ -449,6 +478,7 @@ def _attendance_timestamp_expectations(form):
     return expected
 
 
+# Lê as ações planejadas (componente e ação, prevista ou não, e quantidade).
 def _planned_actions(form):
     actions = []
     for token in form.getlist('planned_pairs'):
@@ -463,11 +493,13 @@ def _planned_actions(form):
     return actions
 
 
+# Nomes de campos de planejamento aceitos no formulário.
 def _planning_fields():
     return {prefix + item['componente'] + ':' + item['acao'] for service in SERVICE_CATALOG
             for item in service[4] for prefix in ('planflag_', 'planquantity_')}
 
 
+# Converte o formulário do atendimento nos dados que o serviço espera, recusando campos inesperados.
 def _attendance_form(operation):
     """Translate structured controls, rejecting control-field injection first."""
     form = request.form
@@ -518,12 +550,14 @@ def _attendance_form(operation):
     return {**data, 'execution': execution}
 
 
+# REGISTRA UM ATENDIMENTO NA OS. Chama ServiceOrderAttendanceService.register_attendance.
 @service_orders_bp.post('/<int:service_order_id>/attendances')
 @permissao_requerida(can_manage_service_orders)
 def register_attendance(service_order_id):
     return _write_attendance(service_order_id, None, 'register')
 
 
+# Altera um atendimento já registrado (rascunho, ações, conclusão).
 @service_orders_bp.post('/<int:service_order_id>/attendances/<int:attendance_id>/<operation>')
 @permissao_requerida(can_manage_service_orders)
 def change_attendance(service_order_id, attendance_id, operation):
@@ -532,6 +566,7 @@ def change_attendance(service_order_id, attendance_id, operation):
     return _write_attendance(service_order_id, attendance_id, operation)
 
 
+# Faz a gravação do atendimento (novo ou alteração) e trata os erros por campo.
 def _write_attendance(order_id, identity, operation):
     service = ServiceOrderAttendanceService()
     try:
@@ -567,6 +602,7 @@ def _write_attendance(order_id, identity, operation):
     return redirect(url_for('service_orders.show_service_order', service_order_id=order_id))
 
 
+# Tela: histórico de manutenção por ativo, local e período.
 @service_orders_bp.get('/history')
 @permissao_requerida(can_view_service_orders)
 def attendance_history():

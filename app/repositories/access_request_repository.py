@@ -16,6 +16,7 @@ def is_email_uniqueness_conflict(error: IntegrityError, table: str, index: str) 
     )
 
 
+# ACESSO AO BANCO: pedidos de acesso de novos usuários.
 class AccessRequestRepository:
     def has_pending(self, email: str) -> bool:
         return db.session.execute(select(AccessRequest.id).filter_by(
@@ -33,6 +34,7 @@ class AccessRequestRepository:
             query = query.filter_by(status=status)
         return list(db.session.scalars(query))
 
+    # Trava o pedido para que dois coordenadores não decidam ao mesmo tempo.
     def lock(self, request_id: int) -> AccessRequest | None:
         return db.session.get(AccessRequest, request_id, with_for_update=True, populate_existing=True)
 
@@ -40,6 +42,7 @@ class AccessRequestRepository:
         db.session.add(access_request)
         db.session.commit()
 
+    # Grava a decisão só se o pedido ainda estiver pendente.
     def record_decision(self, request_id: int, coordinator_id: int, decided_at, user=None) -> bool:
         if user is not None:
             # The existing unique index also covers an administrator creating

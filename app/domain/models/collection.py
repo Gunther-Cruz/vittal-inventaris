@@ -6,6 +6,7 @@ from app.extensions import db
 from app.domain.enums import (CollectionAssociationStatus, CollectionOrigin, CollectionProcessingStatus, CollectionProfile, CollectionReviewStatus, SecureBootState)
 
 
+# TABELA coleta: cada JSON recebido do coletor, com o resultado da validação, do processamento e da revisão.
 class Collection(db.Model):
     __tablename__ = 'coleta'
 
@@ -58,21 +59,28 @@ class Collection(db.Model):
     # PostgreSQL owns shape/row invariants. JSON element semantics, actor
     # permissions and approval across rows remain future service checks.
     __table_args__ = (
+        # O id da coleta (gerado pelo coletor) não se repete: é o que detecta reenvio e conflito.
         db.UniqueConstraint('id_coleta', name='uq_coleta_external_id'),
         db.UniqueConstraint('id', 'id_gabinete', name='uq_coleta_id_case'),
         db.UniqueConstraint('id', 'patrimonio', name='uq_coleta_id_tag'),
         db.UniqueConstraint('id', 'id_gabinete', 'revisao_decidida_em', name='uq_coleta_id_case_decision'),
+        # Id da coleta e hash do conteúdo não podem estar vazios.
         db.CheckConstraint('length(trim(id_coleta)) > 0', name='ck_coleta_external_id_nonempty'),
         db.CheckConstraint('length(trim(conteudo_hash)) > 0', name='ck_coleta_hash_nonempty'),
         db.CheckConstraint('patrimonio IS NULL OR length(trim(patrimonio)) > 0', name='ck_coleta_tag_nonempty'),
         db.CheckConstraint('(versao_formato IS NULL OR versao_formato > 0) AND (versao_comparacao IS NULL OR versao_comparacao > 0) AND (cpu_nucleos IS NULL OR cpu_nucleos > 0) AND (cpu_threads IS NULL OR cpu_threads > 0) AND (placa_slots_totais IS NULL OR placa_slots_totais > 0)', name='ck_coleta_positive_projections'),
+        # Coleta válida precisa ter os campos principais preenchidos.
         db.CheckConstraint('NOT valida OR (patrimonio IS NOT NULL AND versao_formato IS NOT NULL AND coletado_em IS NOT NULL AND origem IS NOT NULL AND perfil IS NOT NULL AND relatorio IS NOT NULL AND versao_comparacao IS NOT NULL AND assinatura_controlada IS NOT NULL AND length(trim(assinatura_controlada)) > 0)', name='ck_coleta_valid_envelope'),
+        # Coleta inválida não é processada nem ligada a gabinete.
         db.CheckConstraint("valida OR (processamento = 'RECEBIDA' AND processada_em IS NULL AND id_gabinete IS NULL AND solicitacao_id IS NULL AND aplicacao_automatica IS NULL AND revisao_estado IS NULL AND associacao_estado IS NULL AND revisao_criada_em IS NULL AND configuracao_referencia_id IS NULL AND proposta_controlada IS NULL AND componentes_diferentes IS NULL AND coleta_relevante_conferida_id IS NULL AND revisao_conferida_por_id IS NULL AND revisao_conferida_em IS NULL AND revisao_decidida_por_id IS NULL AND revisao_decidida_em IS NULL AND revisao_motivo IS NULL AND configuracao_resultante_id IS NULL AND revisao_ultrapassada_em IS NULL AND ajustes_observados_na_decisao IS NULL AND associacao_contexto IS NULL AND associacao_definida_por_id IS NULL AND associacao_definida_em IS NULL AND associacao_motivo IS NULL AND erros_validacao IS NOT NULL)", name='ck_coleta_invalid_state'),
+        # Cada estado de processamento exige ou proíbe certos campos.
         db.CheckConstraint("CASE WHEN processamento IN ('RECEBIDA','BASE_CADASTRO','AGUARDANDO_CADASTRO','NAO_APLICADA_RECUSA') THEN processada_em IS NULL AND aplicacao_automatica IS NULL AND (processamento = 'RECEBIDA' OR solicitacao_id IS NOT NULL) WHEN processamento = 'PROCESSADA' THEN processada_em IS NOT NULL AND aplicacao_automatica IS NOT NULL AND id_gabinete IS NOT NULL WHEN processamento = 'HISTORICA' THEN processada_em IS NOT NULL AND aplicacao_automatica IS NOT NULL AND COALESCE(aplicacao_automatica->'eventos' = '[]'::jsonb, FALSE) ELSE FALSE END", name='ck_coleta_processing_fields').ddl_if(dialect="postgresql"),
         db.CheckConstraint('(coleta_relevante_conferida_id IS NULL AND revisao_conferida_por_id IS NULL AND revisao_conferida_em IS NULL) OR (coleta_relevante_conferida_id IS NOT NULL AND revisao_conferida_por_id IS NOT NULL AND revisao_conferida_em IS NOT NULL)', name='ck_coleta_conference_trio'),
+        # Estado da revisão: pendente não tem decisão; aprovada tem quem decidiu, quando e a versão criada; recusada tem o motivo.
         db.CheckConstraint('revisao_estado IS NULL OR (id_gabinete IS NOT NULL AND revisao_criada_em IS NOT NULL AND configuracao_referencia_id IS NOT NULL AND proposta_controlada IS NOT NULL AND componentes_diferentes IS NOT NULL)', name='ck_coleta_review_base'),
         db.CheckConstraint("CASE revisao_estado WHEN 'PENDENTE' THEN revisao_decidida_por_id IS NULL AND revisao_decidida_em IS NULL AND revisao_motivo IS NULL AND configuracao_resultante_id IS NULL AND revisao_ultrapassada_em IS NULL AND ajustes_observados_na_decisao IS NULL WHEN 'APROVADA' THEN revisao_decidida_por_id IS NOT NULL AND revisao_decidida_em IS NOT NULL AND configuracao_resultante_id IS NOT NULL AND ajustes_observados_na_decisao IS NOT NULL AND coleta_relevante_conferida_id IS NOT NULL AND revisao_conferida_por_id IS NOT NULL AND revisao_conferida_em IS NOT NULL AND revisao_ultrapassada_em IS NULL WHEN 'RECUSADA' THEN revisao_decidida_por_id IS NOT NULL AND revisao_decidida_em IS NOT NULL AND revisao_motivo IS NOT NULL AND length(trim(revisao_motivo)) > 0 AND configuracao_resultante_id IS NULL AND revisao_ultrapassada_em IS NULL AND ajustes_observados_na_decisao IS NULL WHEN 'ULTRAPASSADA' THEN revisao_ultrapassada_em IS NOT NULL AND revisao_decidida_por_id IS NULL AND revisao_decidida_em IS NULL AND revisao_motivo IS NULL AND configuracao_resultante_id IS NULL AND ajustes_observados_na_decisao IS NULL ELSE revisao_estado IS NULL AND revisao_criada_em IS NULL AND configuracao_referencia_id IS NULL AND proposta_controlada IS NULL AND componentes_diferentes IS NULL AND coleta_relevante_conferida_id IS NULL AND revisao_conferida_por_id IS NULL AND revisao_conferida_em IS NULL AND revisao_decidida_por_id IS NULL AND revisao_decidida_em IS NULL AND revisao_motivo IS NULL AND configuracao_resultante_id IS NULL AND revisao_ultrapassada_em IS NULL AND ajustes_observados_na_decisao IS NULL END", name='ck_coleta_review_fields'),
         db.CheckConstraint("(associacao_estado IS NULL AND associacao_contexto IS NULL AND associacao_definida_por_id IS NULL AND associacao_definida_em IS NULL AND associacao_motivo IS NULL) OR (associacao_estado IS NOT NULL AND associacao_contexto IS NOT NULL AND ((associacao_definida_por_id IS NULL AND associacao_definida_em IS NULL AND associacao_motivo IS NULL) OR (associacao_estado = 'VINCULADA' AND associacao_definida_por_id IS NOT NULL AND associacao_definida_em IS NOT NULL AND associacao_motivo IS NOT NULL AND length(trim(associacao_motivo)) > 0)))", name='ck_coleta_association_fields'),
+        # Os campos JSON precisam ter o formato certo (objeto ou lista).
         db.CheckConstraint("relatorio IS NULL OR jsonb_typeof(relatorio) = 'object'", name='ck_coleta_relatorio_object').ddl_if(dialect="postgresql"),
         db.CheckConstraint("proposta_controlada IS NULL OR jsonb_typeof(proposta_controlada) = 'object'", name='ck_coleta_proposta_controlada_object').ddl_if(dialect="postgresql"),
         db.CheckConstraint("associacao_contexto IS NULL OR jsonb_typeof(associacao_contexto) = 'object'", name='ck_coleta_associacao_contexto_object').ddl_if(dialect="postgresql"),
@@ -81,8 +89,10 @@ class Collection(db.Model):
         db.CheckConstraint("componentes_diferentes IS NULL OR (jsonb_typeof(componentes_diferentes) = 'array')", name='ck_coleta_componentes_diferentes_array').ddl_if(dialect="postgresql"),
         db.CheckConstraint("aplicacao_automatica IS NULL OR COALESCE(jsonb_typeof(aplicacao_automatica) = 'object' AND aplicacao_automatica->'versao' = '1'::jsonb AND jsonb_typeof(aplicacao_automatica->'eventos') = 'array', FALSE)", name='ck_coleta_aplicacao_automatica_events').ddl_if(dialect="postgresql"),
         db.CheckConstraint("ajustes_observados_na_decisao IS NULL OR COALESCE(jsonb_typeof(ajustes_observados_na_decisao) = 'object' AND ajustes_observados_na_decisao->'versao' = '1'::jsonb AND jsonb_typeof(ajustes_observados_na_decisao->'eventos') = 'array', FALSE)", name='ck_coleta_ajustes_observados_na_decisao_events').ddl_if(dialect="postgresql"),
+        # A coleta aponta para o gabinete com o mesmo patrimônio.
         db.ForeignKeyConstraint(['id_gabinete', 'patrimonio'], ['gabinete.id_gabinete', 'gabinete.num_patrimonio'], name='fk_coleta_case_tag'),
         db.ForeignKeyConstraint(['solicitacao_id', 'patrimonio'], ['solicitacao_cadastro.id', 'solicitacao_cadastro.patrimonio'], name='fk_coleta_request_tag', use_alter=True),
+        # Configuração de referência e resultante sempre do mesmo gabinete da coleta.
         db.ForeignKeyConstraint(['configuracao_referencia_id', 'id_gabinete'], ['configuracao_gabinete.id', 'configuracao_gabinete.id_gabinete'], name='fk_coleta_reference_case', use_alter=True),
         db.ForeignKeyConstraint(['configuracao_resultante_id', 'id_gabinete'], ['configuracao_gabinete.id', 'configuracao_gabinete.id_gabinete'], name='fk_coleta_result_case', use_alter=True),
         db.ForeignKeyConstraint(['coleta_relevante_conferida_id', 'id_gabinete'], ['coleta.id', 'coleta.id_gabinete'], name='fk_coleta_conference_case', use_alter=True),

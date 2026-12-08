@@ -10,7 +10,7 @@
     {% for item in value %}
       <li>
         {% if group == 'RAM' %}
-          {% if item.capacidade_bytes is number %}{{ '%g' | format(item.capacidade_bytes / 1073741824) }} GiB · {% endif %}{{ item.fabricante }} {{ item.modelo }} · slot {{ item.slot }}{% if item.frequencia_hz is number %} · {{ '%g' | format(item.frequencia_hz / 1000000) }} MHz{% endif %}
+          {% if item.capacidade_bytes is number %}{{ '%g' | format(item.capacidade_bytes / 1073741824) }} GiB · {% endif %}{{ item.fabricante if item.fabricante is not none else 'Fabricante não informado' }} {{ item.modelo if item.modelo is not none else '(modelo não informado)' }} · slot {{ item.slot }}{% if item.frequencia_hz is number %} · {{ '%g' | format(item.frequencia_hz / 1000000) }} MHz{% endif %}
         {% elif group == 'DISCO' %}
           {{ item.tipo }} · {{ item.fabricante }} {{ item.modelo }}{% if item.capacidade_bytes is number %} · {{ '%g' | format(item.capacidade_bytes / 1000000000) }} GB{% endif %}
         {% else %}

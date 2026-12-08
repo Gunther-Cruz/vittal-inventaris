@@ -5,7 +5,9 @@ from app.domain.models import Collection, CollectionAttempt
 from app.extensions import db
 
 
+# ACESSO AO BANCO: coletas recebidas e tentativas de envio.
 class CollectionRepository:
+    # Grava a coleta só se o id dela ainda não existe (o banco decide quem chegou primeiro); devolve None se já existia.
     def reserve_first(self, values, report_json=None):
         # PostgreSQL UNIQUE arbitrates simultaneous receipts. ON CONFLICT waits
         # for the other transaction; it never overwrites its report/projections.
@@ -15,6 +17,7 @@ class CollectionRepository:
         return db.session.execute(statement.on_conflict_do_nothing(constraint='uq_coleta_external_id')
             .returning(Collection.id)).scalar_one_or_none()
 
+    # Busca a coleta pelo id gerado pelo coletor.
     def find_by_external_id(self, identity):
         return db.session.scalar(select(Collection).where(Collection.external_collection_id == identity)
             .execution_options(populate_existing=True))
@@ -22,12 +25,14 @@ class CollectionRepository:
     def find_by_id(self, identity):
         return db.session.get(Collection, identity, populate_existing=True)
 
+    # Registra uma tentativa de envio.
     def add_attempt(self, attempt):
         db.session.add(attempt)
 
     def flush(self):
         db.session.flush()
 
+    # Texto do JSON original da coleta.
     def report_text(self, identity):
         # Keep exact decimal digits for readers; do not rewrite JSONB through
         # the driver's default float decoder when returning an accepted report.

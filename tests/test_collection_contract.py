@@ -150,6 +150,40 @@ class CollectionContractTestCase(unittest.TestCase):
         self.assertFalse(fixture()['dados']['testes']['processador']['teste_estresse']['executado'])
         self.assertFalse(fixture()['dados']['testes']['memoria']['teste_estresse']['aprovado'])
 
+    def test_ram_module_without_reported_manufacturer_or_model_is_accepted_and_compared(self):
+        from app.domain.collection_comparison import compare_collection
+        from app.domain.ram import summarize_memory, project_memory_modules
+        value=fixture(); modules=value['dados']['configuracao']['memoria']['modulos']
+        modules[0]['modelo']=None
+        self.assertEqual([],errors(value))
+        modules[0]['fabricante']=None
+        self.assertEqual([],errors(value))
+        absent=deepcopy(value); del absent['dados']['configuracao']['memoria']['modulos'][0]['modelo']
+        self.assertEqual([],errors(absent))
+        config=value['dados']['configuracao']; cpu,board=config['processador'],config['placa_mae']
+        so=config['sistema']['sistema_operacional']
+        confirmed={'cpu_manufacturer':cpu['fabricante_id'],'cpu_model':cpu['modelo'],
+            'motherboard_manufacturer':board['fabricante'],'motherboard_model':board['modelo'],
+            'bios_manufacturer':board['bios']['fabricante'],'bios_version':board['bios']['versao'],'bios_date':board['bios']['data'],
+            'os_identifier':so['id'],'os_version':so['version_id'],
+            'memory_modules':project_memory_modules(deepcopy(modules)),
+            'storage_devices':[{k:d[k] for k in ('fabricante','modelo','capacidade_bytes','tipo','firmware')}
+                for d in config['armazenamento']['dispositivos']]}
+        same=compare_collection(confirmed,value)
+        self.assertTrue(same['valid'],same.get('errors'))
+        self.assertEqual('EQUAL',same['controlled']['RAM']['status'])
+        changed=deepcopy(value); changed['dados']['configuracao']['memoria']['modulos'][0]['modelo']='KVR1333D3N9/4G'
+        result=compare_collection(confirmed,changed)
+        self.assertTrue(result['valid'],result.get('errors'))
+        self.assertEqual('DIFFERENT',result['controlled']['RAM']['status'])
+        self.assertIn('RAM',result['changed_groups'])
+        # Campo ausente equivale a null: o mesmo pente não vira mudança.
+        missing=compare_collection(confirmed,absent)
+        self.assertTrue(missing['valid'],missing.get('errors'))
+        self.assertEqual('EQUAL',missing['controlled']['RAM']['status'])
+        summary=summarize_memory(project_memory_modules(modules))
+        self.assertGreater(summary['ram_total_capacity_bytes'],0)
+
     def test_comparators_missing_and_null_by_group_reject_the_whole_input(self):
         cases=[('processador.fabricante_id',),('processador.modelo',),('placa_mae.fabricante',),('placa_mae.modelo',),
             ('placa_mae.bios.fabricante',),('placa_mae.bios.versao',),('placa_mae.bios.data',),
@@ -163,6 +197,8 @@ class CollectionContractTestCase(unittest.TestCase):
             ('rede.interfaces',0,'hardware.fabricante')]
         for case in cases:
             for missing in (True,False):
+                # Fabricante/modelo do pente de RAM aceitam null ou ausência (SPD sem essa informação).
+                if case in (('memoria.modulos',0,'fabricante'),('memoria.modulos',0,'modelo')): continue
                 with self.subTest(case=case,missing=missing):
                     value=fixture(); parent=value['dados']['configuracao']
                     keys=[]

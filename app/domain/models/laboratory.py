@@ -1,6 +1,7 @@
 from app.extensions import db
 
 
+# TABELA laboratorio: código, nome, pavilhão e se está ativo.
 class Laboratory(db.Model):
     """Physical institutional laboratory managed by the inventory module."""
 

@@ -3,16 +3,20 @@ from datetime import datetime, timezone
 from app.extensions import db
 
 
+# TABELA alocacao_monitor_estacao: HISTÓRICO DE MOVIMENTAÇÃO do monitor (mesmas regras do gabinete).
 class MonitorAllocation(db.Model):
     """Historical allocation of a monitor to a workstation."""
 
     __tablename__ = "alocacao_monitor_estacao"
     # The monitor slot is independent of the case slot on the same workstation.
     __table_args__ = (
+        # Um monitor só pode ter UMA alocação aberta.
         db.Index('uq_monitor_allocation_open_asset', 'id_monitor', unique=True,
                  postgresql_where=db.text('data_fim IS NULL'), sqlite_where=db.text('data_fim IS NULL')),
+        # Uma estação só pode ter UM monitor com alocação aberta.
         db.Index('uq_monitor_allocation_open_station', 'id_estacao', unique=True,
                  postgresql_where=db.text('data_fim IS NULL'), sqlite_where=db.text('data_fim IS NULL')),
+        # Alocação fechada precisa de quem retirou e do motivo.
         db.CheckConstraint(
             "(data_fim IS NULL AND id_tecnico_retirada IS NULL AND motivo_retirada IS NULL "
             "AND observacao_retirada IS NULL AND NOT encerramento_legado "

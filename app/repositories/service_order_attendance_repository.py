@@ -7,6 +7,7 @@ from app.domain.models import AssetDisposal, ComputerCase, Monitor, Workstation,
 from app.extensions import db
 
 
+# ACESSO AO BANCO: atendimentos das OS e histórico de manutenção.
 class ServiceOrderAttendanceRepository:
     TARGETS = {'COMPUTER_CASE': (ComputerCase, 'computer_case_id'), 'MONITOR': (Monitor, 'monitor_id'),
                'WORKSTATION': (Workstation, 'workstation_id'), 'LABORATORY': (Laboratory, 'laboratory_id')}
@@ -20,11 +21,13 @@ class ServiceOrderAttendanceRepository:
         identities.add(db.session.scalar(select(ServiceOrder.computer_case_id).where(ServiceOrder.id == order_id)))
         return identities - {None}
 
+    # Trava os gabinetes em ordem de id.
     def lock_cases(self, identities):
         for identity in sorted(identities):
             db.session.execute(select(ComputerCase).where(ComputerCase.id == identity).with_for_update()
                 .execution_options(populate_existing=True)).scalar_one_or_none()
 
+    # Trava os atendimentos da OS.
     def lock_attendances(self, order_id):
         return list(db.session.scalars(select(ServiceOrderAttendance).where(ServiceOrderAttendance.service_order_id == order_id)
             .order_by(ServiceOrderAttendance.id).with_for_update().execution_options(populate_existing=True)))
@@ -32,6 +35,7 @@ class ServiceOrderAttendanceRepository:
     def target(self, kind, identity):
         return db.session.get(self.TARGETS[kind][0], identity, populate_existing=True)
 
+    # Alvos que podem ser escolhidos no atendimento.
     def target_choices(self, kind, *, include_disposed=False, identity=None, excluded_ids=()):
         model, field = self.TARGETS[kind]
         if kind == "LABORATORY":
@@ -72,6 +76,7 @@ class ServiceOrderAttendanceRepository:
         with db.session.no_autoflush:
             return list(db.session.execute(statement).mappings())
 
+    # Local registrado do alvo (laboratório e estação) no momento do atendimento.
     def context(self, kind, identity):
         target = self.target(kind, identity)
         if target is None:
@@ -99,6 +104,7 @@ class ServiceOrderAttendanceRepository:
         chain = (context or {}).get('complementos')
         return chain[-1]['depois'] if chain else (context or {})
 
+    # Busca no histórico de manutenção por alvo, local e período.
     def search_history(self, *, kind=None, identity=None, laboratory_id=None, workstation_id=None,
                        start=None, end=None):
         """Attendances combined by target, registered location and period.

@@ -4,14 +4,18 @@ from app.domain.field_limits import EMAIL_MAX, USER_NAME_MAX
 from app.extensions import db
 
 
+# TABELA access_request: pedido de acesso de professor ou técnico, decidido pelo coordenador.
 class AccessRequest(db.Model):
     """A standalone request; only approval creates a login account."""
 
     __tablename__ = "access_request"
     __table_args__ = (
+        # Só um pedido pendente por e-mail.
         db.Index("uq_access_request_pending_email", "email", unique=True,
                  postgresql_where=text("status = 'PENDING'"), sqlite_where=text("status = 'PENDING'")),
+        # O perfil pedido só pode ser professor ou técnico.
         db.CheckConstraint("requested_role IN ('PROFESSOR', 'TECNICO')", name="ck_access_request_role"),
+        # Pendente guarda a senha (hash) e não tem decisão; aprovado ou recusado tem quem decidiu e quando, e apaga o hash.
         db.CheckConstraint(
             "(status = 'PENDING' AND password_hash IS NOT NULL AND decided_by_id IS NULL "
             "AND decided_at IS NULL AND approved_user_id IS NULL) OR "

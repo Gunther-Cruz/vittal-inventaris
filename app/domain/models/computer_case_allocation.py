@@ -3,16 +3,20 @@ from datetime import datetime, timezone
 from app.extensions import db
 
 
+# TABELA alocacao_gabinete_estacao: HISTÓRICO DE MOVIMENTAÇÃO do gabinete (entrou quando, saiu quando, quem e por quê).
 class ComputerCaseAllocation(db.Model):
     """Historical allocation of a computer case to a workstation."""
 
     __tablename__ = "alocacao_gabinete_estacao"
     # Only open history participates: closed movements may repeat indefinitely.
     __table_args__ = (
+        # Um gabinete só pode ter UMA alocação aberta (sem data de fim).
         db.Index('uq_computer_case_allocation_open_asset', 'id_gabinete', unique=True,
                  postgresql_where=db.text('data_fim IS NULL'), sqlite_where=db.text('data_fim IS NULL')),
+        # Uma estação só pode ter UM gabinete com alocação aberta.
         db.Index('uq_computer_case_allocation_open_station', 'id_estacao', unique=True,
                  postgresql_where=db.text('data_fim IS NULL'), sqlite_where=db.text('data_fim IS NULL')),
+        # Alocação aberta não tem dados de retirada; fechada precisa de quem retirou e do motivo (ou é um encerramento antigo).
         db.CheckConstraint(
             "(data_fim IS NULL AND id_tecnico_retirada IS NULL AND motivo_retirada IS NULL "
             "AND observacao_retirada IS NULL AND NOT encerramento_legado "

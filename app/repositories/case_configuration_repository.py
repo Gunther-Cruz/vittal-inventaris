@@ -13,6 +13,7 @@ from app.extensions import db
 from app.repositories.asset_disposal_repository import AssetDisposalRepository
 
 
+# ACESSO AO BANCO: versões da configuração do gabinete e fila de revisões.
 class CaseConfigurationRepository:
     """Only confirmed rows are queried; collection proposals are never a source."""
 
@@ -70,6 +71,7 @@ class CaseConfigurationRepository:
     def configuration(self, identity):
         return db.session.get(CaseConfiguration, identity, populate_existing=True)
 
+    # Versões da configuração do gabinete.
     def versions(self, case_id):
         return list(db.session.scalars(select(CaseConfiguration).where(CaseConfiguration.computer_case_id == case_id)
             .order_by(CaseConfiguration.version_number).execution_options(populate_existing=True)))
@@ -80,6 +82,7 @@ class CaseConfigurationRepository:
                 self._configuration_snapshot_statement().where(CaseConfiguration.computer_case_id == case_id)
                 .order_by(CaseConfiguration.version_number.desc())).mappings()]
 
+    # Fila de revisões, com filtro de estado e gabinete.
     def review_queue(self, page, state=None, case_id=None):
         status = CollectionReviewStatus(state) if state else CollectionReviewStatus.PENDING
         statement = select(Collection.id).where(Collection.review_status == status)
@@ -125,6 +128,7 @@ class CaseConfigurationRepository:
     def commit():
         db.session.commit()
 
+    # Diz se o gabinete já tem alguma versão confirmada.
     def exists_for_computer_case(self, computer_case_id: int) -> bool:
         statement = select(
             select(CaseConfiguration.id)
@@ -147,6 +151,7 @@ class CaseConfigurationRepository:
             Usuario, Usuario.id == CaseConfiguration.confirmed_by_id,
         ).join(Collection, Collection.id == CaseConfiguration.source_collection_id)
 
+    # VERSÃO ATUAL da configuração do gabinete (a de maior número).
     def find_current_by_computer_case(self, computer_case_id: int) -> dict | None:
         # Projections avoid returning a dirty identity-map object as confirmed
         # state. no_autoflush also prevents a read from flushing pending work.
@@ -199,6 +204,7 @@ class CaseConfigurationRepository:
         with db.session.no_autoflush:
             return {row.computer_case_id: row for row in db.session.execute(statement).mappings()}
 
+    # Diz se há coleta do gabinete esperando revisão.
     def has_pending_review(self, computer_case_id: int) -> bool:
         pending = select(Collection.id).where(
             Collection.computer_case_id == computer_case_id,
@@ -208,6 +214,7 @@ class CaseConfigurationRepository:
         with db.session.no_autoflush:
             return db.session.execute(select(pending)).scalar_one()
 
+    # Histórico de versões do gabinete.
     def list_by_computer_case(self, computer_case_id: int) -> list[RowMapping]:
         # History needs provenance only, not every previous JSON composition.
         statement = self._confirmation_statement().where(
@@ -233,6 +240,7 @@ class CaseConfigurationRepository:
             else_=None,
         )).select_from(items).correlate(CaseConfiguration).scalar_subquery()
 
+    # Soma da capacidade dos discos da versão.
     def storage_capacity(self, configuration_id: int):
         statement = select(
             self._capacity_sum(CaseConfiguration.storage_devices, "storage_item").label("storage_bytes"),

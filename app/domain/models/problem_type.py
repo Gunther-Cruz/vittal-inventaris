@@ -3,13 +3,17 @@ from sqlalchemy.dialects.postgresql import JSONB
 from app.extensions import db
 
 
+# TABELA tipo_problema: catálogo de serviços de manutenção (escopo, comportamento e ações permitidas).
 class ProblemType(db.Model):
     """Technical maintenance classification used by future triage and service orders."""
 
     __tablename__ = "tipo_problema"
     __table_args__ = (
+        # Escopos possíveis: laboratório, estação, gabinete ou monitor.
         db.CheckConstraint("escopo IN ('LABORATORY','WORKSTATION','COMPUTER_CASE','MONITOR')", name='ck_service_scope'),
+        # Serviço que exige coleta ou fonte só vale para gabinete.
         db.CheckConstraint("comportamento = 'REGISTRO' OR escopo = 'COMPUTER_CASE'", name='ck_service_behavior_scope'),
+        # Ações permitidas guardadas como lista JSON.
         db.CheckConstraint("jsonb_typeof(acoes_permitidas) = 'array'", name='ck_service_actions_array').ddl_if(dialect='postgresql'),
     )
     behavior = db.Column('comportamento', db.Enum(ServiceBehavior, native_enum=False, create_constraint=True,

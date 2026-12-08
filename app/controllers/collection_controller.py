@@ -14,13 +14,16 @@ from app.services.asset_disposal_service import DisposedAssetError
 from app.services.collection_processing_service import CollectionProcessingService
 from app.services.configuration_service import ConfigurationService
 
+# ROTAS DA COLETA (endereços /collections): importar o JSON, ver recibos, processar e revisar a configuração.
 collections_bp = Blueprint('collections', __name__, url_prefix='/collections')
 
 
+# Só técnico ativo mexe com coletas.
 def can_access_receipts(user):
     return bool(user and user.is_authenticated and user.ativo and user.perfil == PerfilUsuario.TECNICO)
 
 
+# Limita o tamanho do envio antes de ler o arquivo.
 @collections_bp.url_value_preprocessor
 def bound_receipt_request(endpoint, values):
     # Flask runs URL preprocessors before the app-level CSRF hook parses a
@@ -29,6 +32,7 @@ def bound_receipt_request(endpoint, values):
         request.max_content_length = MAX_UPLOAD_BYTES + 64 * 1024
 
 
+# Arquivo maior que o limite: mostra o erro na tela de importação.
 @collections_bp.errorhandler(RequestEntityTooLarge)
 def upload_too_large(error):
     if not can_access_receipts(current_user):
@@ -36,6 +40,7 @@ def upload_too_large(error):
     return render_template('collections/import.html', upload_error='O arquivo excede o limite de 2 MiB.'), 413
 
 
+# Tela: recibos e tentativas de envio. Chama CollectionService.list_receipts.
 @collections_bp.get('')
 @permissao_requerida(can_access_receipts)
 def list_receipts():
@@ -45,12 +50,14 @@ def list_receipts():
                            disposed_collection_ids=disposed_ids)
 
 
+# Tela: formulário de importação do JSON.
 @collections_bp.get('/import')
 @permissao_requerida(can_access_receipts)
 def import_form():
     return render_template('collections/import.html')
 
 
+# IMPORTA O JSON DA COLETA. Chama CollectionService.receive_report e mostra o resultado (recebida, reenvio, conflito ou rejeitada).
 @collections_bp.post('/import')
 @permissao_requerida(can_access_receipts)
 def import_report():
@@ -79,6 +86,7 @@ def import_report():
             return render_template('collections/detail.html', receipt=receipt, attempts=attempts, report_text=report,
                 asset_disposed=AssetDisposalRepository().collection_disposed(receipt.id)), 409
         if result.is_valid:
+            # Coleta válida: encaminha (gabinete novo vai para cadastro inicial). Chama RegistrationService.route_collection.
             # Receipt has already committed. Routing owns a separate admitted
             # transaction; failure must never delete the accepted receipt or
             # require the producer to send a different execution ID.
@@ -96,6 +104,7 @@ def import_report():
     return render_template('collections/import.html', errors=result.errors), 400
 
 
+# Depois de receber: vai para o cadastro, ou processa e compara, ou abre a revisão se houver mudança.
 def _next_after_receipt(service, collection_id, registration_id):
     try:
         receipt, _, _ = service.get_receipt(collection_id, current_user)
@@ -111,6 +120,7 @@ def _next_after_receipt(service, collection_id, registration_id):
     return redirect(url_for('collections.show_receipt', collection_id=collection_id))
 
 
+# Tela: recibo de uma coleta, com o processamento e as evidências.
 @collections_bp.get('/<int:collection_id>')
 @permissao_requerida(can_access_receipts)
 def show_receipt(collection_id):
@@ -127,6 +137,7 @@ def show_receipt(collection_id):
         processing=processing, asset_disposed=AssetDisposalRepository().collection_disposed(collection_id))
 
 
+# Tela: coletas pendentes de processamento.
 @collections_bp.get('/pending')
 @permissao_requerida(can_access_receipts)
 def pending_collections():
@@ -149,6 +160,7 @@ def pending_collections():
         states=CollectionProcessingStatus)
 
 
+# Executa uma ação da coleta e traduz os erros em mensagens.
 def _collection_action_result(collection_id, action, success_message):
     try:
         action()
@@ -166,6 +178,7 @@ def _collection_action_result(collection_id, action, success_message):
     return redirect(url_for('collections.show_receipt', collection_id=collection_id))
 
 
+# Processa a coleta de novo. Chama CollectionService.process_collection.
 @collections_bp.post('/<int:collection_id>/process')
 @permissao_requerida(can_access_receipts)
 def process_collection(collection_id):
@@ -176,6 +189,7 @@ def process_collection(collection_id):
         'Consulte abaixo o resultado da coleta.')
 
 
+# Técnico associa a coleta a um atendimento. Chama CollectionProcessingService.define_collection_association.
 @collections_bp.post('/<int:collection_id>/associate')
 @permissao_requerida(can_access_receipts)
 def define_association(collection_id):
@@ -191,6 +205,7 @@ def define_association(collection_id):
     return _collection_action_result(collection_id, action, 'Associação com a OS registrada.')
 
 
+# Amplia os componentes cobertos por uma evidência. Chama CollectionProcessingService.extend_evidence_coverage.
 @collections_bp.post('/<int:collection_id>/evidence/<int:evidence_id>/extend')
 @permissao_requerida(can_access_receipts)
 def extend_coverage(collection_id, evidence_id):
@@ -214,6 +229,7 @@ def extend_coverage(collection_id, evidence_id):
     return _collection_action_result(collection_id, action, 'Cobertura da evidência atualizada.')
 
 
+# Tela: fila de revisões de configuração. Chama ConfigurationService.list_reviews.
 @collections_bp.get('/reviews')
 @permissao_requerida(can_access_receipts)
 def review_queue():
@@ -228,12 +244,14 @@ def review_queue():
     return render_template('collections/reviews.html', reviews=rows, more=more, page=page)
 
 
+# Tela: revisão de uma coleta (antes x depois).
 @collections_bp.get('/<int:collection_id>/review')
 @permissao_requerida(can_access_receipts)
 def show_review(collection_id):
     return _render_review(collection_id)
 
 
+# Monta a tela de revisão. Chama ConfigurationService.get_review.
 def _render_review(identity, result=None, status=200):
     try:
         details = ConfigurationService().get_review(identity, current_user)
@@ -250,6 +268,7 @@ def _render_review(identity, result=None, status=200):
 _INCOMPLETE_REVIEW_FORM = 'Os dados da conferência estão incompletos. Reabra a revisão e confira de novo.'
 
 
+# PASSO 1 DA REVISÃO: técnico confere as diferenças. Chama ConfigurationService.check_collection_review.
 @collections_bp.post('/<int:collection_id>/review/check')
 @permissao_requerida(can_access_receipts)
 def check_review(collection_id):
@@ -273,6 +292,7 @@ def check_review(collection_id):
     return _render_review(collection_id, result, 200 if result.status == 'checked' else 409)
 
 
+# PASSO 2 DA REVISÃO: aprova ou recusa. Chama ConfigurationService.decide_collection.
 @collections_bp.post('/<int:collection_id>/review/decide')
 @permissao_requerida(can_access_receipts)
 def decide_review(collection_id):
@@ -297,6 +317,7 @@ def decide_review(collection_id):
     return _render_review(collection_id, result, 200 if result.status in ('approved', 'rejected', 'already_decided') else 409)
 
 
+# Conferir e decidir em um envio só (passo 1 + passo 2).
 @collections_bp.post('/<int:collection_id>/review/confirm')
 @permissao_requerida(can_access_receipts)
 def confirm_review(collection_id):
@@ -337,6 +358,7 @@ def confirm_review(collection_id):
     return _render_review(collection_id, result, 409)
 
 
+# Tela: histórico de versões da configuração do gabinete. Chama ConfigurationService.history.
 @collections_bp.get('/configurations/case/<int:case_id>')
 @permissao_requerida(can_access_receipts)
 def configuration_history(case_id):

@@ -10,6 +10,7 @@ from app.config.google_oidc import GOOGLE_CALLBACK_PATH
 _REQUEST_TARGET = re.compile(r"(\b[A-Z]+ )([^\s?]+)\?.*(?= HTTP/\d)")
 
 
+# Tira os parâmetros do retorno do Google do log de acesso (não gravar código de login).
 class _CallbackQueryFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         message = record.getMessage()
@@ -23,5 +24,6 @@ class _CallbackQueryFilter(logging.Filter):
 _callback_filter = _CallbackQueryFilter()
 
 
+# Liga esse filtro no log do servidor.
 def protect_oidc_access_log() -> None:
     logging.getLogger("werkzeug").addFilter(_callback_filter)

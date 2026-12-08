@@ -13,7 +13,9 @@ from app.domain.models import (
 from app.extensions import db
 
 
+# ACESSO AO BANCO: linha do tempo do gabinete (movimentações, atendimentos, versões, coletas, revisões e descarte).
 class ComputerCaseHistoryRepository:
+    # Resumo do gabinete para o topo da linha do tempo.
     def case_summary(self, case_id):
         disposal_recorded = select(AssetDisposal.id).where(
             AssetDisposal.computer_case_id == ComputerCase.id,
@@ -25,6 +27,7 @@ class ComputerCaseHistoryRepository:
         with db.session.no_autoflush:
             return db.session.execute(statement).mappings().one_or_none()
 
+    # Eventos da linha do tempo, filtrados por tema e período, em páginas.
     def events(self, case_id, topics, start, stop, cursor, limit):
         statements = self._event_sources(case_id, topics)
         index = union_all(*statements).subquery()

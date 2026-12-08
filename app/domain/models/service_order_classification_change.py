@@ -5,6 +5,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from app.extensions import db
 
 
+# TABELA os_classificacao_historico: cada reclassificação da OS (antes, depois, quem e motivo).
 class ServiceOrderClassificationChange(db.Model):
     __tablename__ = 'os_classificacao_historico'
 
@@ -22,7 +23,9 @@ class ServiceOrderClassificationChange(db.Model):
     # SQL handles row-local shape and identity. Actor eligibility, JSON element
     # semantics, approval and observation timing require future service checks.
     __table_args__ = (
+        # Tipo e regras anteriores andam juntos.
         db.CheckConstraint('(tipo_anterior_id IS NULL AND regras_anteriores IS NULL) OR (tipo_anterior_id IS NOT NULL AND regras_anteriores IS NOT NULL)', name='ck_classification_previous_pair'),
+        # O motivo da reclassificação é obrigatório.
         db.CheckConstraint('length(trim(motivo)) > 0', name='ck_classification_reason'),
         db.CheckConstraint("regras_anteriores IS NULL OR (jsonb_typeof(regras_anteriores) = 'object')", name='ck_classification_regras_anteriores_shape').ddl_if(dialect="postgresql"),
         db.CheckConstraint("regras_novas IS NULL OR (jsonb_typeof(regras_novas) = 'object')", name='ck_classification_regras_novas_shape').ddl_if(dialect="postgresql"),
@@ -31,6 +34,7 @@ class ServiceOrderClassificationChange(db.Model):
         db.ForeignKeyConstraint(['tipo_anterior_id'], ['tipo_problema.id_tipo_problema'], name='fk_classification_previous_type'),
         db.ForeignKeyConstraint(['tipo_novo_id'], ['tipo_problema.id_tipo_problema'], name='fk_classification_new_type'),
         db.ForeignKeyConstraint(['alterado_por_id'], ['usuario.id'], name='fk_classification_actor'),
+        # Índice para mostrar o histórico em ordem.
         db.Index('ix_classification_order_chronology', 'os_id', 'alterado_em', 'id'),
     )
 

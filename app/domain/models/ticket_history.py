@@ -4,11 +4,13 @@ from app.domain.enums import TicketHistoryEvent, TicketStatus
 from app.extensions import db
 
 
+# TABELA historico_chamado: cada evento do chamado (abertura, atribuição, mudança de status, resolução).
 class TicketHistory(db.Model):
     """Auditable event in the lifecycle of a help request."""
 
     __tablename__ = "historico_chamado"
     __table_args__ = (
+        # Evento de resolução precisa de autor, descrição e status novo RESOLVIDO.
         db.CheckConstraint(
             "tipo_evento <> 'RESOLVED' OR (id_usuario_criador IS NOT NULL "
             "AND length(trim(descricao)) > 0 AND status_novo IS NOT NULL AND status_novo = 'RESOLVIDO')",

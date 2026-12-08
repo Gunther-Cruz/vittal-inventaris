@@ -7,7 +7,9 @@ from app.domain.models import (Collection, CollectionAttempt, ComputerCase, Case
 from app.repositories.asset_disposal_repository import AssetDisposalRepository
 
 
+# ACESSO AO BANCO: processamento da coleta, OS automáticas e evidências.
 class CollectionProcessingRepository:
+    # Descobre os gabinetes, coletas, OS e atendimentos ligados entre si.
     def graph(self, case_ids=(), order_ids=()):
         """Include every target of reusable multi-target orders before row locking."""
         cases, orders = set(case_ids), set(order_ids)
@@ -34,6 +36,7 @@ class CollectionProcessingRepository:
         return list(db.session.scalars(select(model).where(model.id.in_(identities)).order_by(model.id)
             .with_for_update().execution_options(populate_existing=True)))
 
+    # TRAVA TUDO O QUE ESTÁ LIGADO (gabinetes, monitores, coletas, OS e atendimentos), sempre na mesma ordem, para evitar travamento mútuo; se o conjunto mudou no meio, recusa.
     def lock_graph(self, case_ids=(), order_ids=()):
         seed_cases, seed_orders = set(case_ids), set(order_ids)
         before = self.graph(seed_cases, seed_orders)
@@ -63,6 +66,7 @@ class CollectionProcessingRepository:
             .where(ServiceOrderAttendance.id.in_(attendance_ids))))
         return (direct | explicit) - {None}
 
+    # Versão atual da configuração do gabinete.
     def current_configuration(self, case_id):
         return db.session.scalar(select(CaseConfiguration).where(CaseConfiguration.computer_case_id == case_id)
             .order_by(CaseConfiguration.version_number.desc()).limit(1).execution_options(populate_existing=True))
@@ -70,6 +74,7 @@ class CollectionProcessingRepository:
     def configuration(self, identity):
         return db.session.get(CaseConfiguration, identity, populate_existing=True)
 
+    # Evidências de uma coleta ou de atendimentos.
     def evidences(self, collection_id=None, attendance_ids=None):
         query = select(ServiceOrderEvidence)
         if collection_id is not None:
@@ -85,6 +90,7 @@ class CollectionProcessingRepository:
         return list(db.session.scalars(select(CollectionAttempt).where(CollectionAttempt.collection_id == collection_id)
             .order_by(CollectionAttempt.received_at.desc(), CollectionAttempt.id.desc()).offset((page - 1) * 30).limit(31)))
 
+    # Fila de coletas pendentes de processamento.
     def queue(self, page, state=None, diagnostic=None, case_id=None, pending=True):
         query = select(Collection)
         if pending:

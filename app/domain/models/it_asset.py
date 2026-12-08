@@ -2,6 +2,7 @@ from app.domain.enums import OperationalStatus
 from app.extensions import db
 
 
+# CAMPOS COMUNS DOS ATIVOS (gabinete e monitor): patrimônio único, série única, fabricante, modelo e status.
 class ITAssetMixin:
     """Abstract code-level implementation of AtivoTI shared by concrete assets.
 

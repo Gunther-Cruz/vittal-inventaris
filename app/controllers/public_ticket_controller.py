@@ -7,6 +7,7 @@ from app.services.asset_disposal_service import DisposedAssetError
 from app.services.inventory_service import InventoryService
 from app.services.ticket_service import TicketService
 
+# ROTAS PÚBLICAS DO CHAMADO: abrir e consultar chamado SEM LOGIN, a partir da página pública do laboratório.
 public_tickets_bp = Blueprint("public_tickets", __name__)
 
 _FIELD_ERRORS = {
@@ -19,11 +20,13 @@ _FIELD_ERRORS = {
 _PROTOCOL_NOT_FOUND = "Protocolo não encontrado. Confira o número informado."
 
 
+# Laboratório ou estação inexistente/inativo mostra a página de indisponível.
 @public_tickets_bp.errorhandler(404)
 def unavailable_ticket_target(_error):
     return render_template("tickets/public_unavailable.html"), 404
 
 
+# Tela pública: abrir chamado do laboratório (só se o laboratório estiver ativo).
 @public_tickets_bp.get("/public/laboratories/<int:laboratory_id>/ticket/new")
 def new_laboratory_ticket(laboratory_id: int):
     """Public form for opening a laboratory-scoped ticket."""
@@ -42,6 +45,7 @@ def new_laboratory_ticket(laboratory_id: int):
     )
 
 
+# Tela pública: abrir chamado da estação (ou de um ativo dela).
 @public_tickets_bp.get("/public/workstations/<int:workstation_id>/ticket/new")
 def new_workstation_ticket(workstation_id: int):
     """Public form for opening workstation, computer case, or monitor tickets."""
@@ -70,6 +74,7 @@ def new_workstation_ticket(workstation_id: int):
     )
 
 
+# ABRE O CHAMADO: logado usa TicketService.open_authenticated_ticket; sem login usa open_public_ticket. Devolve o protocolo.
 @public_tickets_bp.post("/public/tickets")
 def create_public_ticket():
     """Creates a public ticket and returns the protocol summary."""
@@ -85,6 +90,7 @@ def create_public_ticket():
     return redirect(url_for("public_tickets.public_ticket_success", protocol=ticket.protocol))
 
 
+# Tela: confirmação com o protocolo do chamado.
 @public_tickets_bp.get("/tickets/<protocol>/public")
 def public_ticket_success(protocol: str):
     """Public protocol result page shown after opening or looking up a ticket."""
@@ -102,12 +108,14 @@ def public_ticket_success(protocol: str):
     )
 
 
+# Tela: consultar um chamado pelo protocolo.
 @public_tickets_bp.get("/tickets/lookup")
 def lookup_ticket_form():
     """Public lookup form for requesters who only have a protocol."""
     return render_template("tickets/lookup.html")
 
 
+# Busca o chamado pelo protocolo digitado.
 @public_tickets_bp.post("/tickets/lookup")
 def lookup_ticket():
     """Redirects to the public ticket page when a protocol exists."""
@@ -128,6 +136,7 @@ def lookup_ticket():
     return redirect(url_for("public_tickets.public_ticket_success", protocol=ticket.protocol))
 
 
+# Se o envio falhar, remonta o formulário com os dados enviados e o erro.
 def _rerender_public_form_from_submission(error: ValueError):
     scope = _scope_from_form()
     inventory_service = InventoryService()
@@ -168,6 +177,7 @@ def _rerender_public_form_from_submission(error: ValueError):
     )
 
 
+# Confere se o ativo é o mesmo enviado no formulário.
 def _matches_submitted_asset(asset, field: str) -> bool:
     if asset is None:
         return False
@@ -177,6 +187,7 @@ def _matches_submitted_asset(asset, field: str) -> bool:
         return False
 
 
+# Lê o escopo do chamado do endereço (padrão: estação).
 def _scope_from_query() -> TicketScope:
     normalized = str(request.args.get("scope", TicketScope.WORKSTATION.value)).strip().upper()
     try:
@@ -185,6 +196,7 @@ def _scope_from_query() -> TicketScope:
         abort(404)
 
 
+# Lê o escopo do chamado do formulário.
 def _scope_from_form() -> TicketScope | None:
     try:
         return TicketScope(str(request.form.get("scope", "")).strip().upper())
@@ -192,6 +204,7 @@ def _scope_from_form() -> TicketScope | None:
         return None
 
 
+# Busca o laboratório ou responde 404.
 def _get_laboratory_or_404(inventory_service: InventoryService, laboratory_id: int):
     try:
         return inventory_service.get_laboratory(laboratory_id)
@@ -199,6 +212,7 @@ def _get_laboratory_or_404(inventory_service: InventoryService, laboratory_id: i
         abort(404)
 
 
+# Busca a estação ou responde 404.
 def _get_workstation_or_404(inventory_service: InventoryService, workstation_id: int):
     try:
         return inventory_service.get_workstation(workstation_id)
@@ -206,6 +220,7 @@ def _get_workstation_or_404(inventory_service: InventoryService, workstation_id:
         abort(404)
 
 
+# Busca o laboratório se o formulário informou um.
 def _get_optional_laboratory(inventory_service: InventoryService, laboratory_id):
     try:
         return inventory_service.get_laboratory(int(laboratory_id))
@@ -213,6 +228,7 @@ def _get_optional_laboratory(inventory_service: InventoryService, laboratory_id)
         return None
 
 
+# Busca a estação se o formulário informou uma.
 def _get_optional_workstation(inventory_service: InventoryService, workstation_id):
     try:
         return inventory_service.get_workstation(int(workstation_id))

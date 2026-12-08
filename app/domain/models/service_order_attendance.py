@@ -6,6 +6,7 @@ from app.extensions import db
 from app.domain.enums import ServiceOrderTargetType, ServiceBehavior, AttendanceResult
 
 
+# TABELA os_atendimento: cada atendimento de uma OS em um alvo (o que foi feito, resultado e evidência).
 class ServiceOrderAttendance(db.Model):
     __tablename__ = 'os_atendimento'
 
@@ -42,16 +43,25 @@ class ServiceOrderAttendance(db.Model):
     __table_args__ = (
         db.UniqueConstraint('id', 'id_gabinete', name='uq_attendance_id_case'),
         db.UniqueConstraint('id', 'os_id', 'id_gabinete', name='uq_attendance_id_order_case'),
+        # O alvo do atendimento é exatamente um: gabinete, monitor, estação ou laboratório.
         db.CheckConstraint("(alvo_tipo = 'COMPUTER_CASE' AND id_gabinete IS NOT NULL AND id_monitor IS NULL AND id_estacao IS NULL AND id_laboratorio IS NULL) OR (alvo_tipo = 'MONITOR' AND id_monitor IS NOT NULL AND id_gabinete IS NULL AND id_estacao IS NULL AND id_laboratorio IS NULL) OR (alvo_tipo = 'WORKSTATION' AND id_estacao IS NOT NULL AND id_gabinete IS NULL AND id_monitor IS NULL AND id_laboratorio IS NULL) OR (alvo_tipo = 'LABORATORY' AND id_laboratorio IS NOT NULL AND id_gabinete IS NULL AND id_monitor IS NULL AND id_estacao IS NULL)", name='ck_attendance_exact_target'),
+        # Atendimento que exige coleta ou fonte é sempre de gabinete.
         db.CheckConstraint("comportamento_exigido = 'REGISTRO' OR id_gabinete IS NOT NULL", name='ck_attendance_behavior_case'),
+        # Atendimento observável guarda a configuração de referência (o "antes").
         db.CheckConstraint("comportamento_exigido <> 'OBSERVAVEL' OR configuracao_referencia_id IS NOT NULL", name='ck_attendance_observable_base'),
         db.CheckConstraint('(configuracao_referencia_id IS NULL AND coleta_origem_divergencia_id IS NULL) OR id_gabinete IS NOT NULL', name='ck_attendance_reference_case'),
+        # A coleta de conclusão e a data da decisão andam juntas.
         db.CheckConstraint('(coleta_conclusao_id IS NULL AND decisao_conclusao_em IS NULL) OR (coleta_conclusao_id IS NOT NULL AND decisao_conclusao_em IS NOT NULL)', name='ck_attendance_completion_pair'),
+        # Atendimento aberto não tem dados de conclusão.
         db.CheckConstraint('concluido_em IS NOT NULL OR (coleta_conclusao_id IS NULL AND decisao_conclusao_em IS NULL AND fonte_antes IS NULL AND fonte_depois IS NULL)', name='ck_attendance_open_fields'),
+        # Atendimento concluído precisa de resultado, relato, responsável e data.
         db.CheckConstraint('concluido_em IS NULL OR (resultado_codigo IS NOT NULL AND resultado_relato IS NOT NULL AND length(trim(resultado_relato)) > 0 AND responsavel_id IS NOT NULL AND atendido_em IS NOT NULL)', name='ck_attendance_completed_fields'),
+        # EVIDÊNCIA NO BANCO: observável concluído exige data da intervenção e coleta (ou decisão); fonte exige antes e depois da fonte; registro não usa coleta.
         db.CheckConstraint("concluido_em IS NULL OR CASE comportamento_exigido WHEN 'OBSERVAVEL' THEN intervencao_em IS NOT NULL AND (coleta_conclusao_id IS NOT NULL OR decisao_conclusao_em IS NOT NULL) WHEN 'FONTE' THEN fonte_modelo_proposto IS NOT NULL AND length(trim(fonte_modelo_proposto)) > 0 AND fonte_watts_propostos IS NOT NULL AND fonte_antes IS NOT NULL AND fonte_depois IS NOT NULL AND coleta_conclusao_id IS NULL AND decisao_conclusao_em IS NULL WHEN 'REGISTRO' THEN coleta_conclusao_id IS NULL AND decisao_conclusao_em IS NULL ELSE FALSE END", name='ck_attendance_completed_behavior'),
         db.CheckConstraint("comportamento_exigido = 'FONTE' OR (fonte_modelo_proposto IS NULL AND fonte_watts_propostos IS NULL AND fonte_bivolt_proposto IS NULL AND fonte_antes IS NULL AND fonte_depois IS NULL)", name='ck_attendance_power_supply_scope'),
+        # Potência proposta da fonte maior que zero.
         db.CheckConstraint('fonte_watts_propostos IS NULL OR fonte_watts_propostos > 0', name='ck_attendance_power_supply_watts'),
+        # Campos JSON no formato certo.
         db.CheckConstraint("contexto IS NULL OR (jsonb_typeof(contexto) = 'object')", name='ck_attendance_contexto_shape').ddl_if(dialect="postgresql"),
         db.CheckConstraint("acoes IS NULL OR (jsonb_typeof(acoes) = 'array')", name='ck_attendance_acoes_shape').ddl_if(dialect="postgresql"),
         db.CheckConstraint("fonte_antes IS NULL OR (jsonb_typeof(fonte_antes) = 'object')", name='ck_attendance_fonte_antes_shape').ddl_if(dialect="postgresql"),
@@ -64,8 +74,10 @@ class ServiceOrderAttendance(db.Model):
         db.ForeignKeyConstraint(['responsavel_id'], ['usuario.id'], name='fk_attendance_responsible'),
         db.ForeignKeyConstraint(['configuracao_referencia_id', 'id_gabinete'], ['configuracao_gabinete.id', 'configuracao_gabinete.id_gabinete'], name='fk_attendance_reference_case'),
         db.ForeignKeyConstraint(['coleta_origem_divergencia_id', 'id_gabinete'], ['coleta.id', 'coleta.id_gabinete'], name='fk_attendance_origin_case'),
+        # A coleta de conclusão precisa ser uma evidência ligada a este atendimento.
         db.ForeignKeyConstraint(['id', 'coleta_conclusao_id'], ['os_evidencia.atendimento_id', 'os_evidencia.coleta_id'], name='fk_attendance_completion_evidence', use_alter=True),
         db.ForeignKeyConstraint(['coleta_conclusao_id', 'id_gabinete', 'decisao_conclusao_em'], ['coleta.id', 'coleta.id_gabinete', 'coleta.revisao_decidida_em'], name='fk_attendance_completion_decision'),
+        # Índices para buscar atendimentos por OS e por alvo.
         db.Index('ix_attendance_order', 'os_id'),
         db.Index('ix_attendance_case', 'id_gabinete'),
         db.Index('ix_attendance_monitor', 'id_monitor'),

@@ -4,6 +4,7 @@ from app.domain.enums import TicketScope, TicketStatus
 from app.extensions import db
 
 
+# TABELA chamado: protocolo, escopo (laboratório, estação, gabinete ou monitor), descrição, status e quem atende.
 class Ticket(db.Model):
     """Single help request concept, contextualized by laboratory, workstation, or asset."""
 

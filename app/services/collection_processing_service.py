@@ -21,55 +21,67 @@ from app.services.asset_disposal_service import AssetDisposalService, DisposedAs
 from app.services.configuration_continuity_service import ConfigurationContinuityService
 from app.transactions import atomic_service_operation, rollback_preserving_error
 
+# Onde o gabinete guarda a coleta de referência de cada grupo observado (kernel, boot, vídeo, rede...).
 OBSERVATION_POINTERS = {'KERNEL': 'kernel_collection_id', 'BOOT': 'boot_collection_id',
     'SECURE_BOOT': 'secure_boot_collection_id', 'VIDEO': 'video_collection_id', 'AUDIO': 'audio_collection_id',
     'REDE': 'network_collection_id', 'USB': 'usb_collection_id'}
+# Status que encerram uma OS.
 TERMINAL = (ServiceOrderStatus.FINALIZADA, ServiceOrderStatus.CANCELADA)
 
 
+# Erro de processamento com código e mensagem (fica gravado como diagnóstico da coleta).
 class ProcessingConflict(ValueError):
     def __init__(self, code, message, field='collection'):
         self.diagnostics = [{'campo': field, 'codigo': code, 'mensagem': message}]
         super().__init__(message)
 
 
+# PROCESSAMENTO DA COLETA: compara com a configuração confirmada, abre OS automática ou liga a coleta como evidência.
 class CollectionProcessingService:
+    # Monta o serviço com os repositórios de processamento e de coletas.
     def __init__(self):
         self.repository = CollectionProcessingRepository()
         self.receipts = CollectionRepository()
 
+    # Confere que o id é um número inteiro positivo.
     @staticmethod
     def identity(value):
         if type(value) is not int or value <= 0:
             raise ValueError('A positive integer identity is required.')
         return value
 
+    # Confere se o usuário é técnico ativo.
     @staticmethod
     def actor(user):
         return require_actor(user, (PerfilUsuario.TECNICO,))
 
+    # Valida o motivo técnico: texto obrigatório.
     @staticmethod
     def reason(value):
         if not isinstance(value, str) or not value.strip() or len(value) > 65536 or '\x00' in value:
             raise ValueError('A non-empty technical reason is required.')
         return value.strip()
 
+    # Confere que a data tem fuso horário e converte para UTC.
     @staticmethod
     def utc(value):
         if value is None or value.tzinfo is None or value.utcoffset() is None:
             raise ValueError('Persisted timestamps require a timezone.')
         return value.astimezone(timezone.utc)
 
+    # Relê o JSON original guardado da coleta.
     def report(self, identity):
         parsed = parse_report(self.receipts.report_text(identity))
         if parsed.errors or not isinstance(parsed.value, dict):
             raise ProcessingConflict('REPORT_UNREADABLE', 'The preserved report cannot be interpreted.')
         return parsed.value
 
+    # Copia a configuração confirmada do gabinete para um dicionário.
     @staticmethod
     def reference(configuration):
         return {key: deepcopy(getattr(configuration, key)) for key in CONFIGURATION_FIELDS}
 
+    # Monta uma "configuração" a partir de uma coleta, só para comparar uma coleta com outra.
     @staticmethod
     def observed_reference(reference, report):
         # This adapter is for comparisons between observations, never a new
@@ -79,11 +91,13 @@ class CollectionProcessingService:
         proposal = controlled_proposal(reference, comparison)
         return {attr: proposal[stored] for attr, stored in CONFIGURATION_FIELDS.items()}
 
+    # Trava o patrimônio, o gabinete, as coletas, as OS e os atendimentos dele, nessa ordem.
     def locked(self, identity, extra_orders=()):
         initial = self.receipts.find_by_id(self.identity(identity))
         if initial is None:
             raise LookupError('Collection not found.')
         tag, case_id = initial.asset_tag, initial.computer_case_id
+        # Coleta de patrimônio sem gabinete precisa passar antes pelo cadastro inicial.
         if case_id is None:
             raise ProcessingConflict('REGISTRATION_REQUIRED', 'Route this receipt through initial registration first.')
         RegistrationRepository().lock_tag(tag)
@@ -94,16 +108,19 @@ class CollectionProcessingService:
             raise ProcessingConflict('CONTEXT_CHANGED', 'The collection target changed; refresh and retry explicitly.')
         return receipt, case, collections, orders, attendances
 
+    # Processa uma coleta, a pedido de um técnico.
     @atomic_service_operation
     def process_collection(self, identity, user):
         actor = self.actor(user)
         return self._process_admitted(identity, actor)
 
+    # Processa uma coleta pelo canal interno confiável.
     @atomic_service_operation
     def process_trusted_collection(self, identity):
         """Internal capability only: no HTTP route or synthetic technician."""
         return self._process_admitted(identity)
 
+    # Encaminha ou processa a coleta; se falhar, desfaz tudo e grava o erro como diagnóstico.
     def _process_admitted(self, identity, actor=None):
         self.identity(identity)
         receipt = self.receipts.find_by_id(identity)
@@ -112,11 +129,13 @@ class CollectionProcessingService:
         # Routing is a separate branch/case, with its existing single commit.
         # It never runs after processing effects, and does not call a public
         # committing operation inside the processing transaction.
+        # Patrimônio novo, base de cadastro ou cadastro recusado: vai para o fluxo de cadastro, não para o processamento.
         if receipt.is_valid and (receipt.computer_case_id is None or receipt.processing_status in (
                 Processing.REGISTRATION_BASE, Processing.NOT_APPLIED_REJECTION)):
             from app.services.registration_service import RegistrationService
             RegistrationService()._route(identity, actor)
             return self.receipts.find_by_id(identity)
+        # Gabinete conhecido: trava, processa e confirma tudo numa transação só.
         try:
             receipt, case, collections, orders, attendances = self.locked(identity)
             if actor is not None:
@@ -124,6 +143,7 @@ class CollectionProcessingService:
             self._process(receipt, case, collections, orders, attendances)
             self.repository.commit()
             return receipt
+        # Se deu erro, desfaz tudo e registra a tentativa com o diagnóstico (falta de permissão não é registrada).
         except Exception as error:
             # Admission is outside this try. Caller-owned work must never be
             # rolled back or committed by failure logging. No raw driver text,
@@ -149,15 +169,19 @@ class CollectionProcessingService:
                 error.add_note('Processing diagnostics could not be stored (' + type(logging_error).__name__ + ').')
             raise
 
+    # PROCESSA A COLETA DE UM GABINETE CONHECIDO: o coração da comparação automática.
     def _process(self, receipt, case, collections, orders, attendances):
+        # Coleta já processada não é processada de novo.
         if receipt.processing_status in (Processing.PROCESSED, Processing.HISTORICAL):
             return
         if not receipt.is_valid:
             raise ProcessingConflict('INVALID_RECEIPT', 'An invalid receipt cannot be processed.')
+        # Gabinete baixado não recebe processamento.
         try:
             AssetDisposalService().require_eligible('COMPUTER_CASE', case.id)
         except DisposedAssetError as error:
             raise ProcessingConflict('ASSET_DISPOSED', str(error)) from error
+        # Coleta que esperava cadastro só segue se o cadastro foi aprovado.
         if receipt.registration_request_id is not None:
             request = receipt.registration_request
             if request is None or request.status != RegistrationStatus.APPROVED:
@@ -165,26 +189,32 @@ class CollectionProcessingService:
         if receipt.processing_status not in (Processing.RECEIVED, Processing.WAITING_REGISTRATION):
             raise ProcessingConflict('STATE_NOT_ELIGIBLE', 'This collection is not eligible for known-case processing.')
         now = datetime.now(timezone.utc)
+        # Data da coleta não pode estar mais de 5 minutos no futuro.
         collected = self.utc(receipt.collected_at)
         if collected > now + timedelta(minutes=5):
             raise ProcessingConflict('FUTURE_COLLECTION', 'The collection exceeds the five-minute future tolerance; retry when admissible.')
         by_id = {row.id: row for row in collections}
+        # Precisa existir configuração confirmada para servir de base.
         configuration = self.repository.current_configuration(case.id)
         if configuration is None:
             raise ProcessingConflict('REFERENCE_MISSING', 'A confirmed configuration is required.')
+        # COMPARA a configuração confirmada com a coleta (e os grupos observados com as últimas coletas de cada grupo).
         reference = self.reference(configuration)
         report = self.report(receipt.id)
         current = {group: self.report(getattr(case, pointer)) if getattr(case, pointer) else None
             for group, pointer in OBSERVATION_POINTERS.items()}
         comparison = compare_collection(reference, report, current,
             algorithm_version=comparison_algorithm_version(PROCESSING_BINDING))
+        # Comparação inválida: nada é aplicado e os erros viram diagnóstico.
         if not comparison['valid']:
             error = ProcessingConflict('INVALID_COMPARISON', 'The complete comparison is invalid; no group was applied.')
             error.diagnostics = [{'campo': row['field'], 'codigo': row['code'], 'mensagem': row['message']}
                 for row in comparison['errors']]
             raise error
+        # Coleta mais antiga que a última já processada: fica como HISTÓRICA, sem efeito.
         latest = by_id.get(case.latest_eligible_collection_id)
         if latest is not None and collected <= self.utc(latest.collected_at):
+            # Mesmo horário da última, mas com dados diferentes: conflito, pede verificação.
             if collected == self.utc(latest.collected_at) and not self.equivalent(reference, self.report(latest.id), report, True):
                 raise ProcessingConflict('TEMPORAL_TIE_CONFLICT',
                     'Equal collection timestamps have divergent or unproven state (reference collection ' + str(latest.id) + ').')
@@ -200,15 +230,18 @@ class CollectionProcessingService:
                         'code': 'TEMPORAL_TIE_EQUIVALENT',
                         'message': 'Equivalent timed state retained as historical; no ID winner was selected.'}]}
             return
+        # Grupos que mudaram e grupos que ficaram indeterminados.
         changed = set(comparison['changed_groups'])
         uncertain = [{'grupo': group, 'estado': item['status'], 'disponibilidade': item['after']['availability'],
             'codigo': item['reason']} for group, item in comparison['controlled'].items()
             if item['status'] == 'INDETERMINATE' or item.get('requires_conference')]
+        # Contexto da associação: base usada, componentes que mudaram, candidatos e resultado.
         context = {'versao': 1, 'avaliada_em': now.isoformat(), 'origem_configuracao_id': configuration.id,
             'versao_comparacao': PROCESSING_BINDING, 'comparacao': binding_metadata(),
             'componentes': sorted(changed), 'candidatos': [], 'resultado': [],
             'indeterminacoes': uncertain, 'particoes': {}, 'proveniencia': deepcopy(comparison['provenance']),
             'avisos': deepcopy(comparison['ambiguities'])}
+        # Para cada partição (hardware, sistema, firmware...), procura atendimentos abertos que esperam essa mudança.
         followup = False
         for partition, groups in PARTITIONS.items():
             differences = changed & groups
@@ -226,12 +259,14 @@ class CollectionProcessingService:
             # neither silence a proved CPU return nor expand that CPU service.
             # With no candidate service, new differences still share one OS per
             # partition instead of creating an OS for every component.
+            # Avalia, componente por componente, quais atendimentos abertos podem receber esta coleta como evidência.
             evaluations = {group: [self.candidate(row, receipt, configuration, partition, {group},
                 reference, report, orders) for row in active if group in differences or group in self.obligations(row)]
                 for group in sorted(obligations)}
             evaluations = {group: [item for item in items if item['avaliacao'] != 'INCOMPATIVEL']
                 for group, items in evaluations.items()}
             context['candidatos'].extend(item for items in evaluations.values() for item in items)
+            # Mudança que nenhum atendimento espera: abre uma OS AUTOMÁTICA (origem coleta) e liga a coleta como evidência.
             unclaimed = {group for group in differences if not evaluations[group]}
             if unclaimed:
                 row = self.create_automatic(receipt, configuration, partition, unclaimed, now)
@@ -239,6 +274,7 @@ class CollectionProcessingService:
                 attendances.append(row)
                 evidence = self.link_evidence(receipt, row, configuration.id, unclaimed, changed, now)
                 self.record_coverage(context, partition, evidence)
+            # Mudança esperada por exatamente um atendimento, sem dúvida: liga a coleta como evidência dele.
             for group, candidates in evaluations.items():
                 if group in unclaimed or len(candidates) != 1 or candidates[0]['avaliacao'] != 'INEQUIVOCO':
                     continue
@@ -248,11 +284,15 @@ class CollectionProcessingService:
                 evidence = self.link_evidence(receipt, row, configuration.id, {group}, changed, now)
                 self.record_coverage(context, partition, evidence)
             self.refresh_partition(context, partition)
+        # Grava o contexto e diz se a associação ficou ligada, sem necessidade ou à espera de definição técnica.
         receipt.association_context = context
         self.set_association_state(receipt)
+        # Se algo mudou, abre a REVISÃO da configuração (pendente) com a proposta da nova configuração.
         if changed or followup:
             self.prepare_evidence_review(receipt, configuration, reference, comparison, now)
+        # Atualiza as referências dos grupos observados e dos detalhes de processador e placa.
         events = self.apply_observations(case, receipt, configuration, comparison, by_id, now)
+        # Atualiza a última coleta relevante (que trouxe algo diferente) e a última coleta processada.
         relevant = by_id.get(case.latest_relevant_collection_id)
         if relevant is None or not self.equivalent(reference, self.report(relevant.id), report):
             case.latest_relevant_collection_id = receipt.id
@@ -261,6 +301,7 @@ class CollectionProcessingService:
         receipt.processed_at = now
         receipt.automatic_application = {'versao': 1, 'eventos': events}
 
+    # Diz se duas coletas mostram o mesmo estado (comparando uma com a outra).
     def equivalent(self, reference, before, after, include_observed=False):
         prior = project_observation(before)
         current = project_observation(after)
@@ -288,6 +329,7 @@ class CollectionProcessingService:
                 return False
         return not include_observed or all(item['status'] == 'EQUAL' for item in comparison['observed'].values())
 
+    # Componentes que um atendimento precisa comprovar (do serviço de coleta ou das ações planejadas).
     @staticmethod
     def obligations(attendance):
         service = attendance.context.get('servico_coleta')
@@ -296,6 +338,7 @@ class CollectionProcessingService:
         return {'PLACA_MAE' if item['componente'] == 'PLACA' else item['componente']
             for item in attendance.actions if item.get('prevista') is True}
 
+    # Atendimentos abertos deste gabinete que tratam da partição informada.
     def partition_attendances(self, case_id, partition, orders, attendances):
         by_id = {row.id: row for row in orders}
         result = []
@@ -315,6 +358,7 @@ class CollectionProcessingService:
                     result.append(row)
         return result
 
+    # AVALIA SE UM ATENDIMENTO PODE RECEBER ESTA COLETA COMO EVIDÊNCIA: inequívoco, incompatível ou precisa de definição técnica.
     def candidate(self, attendance, receipt, configuration, partition, groups, reference, report, orders):
         result = {'particao': partition, 'atendimento_id': attendance.id, 'os_id': attendance.service_order_id,
             'componentes': sorted(groups), 'acoes': deepcopy(attendance.actions),
@@ -322,21 +366,25 @@ class CollectionProcessingService:
             'coleta_origem_divergencia_id': attendance.divergence_source_collection_id,
             'evidencias_consideradas': [row.id for row in self.repository.evidences(attendance_ids=[attendance.id])],
             'avaliacao': 'DEFINICAO_TECNICA', 'motivo': 'Origin or planned service requires technical definition.'}
+        # A continuidade entre a configuração de referência do atendimento e a coleta tem que estar provada.
         continuity = ConfigurationContinuityService().evaluate(attendance, configuration, receipt, groups)
         result['continuidade'] = continuity
         if continuity['status'] != 'PROVEN':
             result.update(avaliacao='INCOMPATIVEL' if continuity['status'] == 'INCOMPATIBLE' else 'DEFINICAO_TECNICA',
                 motivo=continuity['reason'])
             return result
+        # Os componentes têm que estar entre as obrigações do atendimento.
         if not groups <= self.obligations(attendance):
             return result
         order = next(row for row in orders if row.id == attendance.service_order_id)
+        # A coleta tem que ser depois da abertura da OS e depois da intervenção.
         if self.utc(receipt.collected_at) < self.utc(order.opened_at):
             result['motivo'] = 'Collection predates service opening; it cannot prove a later intervention.'
             return result
         if attendance.intervention_at and self.utc(receipt.collected_at) <= self.utc(attendance.intervention_at):
             result['motivo'] = 'Collection is not strictly later than the intervention.'
             return result
+        # Compara com a coleta de origem da divergência e com a base: é inequívoco se o estado bate com um dos dois.
         origin_id = continuity.get('source_collection_id') or attendance.divergence_source_collection_id
         if origin_id is None:
             return result
@@ -356,6 +404,7 @@ class CollectionProcessingService:
             result.update(avaliacao='INEQUIVOCO', motivo='Same service, reference, obligation and observed origin/return.')
         return result
 
+    # CRIA A OS AUTOMÁTICA: OS de gabinete, origem coleta, com um atendimento ligado à configuração de referência.
     def create_automatic(self, receipt, configuration, partition, groups, now):
         order = ServiceOrder(origin=ServiceOrderOrigin.COLLECTION, required_behavior=ServiceBehavior.OBSERVABLE,
             target_type=ServiceOrderTargetType.COMPUTER_CASE, computer_case_id=receipt.computer_case_id,
@@ -372,6 +421,7 @@ class CollectionProcessingService:
         self.repository.flush()
         return row
 
+    # LIGA A COLETA COMO EVIDÊNCIA de um atendimento (cria o vínculo ou amplia os componentes cobertos).
     def link_evidence(self, receipt, attendance, configuration_id, groups, detected, now,
                       comparison_binding=PROCESSING_BINDING):
         comparison_algorithm_version(comparison_binding)
@@ -383,6 +433,7 @@ class CollectionProcessingService:
                 related_components=sorted(groups), detected_components=sorted(set(groups) & set(detected)))
             self.repository.add(existing)
         else:
+            # Um vínculo existente não pode trocar a comparação nem a configuração de base.
             resolve_binding(existing.comparison_version)
             if existing.comparison_version != comparison_binding or existing.compared_configuration_id != configuration_id:
                 raise ValueError('Coverage extension cannot replace the original comparison or reference.')
@@ -391,6 +442,7 @@ class CollectionProcessingService:
         self.repository.flush()
         return existing
 
+    # Registra no contexto da coleta qual atendimento e quais componentes a evidência cobre.
     @staticmethod
     def record_coverage(context, partition, evidence):
         """Mirror a real UNIQUE link, never an intended plan, in the context."""
@@ -403,6 +455,7 @@ class CollectionProcessingService:
             raise ValueError('Association context does not match its original evidence.')
         result['componentes'] = sorted(evidence.related_components)
 
+    # Recalcula o que ainda falta cobrir numa partição.
     @staticmethod
     def refresh_partition(context, partition):
         state = context['particoes'][partition]
@@ -412,6 +465,7 @@ class CollectionProcessingService:
         state['componentes_pendentes'] = sorted(set(state['componentes']) - covered)
         state['pendente'] = bool(state['componentes_pendentes'] or state.get('pendencias_atendimentos'))
 
+    # Define a situação da associação: ligada, sem necessidade ou aguardando definição técnica.
     @staticmethod
     def set_association_state(receipt):
         context = receipt.association_context
@@ -420,6 +474,7 @@ class CollectionProcessingService:
         receipt.association_status = Association.TECHNICAL_DEFINITION if pending else (
             Association.LINKED if context['resultado'] else Association.NOT_NEEDED)
 
+    # Abre a revisão da configuração (pendente), guardando a base, a proposta e os grupos que mudaram.
     @staticmethod
     def prepare_evidence_review(receipt, configuration, reference, comparison, now):
         """No commit or decision: the original proposal/reference/time stay fixed."""
@@ -431,6 +486,7 @@ class CollectionProcessingService:
         receipt.different_components = sorted(comparison['changed_groups'])
         receipt.review_created_at = now
 
+    # Atualiza no gabinete as referências dos grupos observados e dos detalhes de processador e placa-mãe.
     def apply_observations(self, case, receipt, configuration, comparison, by_id, now):
         events = []
         def transition(group, pointer, value):
@@ -439,10 +495,12 @@ class CollectionProcessingService:
                 setattr(case, pointer, value)
                 events.append({'grupo': group, 'aplicada_em': now.isoformat(), 'coleta_anterior_id': old,
                     'coleta_nova_id': value})
+        # Grupos observados (kernel, boot, vídeo...): se mudou, a coleta vira a nova referência.
         for group, pointer in OBSERVATION_POINTERS.items():
             item = comparison['observed'][group]
             if item['after']['availability'] == 'KNOWN' and item['status'] != 'EQUAL':
                 transition(group, pointer, receipt.id)
+        # Detalhes de processador e placa: só atualiza se o componente continua igual ao confirmado.
         for group, pointer, anchor, fields in (
             ('CPU', 'cpu_details_collection_id', configuration.cpu_anchor_collection_id,
              ('cpu_cores', 'cpu_threads', 'cpu_architecture')),
@@ -468,6 +526,7 @@ class CollectionProcessingService:
                 transition(group + '_DETALHES' if group == 'CPU' else 'PLACA_DETALHES', pointer, receipt.id)
         return events
 
+    # Fila de coletas para a tela, com filtros (30 por página).
     @atomic_service_operation
     def list_pending(self, user, page=1, state=None, diagnostic=None, case_id=None, pending=True):
         self.actor(user)
@@ -479,6 +538,7 @@ class CollectionProcessingService:
         rows = self.repository.queue(page, state, diagnostic, case_id, pending)
         return rows[:30], len(rows) > 30
 
+    # Quando um atendimento ganha componentes novos, confere se as evidências que ele já tem também cobrem esses componentes.
     def reconcile_planned_coverage(self, order, attendance, added_groups, actor, reason):
         """Non-committing extension helper for an already R3-locked attendance.
 
@@ -551,6 +611,7 @@ class CollectionProcessingService:
                 receipt.association_decided_at = None
                 receipt.association_reason = None
 
+    # Lê o contexto da associação da coleta; a coleta precisa estar processada.
     def checked_context(self, receipt):
         context = deepcopy(receipt.association_context)
         if not receipt.is_valid or receipt.processing_status != Processing.PROCESSED or not isinstance(context, dict):
@@ -560,6 +621,7 @@ class CollectionProcessingService:
             raise ValueError('Legacy initial-registration context is read-only in this workflow.')
         return context
 
+    # ASSOCIAÇÃO FEITA PELO TÉCNICO: liga a coleta a um atendimento escolhido (ou cria OS automática) para os componentes escolhidos.
     def human_link(self, receipt, case, orders, attendances, partition, components, attendance_id,
                    actor, reason, new_actions=None):
         """Shared non-committing association helper, under the complete R3 locks."""
@@ -567,6 +629,7 @@ class CollectionProcessingService:
         context = self.checked_context(receipt)
         self.actor(actor)
         AssetDisposalService().require_eligible('COMPUTER_CASE', case.id)
+        # Partição e componentes precisam ser válidos e da mesma partição.
         if not isinstance(partition, str) or partition not in PARTITIONS or not isinstance(components, list) or not components or any(
                 not isinstance(item, str) for item in components) or len(set(components)) != len(components):
             raise ValueError('Choose a partition and distinct explicit components.')
@@ -577,6 +640,7 @@ class CollectionProcessingService:
             raise ValueError('An explicit extension plan must be a list of actions.')
         if new_actions == []:
             new_actions = None
+        # Confere a base original e refaz a comparação; não aceita grupos indeterminados.
         continuity_service = ConfigurationContinuityService()
         configuration = self.check_reference_chain(receipt, case, context, groups, continuity_service)
         reference = self.reference(configuration)
@@ -585,6 +649,7 @@ class CollectionProcessingService:
         comparison = compare_collection(reference, report, algorithm_version=comparison_algorithm_version(original_binding))
         self.check_comparison_groups(comparison, groups)
         now = datetime.now(timezone.utc)
+        # Sem atendimento escolhido: reaproveita o vínculo anterior ou cria uma OS automática (só para mudanças comprovadas).
         if attendance_id is None:
             previous_link = next((item for item in context['resultado'] if item['particao'] == partition
                 and groups <= set(item['componentes'])), None)
@@ -599,6 +664,7 @@ class CollectionProcessingService:
             if not groups <= set(comparison['changed_groups']):
                 raise ValueError('A new automatic attendance requires supported detected differences.')
             row = self.create_automatic(receipt, configuration, partition, groups, now)
+        # Com atendimento escolhido: aplica todas as regras de destino e não duplica um vínculo que já existe.
         else:
             row, order, previous_groups, new_context, actions = self.check_link_target(
                 receipt, case, attendances, orders, configuration, groups, partition, attendance_id,
@@ -618,6 +684,7 @@ class CollectionProcessingService:
             if order.classification_rules:
                 row.context = new_context
                 row.actions = actions
+        # Cria ou amplia o vínculo de evidência.
         evidence = self.link_evidence(receipt, row, configuration.id, groups, comparison['changed_groups'], now,
             comparison_binding=original_binding)
         if (row.divergence_source_collection_id is None and row.reference_configuration_id == configuration.id
@@ -625,6 +692,7 @@ class CollectionProcessingService:
             # A manual service may fix its first real, supported divergence only
             # after this explicit association. Never fabricate or replace it.
             row.divergence_source_collection_id = receipt.id
+        # Atualiza a cobertura da partição e registra o que ainda falta.
         state = context['particoes'].setdefault(partition, {'componentes': sorted(groups), 'pendente': True, 'atendimentos': []})
         if not groups <= set(state['componentes']):
             state['componentes'] = sorted(set(state['componentes']) | groups)
@@ -636,6 +704,7 @@ class CollectionProcessingService:
                 'motivo': 'Additional planned components still need eligible evidence.'})
         state['pendencias_atendimentos'] = pending
         self.refresh_partition(context, partition)
+        # Registra quem fez a associação, quando e por quê.
         context.setdefault('definicoes', []).append({'autor_id': actor.id, 'registrado_em': now.isoformat(),
             'motivo': reason, 'resultado': {'atendimento_id': row.id, 'evidencia_id': evidence.id,
             'particao': partition, 'componentes': sorted(groups)}})
@@ -648,6 +717,7 @@ class CollectionProcessingService:
         context['avaliada_em'] = now.isoformat()
         receipt.association_context = context
         self.set_association_state(receipt)
+        # Associação completa: grava quem decidiu; incompleta: limpa a decisão.
         if receipt.association_status == Association.LINKED:
             receipt.association_decided_by_id = actor.id
             receipt.association_decided_at = now
@@ -656,9 +726,11 @@ class CollectionProcessingService:
             receipt.association_decided_by_id = None
             receipt.association_decided_at = None
             receipt.association_reason = None
+        # Abre a revisão da configuração, se ainda não existe.
         self.prepare_evidence_review(receipt, configuration, reference, comparison, now)
         return evidence
 
+    # Confere a configuração base da associação; se ela já foi substituída, exige a prova de continuidade.
     def check_reference_chain(self, receipt, case, context, groups, continuity_service):
         """Original reference of the association and, when a successor exists, the proof of its chain.
 
@@ -680,12 +752,14 @@ class CollectionProcessingService:
                 raise ValueError('The confirmed reference changed and continuity is unproven: ' + proof['reason'])
         return configuration
 
+    # A associação nunca transforma uma comparação indeterminada em mudança comprovada.
     @staticmethod
     def check_comparison_groups(comparison, groups):
         """A technical association never turns an indeterminate comparison into a proved change."""
         if not comparison['valid'] or any(comparison['controlled'][group]['status'] not in ('EQUAL', 'DIFFERENT') for group in groups):
             raise ValueError('Technical association cannot force an indeterminate comparison into a proved change.')
 
+    # REGRAS DE DESTINO: diz se um atendimento pode receber esta coleta como evidência (usado na tela e na gravação).
     def check_link_target(self, receipt, case, attendances, orders, configuration, groups, partition,
                           attendance_id, new_actions, actor, reason, continuity_service):
         """Every rule that decides whether an attendance may receive this evidence.
@@ -699,24 +773,30 @@ class CollectionProcessingService:
         from app.services.service_order_attendance_service import ServiceOrderAttendanceService
         new_context = actions = None
         self.identity(attendance_id)
+        # Atendimento aberto, deste gabinete e de serviço que muda a configuração.
         row = next((item for item in attendances if item.id == attendance_id), None)
         if row is None or row.computer_case_id != case.id or row.required_behavior != ServiceBehavior.OBSERVABLE or row.completed_at:
             raise ValueError('The selected attendance is not an open observable target of this case.')
+        # OS não pode estar encerrada.
         order = next((item for item in orders if item.id == row.service_order_id), None)
         if order is None or order.status in TERMINAL or order.required_behavior != ServiceBehavior.OBSERVABLE:
             raise ValueError('The selected service order is terminal or incompatible.')
+        # Continuidade comprovada entre a referência e a coleta.
         continuity = continuity_service.evaluate(row, configuration, receipt, groups)
         if continuity['status'] != 'PROVEN':
             raise ValueError('The selected attendance has no demonstrated component continuity for this reference: ' + continuity['reason'])
         service = row.context.get('servico_coleta')
+        # Mesma partição do serviço.
         if service and service.get('particao') != partition:
             raise ValueError('The selected attendance belongs to another service partition.')
         own_origin = row.divergence_source_collection_id == receipt.id
+        # A coleta tem que ser depois da abertura da OS e depois da intervenção.
         if not own_origin and self.utc(receipt.collected_at) < self.utc(order.opened_at):
             raise ValueError('A pre-opening collection cannot be associated as later evidence.')
         if row.intervention_at and self.utc(receipt.collected_at) <= self.utc(row.intervention_at):
             raise ValueError('Evidence must be strictly later than the intervention.')
         previous_groups = self.obligations(row)
+        # OS sem classificação não pode ampliar obrigação; com classificação, as ações novas são validadas.
         if not order.classification_rules:
             if not service or not groups <= previous_groups or new_actions:
                 raise ValueError('Classify the service before extending its original obligation.')
@@ -742,6 +822,7 @@ class CollectionProcessingService:
             # append audit entries or replace the original human decision.
         return row, order, previous_groups, new_context, actions
 
+    # Ação da tela: o técnico define a associação de uma coleta.
     @atomic_service_operation
     def define_collection_association(self, identity, user, partition, components, attendance_id=None, reason=None):
         actor = self.actor(user)
@@ -759,6 +840,7 @@ class CollectionProcessingService:
         self.repository.commit()
         return evidence
 
+    # Ação da tela: amplia os componentes cobertos por uma evidência existente.
     @atomic_service_operation
     def extend_evidence_coverage(self, evidence_id, user, components, reason, actions=None):
         actor = self.actor(user)
@@ -782,6 +864,7 @@ class CollectionProcessingService:
         self.repository.commit()
         return result
 
+    # Detalhes de processamento da coleta para a tela: evidências, tentativas e atendimentos que podem receber a coleta.
     @atomic_service_operation
     def processing_details(self, identity, user, attempt_page=1):
         self.actor(user)
@@ -802,6 +885,7 @@ class CollectionProcessingService:
             'attempts': attempts[:30], 'attempt_page': attempt_page, 'more_attempts': len(attempts) > 30,
             'eligible_attendances': self.eligible_attendances(receipt)}
 
+    # Lista, por partição, os atendimentos que a associação aceitaria (mesmas regras da gravação).
     def eligible_attendances(self, receipt):
         """Attendances the association would accept, per service partition: {partition: [options]}.
 
@@ -869,6 +953,7 @@ class CollectionProcessingService:
             result[partition] = options
         return result
 
+    # Evidência principal de um atendimento: a coleta mais recente (empates voltam todos).
     def principal_evidence(self, attendance_id):
         """Dynamic principal only. Equal newest timestamps return all tied refs."""
         rows = self.repository.evidences(attendance_ids=[attendance_id])

@@ -9,6 +9,7 @@ from app.domain.enums import PerfilUsuario
 from app.security.permissions import usuario_tem_perfil
 
 
+# PROTEÇÃO DA ROTA POR PERFIL: exige login e um dos perfis; senão responde 403 (acesso negado).
 def perfis_requeridos(*perfis: PerfilUsuario):
     """Protege rotas por perfil usando a politica central de permissoes."""
     def decorator(view_func: Callable[..., Any]):
@@ -25,6 +26,7 @@ def perfis_requeridos(*perfis: PerfilUsuario):
     return decorator
 
 
+# PROTEÇÃO DA ROTA POR REGRA: exige login e que a regra de permissions.py aceite o usuário; senão responde 403.
 def permissao_requerida(verificador: Callable[[Any], bool]):
     """Protege rotas por uma regra de permissao nomeada."""
     def decorator(view_func: Callable[..., Any]):

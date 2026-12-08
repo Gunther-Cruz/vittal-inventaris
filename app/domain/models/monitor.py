@@ -3,6 +3,7 @@ from app.domain.models.it_asset import ITAssetMixin
 from app.extensions import db
 
 
+# TABELA monitor: campos comuns do ativo, mais tamanho da tela e tipo de conexão.
 class Monitor(ITAssetMixin, db.Model):
     """Physical monitor registered as a standalone IT asset."""
 

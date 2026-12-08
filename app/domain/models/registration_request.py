@@ -6,6 +6,7 @@ from app.extensions import db
 from app.domain.enums import (RegistrationStatus)
 
 
+# TABELA solicitacao_cadastro: pedido de CADASTRO INICIAL de um gabinete novo, criado pela primeira coleta.
 class RegistrationRequest(db.Model):
     __tablename__ = 'solicitacao_cadastro'
 
@@ -22,10 +23,14 @@ class RegistrationRequest(db.Model):
     # PostgreSQL owns shape/row invariants. JSON element semantics, actor
     # permissions and approval across rows remain future service checks.
     __table_args__ = (
+        # Cada coleta-base gera no máximo uma solicitação.
         db.UniqueConstraint('coleta_base_id', name='uq_solicitacao_base'),
         db.UniqueConstraint('id', 'patrimonio', name='uq_solicitacao_id_tag'),
+        # Só uma solicitação pendente por patrimônio.
         db.Index('uq_solicitacao_pending_tag', 'patrimonio', unique=True, postgresql_where=db.text("estado = 'PENDENTE'"), sqlite_where=db.text("estado = 'PENDENTE'")),
+        # O patrimônio não pode estar vazio.
         db.CheckConstraint('length(trim(patrimonio)) > 0', name='ck_solicitacao_tag_nonempty'),
+        # Pendente não tem decisão; aprovada tem o gabinete criado; recusada tem o motivo.
         db.CheckConstraint("CASE estado WHEN 'PENDENTE' THEN decidido_por_id IS NULL AND decidido_em IS NULL AND motivo_decisao IS NULL AND gabinete_criado_id IS NULL WHEN 'APROVADA' THEN decidido_por_id IS NOT NULL AND decidido_em IS NOT NULL AND gabinete_criado_id IS NOT NULL WHEN 'RECUSADA' THEN decidido_por_id IS NOT NULL AND decidido_em IS NOT NULL AND motivo_decisao IS NOT NULL AND length(trim(motivo_decisao)) > 0 AND gabinete_criado_id IS NULL ELSE FALSE END", name='ck_solicitacao_decision_fields'),
         db.ForeignKeyConstraint(['coleta_base_id', 'patrimonio'], ['coleta.id', 'coleta.patrimonio'], name='fk_solicitacao_base_tag', use_alter=True),
         db.ForeignKeyConstraint(['gabinete_criado_id', 'patrimonio'], ['gabinete.id_gabinete', 'gabinete.num_patrimonio'], name='fk_solicitacao_created_case_tag'),

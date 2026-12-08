@@ -14,12 +14,15 @@ ASSET_TARGETS = {
 }
 
 
+# ACESSO AO BANCO: descartes (baixa patrimonial) de gabinetes e monitores.
 class AssetDisposalRepository:
+    # Trava a linha do ativo (FOR UPDATE) até o fim da transação.
     def lock_asset(self, kind, identity):
         model, _, _, _ = ASSET_TARGETS[kind]
         return db.session.scalar(select(model).where(model.id == identity)
             .with_for_update().execution_options(populate_existing=True))
 
+    # Busca o descarte do ativo, se existir.
     def find(self, kind, identity):
         _, field, _, _ = ASSET_TARGETS[kind]
         return db.session.scalar(select(AssetDisposal).where(getattr(AssetDisposal, field) == identity))
@@ -32,6 +35,7 @@ class AssetDisposalRepository:
         identity = getattr(ticket, field)
         return identity is not None and self.find(kind, identity) is not None
 
+    # Ids dos ativos já descartados.
     def disposed_ids(self, kind):
         _, field, _, _ = ASSET_TARGETS[kind]
         column = getattr(AssetDisposal, field)
@@ -55,6 +59,7 @@ class AssetDisposalRepository:
         return set(db.session.scalars(select(Collection.id).where(
             Collection.id.in_(identities), self.collection_target_disposed())))
 
+    # Onde o ativo está: estação atual e alocações abertas (as duas precisam bater).
     def allocation_links(self, kind, identity):
         _, field, allocation, slot = ASSET_TARGETS[kind]
         current_slots = set(db.session.scalars(select(Workstation.id).where(slot == identity)))
@@ -62,6 +67,7 @@ class AssetDisposalRepository:
             getattr(allocation, field) == identity, allocation.end_at.is_(None))))
         return current_slots, open_movements
 
+    # Diz se o ativo tem OS aberta (nele ou em um atendimento dele).
     def has_open_service(self, kind, identity):
         _, field, _, _ = ASSET_TARGETS[kind]
         open_attendance = select(ServiceOrderAttendance.id).where(

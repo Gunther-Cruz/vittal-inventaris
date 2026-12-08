@@ -5,6 +5,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from app.extensions import db
 
 
+# TABELA os_evidencia: liga uma coleta a um atendimento como evidência (e quais componentes ela cobre).
 class ServiceOrderEvidence(db.Model):
     __tablename__ = 'os_evidencia'
 
@@ -21,14 +22,18 @@ class ServiceOrderEvidence(db.Model):
     # SQL handles row-local shape and identity. Actor eligibility, JSON element
     # semantics, approval and observation timing require future service checks.
     __table_args__ = (
+        # A mesma coleta não entra duas vezes como evidência do mesmo atendimento.
         db.UniqueConstraint('atendimento_id', 'coleta_id', name='uq_evidence_attendance_collection'),
+        # Versão da regra de comparação usada.
         db.CheckConstraint('versao_comparacao > 0', name='ck_evidence_comparison_version'),
         db.CheckConstraint("componentes_relacionados IS NULL OR (CASE WHEN jsonb_typeof(componentes_relacionados) = 'array' THEN jsonb_array_length(componentes_relacionados) > 0 ELSE FALSE END)", name='ck_evidence_componentes_relacionados_shape').ddl_if(dialect="postgresql"),
         db.CheckConstraint("componentes_detectados IS NULL OR (jsonb_typeof(componentes_detectados) = 'array')", name='ck_evidence_componentes_detectados_shape').ddl_if(dialect="postgresql"),
+        # Atendimento, coleta e configuração comparada sempre do mesmo gabinete.
         db.ForeignKeyConstraint(['atendimento_id', 'id_gabinete'], ['os_atendimento.id', 'os_atendimento.id_gabinete'], name='fk_evidence_attendance_case', use_alter=True),
         db.ForeignKeyConstraint(['id_gabinete'], ['gabinete.id_gabinete'], name='fk_evidence_case'),
         db.ForeignKeyConstraint(['coleta_id', 'id_gabinete'], ['coleta.id', 'coleta.id_gabinete'], name='fk_evidence_collection_case'),
         db.ForeignKeyConstraint(['configuracao_comparada_id', 'id_gabinete'], ['configuracao_gabinete.id', 'configuracao_gabinete.id_gabinete'], name='fk_evidence_configuration_case'),
+        # Índices de busca.
         db.Index('ix_evidence_attendance', 'atendimento_id'),
         db.Index('ix_evidence_collection', 'coleta_id'),
         db.Index('ix_evidence_configuration', 'configuracao_comparada_id'),

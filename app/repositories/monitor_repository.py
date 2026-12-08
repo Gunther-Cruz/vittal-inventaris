@@ -6,15 +6,18 @@ from app.extensions import db
 from app.transactions import rollback_preserving_error
 
 
+# ACESSO AO BANCO: monitores.
 class MonitorRepository:
     """Database access for physical monitors."""
 
     def find_by_id(self, monitor_id: int) -> Monitor | None:
         return db.session.get(Monitor, monitor_id)
 
+    # Busca pelo número de patrimônio.
     def find_by_asset_tag(self, asset_tag: str) -> Monitor | None:
         return Monitor.query.filter_by(asset_tag=asset_tag.strip().upper()).first()
 
+    # Busca pelo número de série.
     def find_by_serial_number(self, serial_number: str | None) -> Monitor | None:
         normalized = str(serial_number or "").strip().upper()
         if not normalized:
@@ -29,6 +32,7 @@ class MonitorRepository:
         db.session.add(monitor)
         return self.commit(monitor)
 
+    # Muda o status só se o monitor estava "em funcionamento" e já não tem estação nem alocação aberta.
     def set_unassigned_status_if_operating(self, monitor_id: int, status: OperationalStatus) -> bool:
         """Reject stale status updates when the monitor remains allocated."""
         has_open_history = select(MonitorAllocation.id).where(

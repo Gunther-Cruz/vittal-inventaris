@@ -5,12 +5,14 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import selectinload
 
 
+# ACESSO AO BANCO: chamados.
 class TicketRepository:
     """Database access for help requests without business decisions."""
 
     def find_by_id(self, ticket_id: int) -> Ticket | None:
         return db.session.get(Ticket, ticket_id)
 
+    # Trava o chamado para que duas pessoas não mudem o status ao mesmo tempo.
     def lock_for_resolution(self, ticket_id: int) -> Ticket | None:
         # Cooperating ticket writers share this row lock through their commit
         # or rollback. populate_existing replaces stale identity-map state
@@ -18,9 +20,11 @@ class TicketRepository:
         statement = select(Ticket).where(Ticket.id == ticket_id).with_for_update().execution_options(populate_existing=True)
         return db.session.execute(statement).scalar_one_or_none()
 
+    # Busca pelo protocolo.
     def find_by_protocol(self, protocol: str) -> Ticket | None:
         return Ticket.query.filter_by(protocol=protocol.strip().upper()).first()
 
+    # Lista com filtros.
     def list_all(self, filters: dict | None = None) -> list[Ticket]:
         # Bulk-load what the list shows per row instead of one query per row and relation.
         query = Ticket.query.options(
@@ -43,6 +47,7 @@ class TicketRepository:
 
         return list(query.all())
 
+    # Ids das estações com chamado aberto.
     def list_workstation_ids_with_open_problems(self, laboratory_id: int) -> set[int]:
         open_tickets = select(Ticket.id).where(
             Ticket.status.in_((TicketStatus.ABERTO, TicketStatus.EM_ATENDIMENTO)),
