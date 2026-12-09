@@ -48,13 +48,23 @@
         {% for row in attendances %}
           {% set options = completion_options.get(row.id, []) | selectattr('reason', 'none') | list %}
           {% set evidence_field = 'completion_evidence_' ~ row.id %}
+          {# Só aparecem coletas que já comprovam o serviço; a mais recente vem marcada para o técnico não precisar adivinhar. #}
+          {% set suggested = (options | sort(attribute='link.collection.collected_at') | last) if options else none %}
+          {% set chosen = saved.get(evidence_field) or (suggested.link.id|string if suggested else '') %}
           <label for="completion-evidence-{{ row.id }}">Evidência final · {{ work_context(row) }}</label>
-          <select id="completion-evidence-{{ row.id }}" name="{{ evidence_field }}" required>
-            <option value="">Escolha a coleta</option>
+          <select id="completion-evidence-{{ row.id }}" name="{{ evidence_field }}" required aria-describedby="completion-evidence-help-{{ row.id }}">
+            {% if options | length != 1 %}<option value="">Escolha a coleta</option>{% endif %}
             {% for option in options %}
-              <option value="{{ option.link.id }}"{% if saved.get(evidence_field) == option.link.id|string %} selected{% endif %}>Coleta {{ option.link.collection_id }} · {{ (option.link.collection.collected_at | local_time).strftime('%d/%m/%Y %H:%M:%S') }} · {{ option.link.related_components | join(', ') }}</option>
+              <option value="{{ option.link.id }}"{% if chosen == option.link.id|string %} selected{% endif %}>Coleta nº {{ option.link.collection_id }} · feita em {{ (option.link.collection.collected_at | local_time).strftime('%d/%m/%Y %H:%M') }} · {{ option.link.related_components | join(', ') }}{% if suggested and option.link.id == suggested.link.id and options | length > 1 %} · mais recente{% endif %}</option>
             {% endfor %}
           </select>
+          <p class="work-meta" id="completion-evidence-help-{{ row.id }}">
+            {% if options | length == 1 %}
+              Esta é a única coleta feita depois do serviço que comprova este atendimento. Já está selecionada.
+            {% else %}
+              Todas estas coletas foram feitas depois do serviço e comprovam este atendimento. A mais recente já está selecionada.
+            {% endif %}
+          </p>
         {% endfor %}
       {% endif %}
       <label for="finish_diagnosis">Diagnóstico</label>
