@@ -80,11 +80,11 @@ def seed_configuration_read_fixture():
     modules = [{"slot": "SLOT-X", "fabricante": "Synthetic RAM", "modelo": "RAM-DUP",
                 "capacidade_bytes": 4 * GIB, "frequencia_hz": 1333000000}] * 2
     source = add_source_collection(db.session, ids["cases"][0], "S10-1", "s106-v2", modules=modules)
-    # The approval stores the confirmed RAM summary on the case.
-    case.ram_manufacturer, case.ram_total_capacity_bytes, case.ram_frequency_hz = "Synthetic RAM", 8 * GIB, 1333000000
     values = {attr.key: deepcopy(getattr(base, attr.key))
               for attr in sa.inspect(CaseConfiguration).column_attrs
               if attr.key not in ("id", "reported_memory_modules")}
+    # Since b3e8d41c7a20 each version stores its own confirmed RAM summary.
+    values.update(ram_manufacturer="Synthetic RAM", ram_total_capacity_bytes=8 * GIB, ram_frequency_hz=1333000000)
     values.update(version_number=2, source_collection_id=source.id, confirmed_at=STAMP + timedelta(hours=1),
                   cpu_model="Confirmed CPU v2", motherboard_model="Confirmed Board v2",
                   os_identifier="Confirmed OS", os_version="2",

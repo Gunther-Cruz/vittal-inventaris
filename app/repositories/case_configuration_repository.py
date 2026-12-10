@@ -167,10 +167,10 @@ class CaseConfigurationRepository:
             CaseConfiguration.os_version.label("os_version"),
             CaseConfiguration.reported_memory_modules.label("reported_memory_modules"),
             CaseConfiguration.storage_devices.label("storage_devices"),
-            ComputerCase.ram_manufacturer.label("ram_manufacturer"),
-            ComputerCase.ram_total_capacity_bytes.label("memory_bytes"),
-            ComputerCase.ram_frequency_hz.label("ram_frequency_hz"),
-        ).join(ComputerCase, ComputerCase.id == CaseConfiguration.computer_case_id).where(
+            CaseConfiguration.ram_manufacturer.label("ram_manufacturer"),
+            CaseConfiguration.ram_total_capacity_bytes.label("memory_bytes"),
+            CaseConfiguration.ram_frequency_hz.label("ram_frequency_hz"),
+        ).where(
             CaseConfiguration.computer_case_id == computer_case_id,
         ).order_by(
             CaseConfiguration.version_number.desc(), CaseConfiguration.id.desc(),
@@ -195,12 +195,12 @@ class CaseConfigurationRepository:
             CaseConfiguration.computer_case_id,
             CaseConfiguration.cpu_manufacturer,
             CaseConfiguration.cpu_model,
-            ComputerCase.ram_total_capacity_bytes.label("memory_bytes"),
+            CaseConfiguration.ram_total_capacity_bytes.label("memory_bytes"),
             CaseConfiguration.storage_devices,
         ).select_from(CaseConfiguration).join(latest, and_(
             CaseConfiguration.computer_case_id == latest.c.case_id,
             CaseConfiguration.version_number == latest.c.version,
-        )).join(ComputerCase, ComputerCase.id == CaseConfiguration.computer_case_id)
+        ))
         with db.session.no_autoflush:
             return {row.computer_case_id: row for row in db.session.execute(statement).mappings()}
 

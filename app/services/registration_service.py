@@ -283,7 +283,7 @@ class RegistrationService:
         if case is not None: raise RegistrationConflict('O patrimônio já possui gabinete; atualize os dados.')
         if base.processing_status!=CollectionProcessingStatus.REGISTRATION_BASE:
             raise RegistrationConflict('A coleta-base não está disponível para confirmação.')
-        # Lê a configuração da coleta-base e os campos digitados; calcula o resumo da RAM.
+        # Lê a configuração da coleta-base e os campos digitados; calcula o resumo da RAM (vai para a versão 1).
         config=self._report(base); values=self._manual(data)
         try:
             ram_summary = summarize_memory(project_memory_modules(config['memoria']['modulos']))
@@ -300,19 +300,19 @@ class RegistrationService:
         self._attach(request,collections)
         # Cria o gabinete como "funcional, desalocado" (ainda sem estação).
         case=ComputerCase(asset_tag=request.asset_tag,operational_status=OperationalStatus.FUNCIONAL_DESALOCADO,
-            **values, **ram_summary)
+            **values)
         self.repository.add(case); self._flush()
         # As coletas que esperavam o cadastro passam a ser deste gabinete.
         waits=[row for row in collections if row.registration_request_id==request.id]
         for row in waits: row.computer_case_id=case.id
         self._flush()  # Composite references require case/tag on the source first.
-        # Cria a VERSÃO 1 da configuração confirmada: processador, placa-mãe, BIOS, sistema e discos da coleta-base.
+        # Cria a VERSÃO 1 da configuração confirmada: processador, placa-mãe, BIOS, sistema, resumo da RAM e discos da coleta-base.
         cpu,board=config['processador'],config['placa_mae']; bios=board['bios']; system=config['sistema']['sistema_operacional']
         version=CaseConfiguration(computer_case_id=case.id,version_number=1,source_collection_id=base.id,
             confirmed_by_id=actor.id,confirmed_at=now,cpu_manufacturer=cpu['fabricante_id'],cpu_model=cpu['modelo'],
             motherboard_manufacturer=board['fabricante'],motherboard_model=board['modelo'],
             bios_manufacturer=bios['fabricante'],bios_version=bios['versao'],bios_date=date.fromisoformat(bios['data']),
-            os_identifier=system['id'],os_version=system['version_id'],
+            os_identifier=system['id'],os_version=system['version_id'],**ram_summary,
             storage_devices=[{key:row[key] for key in ('fabricante','modelo','tipo','capacidade_bytes','firmware')}
                 for row in config['armazenamento']['dispositivos']],
             cpu_anchor_collection_id=base.id,motherboard_anchor_collection_id=base.id)

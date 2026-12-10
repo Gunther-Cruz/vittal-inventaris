@@ -9,7 +9,7 @@ from app.domain.ram import project_memory_modules
 from app.extensions import db
 
 
-# TABELA configuracao_gabinete: cada VERSÃO aprovada da configuração do gabinete (CPU, placa, BIOS, sistema, memória e discos). Nunca é sobrescrita: cada aprovação cria uma linha nova.
+# TABELA configuracao_gabinete: cada VERSÃO aprovada da configuração do gabinete (CPU, placa, BIOS, sistema, resumo da RAM e discos). Nunca é sobrescrita: cada aprovação cria uma linha nova.
 class CaseConfiguration(db.Model):
     __tablename__ = 'configuracao_gabinete'
 
@@ -28,6 +28,11 @@ class CaseConfiguration(db.Model):
     bios_date = db.Column('bios_data', db.Date, nullable=False)
     os_identifier = db.Column('so_identificador', db.Text, nullable=False)
     os_version = db.Column('so_versao', db.Text, nullable=False)
+    # Resumo da RAM desta versão, calculado dos módulos da coleta de origem:
+    # o total soma todos os pentes; fabricante e frequência ficam vazios quando há mistura.
+    ram_manufacturer = db.Column('ram_fabricante', db.Text, nullable=True)
+    ram_total_capacity_bytes = db.Column('ram_capacidade_total_bytes', db.BigInteger, nullable=False)
+    ram_frequency_hz = db.Column('ram_frequencia_hz', db.BigInteger, nullable=True)
     storage_devices = db.Column('discos', JSONB(none_as_null=True).with_variant(db.JSON(none_as_null=True), "sqlite"), nullable=False)
     cpu_anchor_collection_id = db.Column('cpu_coleta_base_id', db.Integer, nullable=False)
     motherboard_anchor_collection_id = db.Column('placa_coleta_base_id', db.Integer, nullable=False)
@@ -44,6 +49,8 @@ class CaseConfiguration(db.Model):
         db.CheckConstraint('numero > 0', name='ck_config_positive_number'),
         # CPU, placa, BIOS e sistema não podem estar vazios.
         db.CheckConstraint('length(trim(cpu_fabricante)) > 0 AND length(trim(cpu_modelo)) > 0 AND length(trim(placa_fabricante)) > 0 AND length(trim(placa_modelo)) > 0 AND length(trim(bios_fabricante)) > 0 AND length(trim(bios_versao)) > 0 AND length(trim(so_identificador)) > 0 AND length(trim(so_versao)) > 0', name='ck_config_comparators_nonempty'),
+        # A versão sempre tem RAM: o total é positivo; a frequência, quando única, também.
+        db.CheckConstraint('ram_capacidade_total_bytes > 0 AND (ram_frequencia_hz IS NULL OR ram_frequencia_hz > 0)', name='ck_config_ram_summary'),
         db.CheckConstraint("discos IS NULL OR (CASE WHEN jsonb_typeof(discos) = 'array' THEN jsonb_array_length(discos) > 0 ELSE FALSE END)", name='ck_config_storage_array').ddl_if(dialect="postgresql"),
         # Ligações com o gabinete, com quem confirmou e com as coletas de origem (sempre do mesmo gabinete).
         db.ForeignKeyConstraint(['id_gabinete'], ['gabinete.id_gabinete'], name='fk_config_case'),

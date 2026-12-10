@@ -80,7 +80,7 @@ class CollectionStructuresTestCase(unittest.TestCase):
             source_collection_id=source.id,confirmed_by_id=self.user_id,confirmed_at=STAMP,
             cpu_manufacturer='Synthetic',cpu_model='CPU-1',motherboard_manufacturer='Synthetic',motherboard_model='Board-1',
             bios_manufacturer='Synthetic',bios_version='1.20',bios_date=date(2024,1,2),os_identifier='synthetic-linux',os_version='1',
-            storage_devices=[deepcopy(DISK),deepcopy(DISK)],
+            storage_devices=[deepcopy(DISK),deepcopy(DISK)],ram_total_capacity_bytes=2*MODULE['capacidade_bytes'],
             cpu_anchor_collection_id=source.id,motherboard_anchor_collection_id=source.id)
         db.session.add(result)
         db.session.commit()
@@ -120,8 +120,8 @@ class CollectionStructuresTestCase(unittest.TestCase):
                                   'before':before,'failed_write_rolled_back':True,'session_recovered':True})
 
     def test_mapper_contract_and_native_postgresql_types(self):
-        # CaseConfiguration lost its RAM column in 45e6c97bf2a3 (read from the origin receipt).
-        self.assertEqual([45,7,9,18],[len(model.__table__.columns) for model in NEW_MODELS])
+        # CaseConfiguration lost its RAM array in 45e6c97bf2a3 and gained the RAM summary in b3e8d41c7a20.
+        self.assertEqual([45,7,9,21],[len(model.__table__.columns) for model in NEW_MODELS])
         for model in NEW_MODELS:
             for column in model.__table__.columns:
                 if isinstance(column.type,sa.Enum):

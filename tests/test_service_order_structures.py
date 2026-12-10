@@ -56,7 +56,7 @@ def seed_reference_rows():
         confirmed_by_id=ids['users'][0],confirmed_at=STAMP,cpu_manufacturer='Synthetic',cpu_model='CPU',
         motherboard_manufacturer='Synthetic',motherboard_model='Board',bios_manufacturer='Synthetic',bios_version='1',
         bios_date=date(2024,1,1),os_identifier='synthetic',os_version='1',
-        storage_devices=[{'fixture':'Disk'}],
+        storage_devices=[{'fixture':'Disk'}],ram_total_capacity_bytes=8*1024**3,
         cpu_anchor_collection_id=collection,motherboard_anchor_collection_id=collection)
         for case,collection in zip(ids['cases'],ids['collections'])]
     db.session.add_all(configurations); db.session.commit(); ids['configurations']=[row.id for row in configurations]

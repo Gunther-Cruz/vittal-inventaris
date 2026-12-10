@@ -238,14 +238,18 @@ class ConfigurationService:
         if action == 'APPROVE':
             if comparison['changed_groups']:
                 memory_modules = proposal.pop('memory_modules')
-                # Se a RAM mudou, atualiza o resumo de memória do gabinete.
+                # O resumo da RAM fica na própria versão: recalculado da coleta se a RAM mudou;
+                # senão, a nova versão herda o resumo da versão de referência.
                 if comparison['controlled']['RAM']['status'] == 'DIFFERENT':
-                    for field, value in summarize_memory(memory_modules).items():
-                        setattr(case, field, value)
+                    ram_summary = summarize_memory(memory_modules)
+                else:
+                    ram_summary = {'ram_manufacturer': base.ram_manufacturer,
+                                   'ram_total_capacity_bytes': base.ram_total_capacity_bytes,
+                                   'ram_frequency_hz': base.ram_frequency_hz}
                 proposal['bios_date'] = date.fromisoformat(proposal['bios_date']) if isinstance(proposal['bios_date'], str) else proposal['bios_date']
                 # Nova versão = versão atual + 1, com a coleta de origem e quem confirmou.
                 result = CaseConfiguration(computer_case_id=case.id, version_number=current.version_number + 1,
-                    source_collection_id=receipt.id, confirmed_by_id=actor.id, confirmed_at=now, **proposal,
+                    source_collection_id=receipt.id, confirmed_by_id=actor.id, confirmed_at=now, **proposal, **ram_summary,
                     cpu_anchor_collection_id=receipt.id if comparison['controlled']['CPU']['status'] == 'DIFFERENT' else base.cpu_anchor_collection_id,
                     motherboard_anchor_collection_id=receipt.id if comparison['controlled']['PLACA_MAE']['status'] == 'DIFFERENT' else base.motherboard_anchor_collection_id)
                 self.repository.add(result)
